@@ -33,9 +33,10 @@ What's New. A test keeps its latest release equal to the app version.
 **D-009: TypeScript 6.0, not 7.** typescript-eslint supports TypeScript up to 6.0 today. Move to 7
 when it does.
 
-**D-010: Brand.** Name `dbrew` (display name superseded by D-019), icon "Grid strata", app icon on Apple's 1024 grid (824 tile) so
-macOS shows it at the right size. macOS 26 also gets a layered Liquid Glass icon,
-`assets/brand/dbrew.icon`, bundled by Tauri next to the `.icns` fallback.
+**D-010: Brand.** Name `dbrew` (display name superseded by D-019), icon "Grid strata", app icon
+on Apple's 1024 grid (824 tile) so macOS shows it at the right size. macOS 26 also gets a layered
+Liquid Glass icon, `assets/brand/dbrew.icon`, bundled by Tauri next to the `.icns` fallback (its
+appearances are D-021).
 
 **D-011: MCP server as a subcommand of the same binary (was D-P01).** `dbrew mcp` runs a stdio MCP
 server without a window, so AI clients work even when the app is closed. It reads the same
@@ -78,13 +79,20 @@ Windows installers with `tauri-action` into a draft GitHub Release. Confirmed by
 
 **D-019: Display name DBrew.** The app, window, bundle (`DBrew.app`) and docs say DBrew. Technical
 identifiers stay lowercase: the binary and CLI (`dbrew mcp`), crates, packages, the bundle
-identifier `app.dbrew.desktop` and the repo. Confirmed by Oliver on 2026-12-15.
+identifier `app.dbrew.desktop` and the repo. The wordmark in the lockups and the social preview
+reads DBrew with the `B` in blue-400. Confirmed by Oliver on 2026-12-15.
 
 **D-020: Engines plug in through one spec and one driver.** Each engine is an `Engine` variant with
 an `EngineSpec` in `dbrew-core` and, from 0.2, a module in `dbrew-drivers` that implements the
 `Driver` trait (D-016). Commands, the MCP server and the UI never branch on a specific engine; the
 UI renders whatever `list_engines` returns. Adding an engine follows the checklist in
 [architecture.md](architecture.md#engines-and-drivers).
+
+**D-021: The macOS app icon follows the system appearance.** On macOS 26, `dbrew.icon` has a light
+tile for the default appearance and the dark tile for dark mode; the system derives the clear and
+tinted looks from the layers. Windows, Linux and older macOS use the dark tile (`icon.ico`,
+`icon.icns`, PNGs). `pnpm dev` runs without a bundle, so its Dock icon is always the static
+`icon.png`; check the real icon in a built `.app`. Confirmed by Oliver on 2026-12-15.
 
 ## Proposed
 

@@ -14,8 +14,11 @@
 - **Icon:** "Grid strata", data layers whose top layer is a grid with a selected range.
 - **Files:** [assets/brand](../assets/brand/README.md).
 - **macOS 26:** `assets/brand/dbrew.icon` is the layered Liquid Glass version (background gradient,
-  grid, middle layer, bottom layer). Edit it in Icon Composer (`Xcode.app/Contents/Applications`).
-  Older macOS versions use `icon.icns`.
+  grid selection, grid cells, middle layer, bottom layer). Default appearance: white to zinc-200
+  tile with zinc-400 grid cells; dark: the dark tile with zinc-700 cells. The cells layer gets its
+  color per appearance from a layer fill. Clear and tinted come from the system (D-021). Edit it in
+  Icon Composer (`Xcode.app/Contents/Applications`).
+- **Other platforms:** Windows, Linux and older macOS use the dark tile (`icon.ico`, `icon.icns`).
 
 ## Color
 
@@ -31,6 +34,7 @@ Brand colors used in the logo (Tailwind palette):
 | zinc-800 | `#27272a` | Dark tile top                |
 | zinc-700 | `#3f3f46` | Inactive grid cells (dark)   |
 | zinc-300 | `#d4d4d8` | Inactive grid cells (light)  |
+| zinc-400 | `#a1a1aa` | Inactive cells, light glass  |
 | blue-300 | `#8ec5ff` | Active cell                  |
 | blue-400 | `#51a2ff` | Accent in the wordmark       |
 | blue-500 | `#2b7fff` | Selection, middle layer      |

@@ -2,6 +2,10 @@
 
 One line per lesson: date, what happened, the rule now. Newest first.
 
+- 2026-12-15: A dark-mode SVG swap in `dbrew.icon` (`image-name-specializations`) was silently
+  ignored, so dark mode showed the light grid. Recolor per appearance with a layer
+  `fill-specializations`, and check every rendition with `ictool` before building.
+
 - 2026-12-15: `pnpm dev` failed with `failed to run 'cargo metadata' command` because the terminal
   was opened before Rust was installed. Open a new terminal (or restart the editor) after installing
   a toolchain. Fix in [development.md](development.md#troubleshooting).

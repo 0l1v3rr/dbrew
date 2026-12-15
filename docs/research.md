@@ -55,3 +55,10 @@ of 100, Oliver liked dbeam, dbrew, dbnest and dbolt (dbloom was already taken).
 - pnpm 12 holds back packages released less than a day ago (`minimumReleaseAge`).
 - tauri-specta 2 is still a release candidate (`=2.0.0-rc.30`), pinned exactly (D-012).
 - Tauri bundles Icon Composer `.icon` files directly (tauri-bundler 2.9+).
+- Icon Composer has no published `icon.json` schema. Per-appearance values use
+  `<key>-specializations` arrays: `[{ "value": ... }, { "appearance": "dark", "value": ... }]`.
+  `fill-specializations` works on the icon and on a layer (the layer fill recolors its SVG).
+  `image-name-specializations` (a different SVG per appearance) is ignored by `ictool` and `actool`,
+  so put appearance-dependent colors on their own layer and give it a fill.
+- `ictool` (inside Icon Composer.app) renders any appearance to PNG, see
+  [assets/brand/README.md](../assets/brand/README.md).
