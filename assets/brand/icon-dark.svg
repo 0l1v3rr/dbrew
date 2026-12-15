@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#27272a"/>
+      <stop offset="1" stop-color="#09090b"/>
+    </linearGradient>
+  </defs>
+  <rect width="120" height="120" rx="27" fill="url(#tile)"/>
+  <rect x="0.75" y="0.75" width="118.5" height="118.5" rx="26.25" fill="none" stroke="#ffffff1f" stroke-width="1.5"/>
+  <path d="M22 56 L60 76 L98 56 V65 L60 85 L22 65 Z" fill="#2b7fff"/>
+    <path d="M22 75 L60 95 L98 75 V84 L60 104 L22 84 Z" fill="#193cb8"/>
+    <g transform="matrix(38 -20 38 20 22 42)">
+      <rect x="0.03" y="0.03" width="0.28" height="0.28" rx="0.06" fill="#8ec5ff"/>
+      <rect x="0.35" y="0.03" width="0.28" height="0.28" rx="0.06" fill="#2b7fff"/>
+      <rect x="0.67" y="0.03" width="0.28" height="0.28" rx="0.06" fill="#3f3f46"/>
+      <rect x="0.03" y="0.35" width="0.28" height="0.28" rx="0.06" fill="#2b7fff"/>
+      <rect x="0.35" y="0.35" width="0.28" height="0.28" rx="0.06" fill="#2b7fff"/>
+      <rect x="0.67" y="0.35" width="0.28" height="0.28" rx="0.06" fill="#3f3f46"/>
+      <rect x="0.03" y="0.67" width="0.28" height="0.28" rx="0.06" fill="#3f3f46"/>
+      <rect x="0.35" y="0.67" width="0.28" height="0.28" rx="0.06" fill="#3f3f46"/>
+      <rect x="0.67" y="0.67" width="0.28" height="0.28" rx="0.06" fill="#3f3f46"/>
+    </g>
+</svg>

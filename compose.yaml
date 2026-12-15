@@ -1,0 +1,52 @@
+name: dbrew-test
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: dbrew
+      POSTGRES_PASSWORD: dbrew
+      POSTGRES_DB: shop
+    ports:
+      - "54320:5432"
+    volumes:
+      - ./docker/seed/postgres.sql:/docker-entrypoint-initdb.d/seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dbrew -d shop"]
+      interval: 2s
+      retries: 30
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: dbrew
+      MYSQL_DATABASE: shop
+      MYSQL_USER: dbrew
+      MYSQL_PASSWORD: dbrew
+    ports:
+      - "33061:3306"
+    volumes:
+      - ./docker/seed/mysql.sql:/docker-entrypoint-initdb.d/seed.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-udbrew", "-pdbrew"]
+      interval: 2s
+      retries: 60
+
+  redis:
+    image: redis:8
+    ports:
+      - "63790:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 30
+
+  redis-seed:
+    image: redis:8
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./docker/seed/redis.sh:/seed.sh:ro
+    entrypoint: ["sh", "/seed.sh"]
+    restart: "no"

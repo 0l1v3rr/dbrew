@@ -1,0 +1,19 @@
+# Ideas
+
+The inbox. Anyone can add a line. When an idea gets planned, move it to the roadmap.
+
+Format: `- **Name:** one sentence. (date, who)`
+
+- **One-prompt connections:** the AI creates a connection draft through MCP and dbrew opens a
+  native card for the password, so secrets never pass through the AI. (2026-12-15, Oliver)
+- **Data masking:** blur emails, phones and tokens on screen and in MCP results for prod.
+  (2026-12-15, Oliver)
+- **Follow foreign keys:** click a foreign key value to open the related row, with breadcrumbs.
+  (2026-12-15, Oliver)
+- **Command palette:** Cmd+K to jump to any table, connection or saved query. (2026-12-15, Oliver)
+- **Schema diff:** compare two environments and generate the migration SQL. (2026-12-15, Oliver)
+- **Guard rails:** warn before UPDATE or DELETE without WHERE. (2026-12-15, Oliver)
+- **Redis key tree:** keys grouped by `:` with live TTL countdowns. (2026-12-15, Oliver)
+- **Quick charts:** chart a query result in one click. (2026-12-15, Oliver)
+- **Driver plugins:** extra engines as separate driver processes, like Tabularis does, if people ask
+  for engines beyond the built-in four. (2026-12-15, Oliver)

@@ -1,0 +1,86 @@
+# Decisions
+
+Numbered, never renumbered. Status is **Accepted** or **Proposed**. To change an accepted
+decision, add a new one that supersedes it. Proposed decisions keep their `D-P` id and get a new
+`D-0xx` id when accepted.
+
+## Accepted
+
+**D-001: Tauri 2 with a Rust backend and a React frontend.** Small binaries using the system
+webview; Rust for drivers, SSH and the MCP server; React for the rich grid and editor UI.
+
+**D-002: One monorepo with pnpm workspaces and a Cargo workspace.** `apps/*` for apps, `crates/*`
+for Rust libraries, `packages/*` reserved for shared TS packages. No Turborepo until there is more
+than one TS package that needs it.
+
+**D-003: Business logic lives in Tauri-free crates.** `src-tauri` only maps IPC to core calls. This
+keeps logic testable and lets the MCP server reuse it.
+
+**D-004: External data is validated with Zod.** Anything the app reads from outside (JSON files,
+user input, clipboard, imported files) is parsed with Zod. Command results are typed by D-012.
+
+**D-005: shadcn/ui with Tailwind CSS 4.** Preset `b1Z6BvK9Q` (Base UI, `base-vega`, Zinc + Blue,
+Inter, Lucide). Generated components are not edited by hand.
+
+**D-006: One version number.** It lives in the root `Cargo.toml` `[workspace.package]`.
+`tauri.conf.json` and `package.json` files carry none.
+
+**D-007: Changelog as JSON.** `changelog.json` has `unreleased` and `releases`; the app shows it in
+What's New. A test keeps its latest release equal to the app version.
+
+**D-008: MIT license.** Confirmed by Oliver on 2026-12-15.
+
+**D-009: TypeScript 6.0, not 7.** typescript-eslint supports TypeScript up to 6.0 today. Move to 7
+when it does.
+
+**D-010: Brand.** Name `dbrew`, icon "Grid strata", app icon on Apple's 1024 grid (824 tile) so
+macOS shows it at the right size. macOS 26 also gets a layered Liquid Glass icon,
+`assets/brand/dbrew.icon`, bundled by Tauri next to the `.icns` fallback.
+
+**D-011: MCP server as a subcommand of the same binary (was D-P01).** `dbrew mcp` runs a stdio MCP
+server without a window, so AI clients work even when the app is closed. It reads the same
+connection store and keychain. Writes are off by default; production connections are read-only
+unless the user allows more. The app shows an activity log of every MCP query. Users add it with
+for example `claude mcp add dbrew -- /Applications/dbrew.app/Contents/MacOS/dbrew mcp`.
+
+**D-012: Typed IPC with tauri-specta (was D-P05).** Commands are registered in
+`src-tauri/src/bindings.rs`; TypeScript bindings are generated into
+`apps/desktop/src/bindings.gen.ts` (on `cargo test` and on debug app start). The UI calls
+`commands.*` from the bindings. tauri-specta is a release candidate, pinned exactly.
+
+**D-013: Local only, no telemetry (includes D-P08).** All user data stays on the machine. No cloud
+services, accounts or sync. The only network traffic goes to databases and SSH hosts the user
+configured, and later an update check that can be turned off. See [product.md](product.md).
+
+**D-014: Local storage (was D-P02).** App data (projects, connections without secrets, history, MCP
+log) in a SQLite file in the OS app data folder. Secrets in the OS keychain via the `keyring`
+crate.
+
+**D-015: Data grid prototype with Glide Data Grid (was D-P04).** Build a small prototype first
+(editing, range selection, copy and paste, 100k rows) before committing. AG Grid is out: range
+selection and clipboard are Enterprise features.
+
+**D-016: Built-in drivers (was D-P03).** `sqlx` for PostgreSQL, MySQL and SQLite with runtime
+queries (no compile-time macros), `redis` for Redis, behind one `Driver` trait in a
+`dbrew-drivers` crate. Drivers are compiled into the app, so there is nothing to download, unlike
+DBeaver's per-database JDBC driver downloads. Adding an engine needs a new release; a plugin system
+for extra engines can come later if there is demand.
+
+**D-017: Testing strategy.** Rust unit tests next to the code, Vitest with Testing Library for the
+UI, real databases from `compose.yaml` for driver tests, WebdriverIO end-to-end tests later. Rules
+in [testing.md](testing.md).
+
+## Proposed
+
+**D-P06: Frontend state.** TanStack Query for anything loaded through IPC, Zustand only if shared
+client state appears. No router until there are real pages; tabs are app state.
+
+**D-P07: SSH tunnels with `russh`.** Pure Rust, no system `ssh` needed.
+
+**D-P09: Distribution.** GitHub Releases built by `tauri-action`, auto updates with the Tauri
+updater plugin, macOS signing and notarization once there is an Apple Developer account.
+
+**D-P10: Crash and error reporting, later.** Local first: errors and panics go to a rotating log
+file in the app data folder, and a "Copy Diagnostics" action prepares a scrubbed report the user can
+paste into a GitHub issue. Any remote reporting (for example Sentry) is opt-in, off by default, and
+must strip connection details, queries and data. Fits D-013.

@@ -1,0 +1,34 @@
+{
+  "name": "dbrew",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @dbrew/desktop tauri dev",
+    "dev:web": "pnpm --filter @dbrew/desktop dev",
+    "build": "pnpm --filter @dbrew/desktop tauri build",
+    "lint": "eslint . && cargo clippy --workspace --all-targets -- -D warnings",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test && cargo test --workspace",
+    "format": "prettier --write . && cargo fmt --all",
+    "format:check": "prettier --check . && cargo fmt --all --check",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down -v",
+    "icons": "pnpm --filter @dbrew/desktop tauri icon ../../assets/brand/app-icon.svg"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "prettier-plugin-tailwindcss": "^0.8.1",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0"
+  }
+}

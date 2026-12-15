@@ -1,0 +1,12 @@
+# Dev Lessons
+
+One line per lesson: date, what happened, the rule now. Newest first.
+
+- 2026-12-15: Vitest runs in jsdom, where `import.meta.url` is not a `file:` URL, so `readFileSync`
+  with it fails. Read repo files with a Vite `?raw` import instead.
+- 2026-12-15: `pnpm dev` failed with `Cannot find module .../corepack/v1/pnpm/12.29.0/bin/pnpm.cjs`.
+  Old corepack shims in the Node bin folder shadowed the real pnpm inside scripts, and that corepack
+  cannot run pnpm 12. Fix in [development.md](development.md#troubleshooting).
+- 2026-12-15: typescript-eslint rejects TypeScript 7, so the repo stays on TypeScript 6.0 (D-009).
+- 2026-12-15: pnpm 12 holds back packages released less than a day ago; widen the version range
+  instead of adding `minimumReleaseAgeExclude`.

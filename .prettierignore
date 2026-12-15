@@ -1,0 +1,8 @@
+pnpm-lock.yaml
+target/
+dist/
+apps/desktop/src-tauri/gen/
+apps/desktop/src-tauri/icons/
+assets/brand/png/
+apps/desktop/src/components/ui/
+apps/desktop/src/bindings.gen.ts

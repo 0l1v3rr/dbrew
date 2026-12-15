@@ -1,0 +1,94 @@
+# Development
+
+## Install Once (macOS)
+
+1. **Xcode Command Line Tools:** `xcode-select --install` (skip if Xcode is installed).
+2. **Rust:** install [rustup](https://rustup.rs), then open a **new** terminal (or run
+   `source ~/.cargo/env`) so `cargo` is on your PATH. The repo's
+   `rust-toolchain.toml` picks the stable toolchain with Clippy and rustfmt automatically.
+   ```bash
+   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+   ```
+3. **Node.js 24+** (see `.node-version`), through your version manager of choice.
+4. **pnpm:** the version is pinned in `package.json` (`packageManager`).
+   ```bash
+   npm install -g pnpm@12.29.0
+   ```
+5. **Dependencies:** `pnpm install` in the repo root.
+6. **Docker** (optional): only for the test databases.
+
+Linux and Windows need extra system packages, see the
+[Tauri prerequisites](https://tauri.app/start/prerequisites/).
+
+## Daily Commands
+
+| Command        | What it does                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------------- |
+| `pnpm dev`     | Opens the desktop app. React reloads instantly on save; Rust changes rebuild and restart the app. |
+| `pnpm dev:web` | UI only at http://localhost:1420, no Rust. IPC calls return nothing.                              |
+| `pnpm check`   | Everything CI checks: format, lint, typecheck, tests.                                             |
+| `pnpm format`  | Fix formatting (Prettier and rustfmt).                                                            |
+| `pnpm test`    | Vitest and `cargo test --workspace`.                                                              |
+| `pnpm build`   | Release build and installers in `target/release/bundle/`.                                         |
+| `pnpm db:up`   | Start the seeded test databases (Docker).                                                         |
+| `pnpm db:down` | Stop them and delete their data.                                                                  |
+
+## Testing Locally
+
+You do not need to install the app while developing. `pnpm dev` runs the real desktop app from
+source with hot reload. The first run compiles all Rust dependencies and takes a few minutes; after
+that, starts take seconds.
+
+Build an installable app only when you want to try the release version (startup speed, icon,
+bundle size): `pnpm build`, then open `target/release/bundle/macos/dbrew.app` or the `.dmg` in
+`target/release/bundle/dmg/`. Unsigned builds may need right-click, Open the first time.
+
+## Debugging
+
+- **UI:** right-click in the app window, Inspect Element, for the webview DevTools (dev builds
+  only).
+- **Rust:** `println!` and `eprintln!` show in the terminal running `pnpm dev`. rust-analyzer in VS
+  Code gives inline errors.
+- **Generated bindings out of date:** run `cargo test -p dbrew-desktop` or start `pnpm dev`.
+
+## Test Databases
+
+`pnpm db:up` starts these from `compose.yaml`, each seeded with the same `shop` dataset (1000
+customers, 50 products, 5000 orders, a `reporting.customer_revenue` view). Ports are unusual on
+purpose so they do not clash with databases you already run. User and password are `dbrew`.
+
+| Engine        | Host and port     | Database            |
+| ------------- | ----------------- | ------------------- |
+| PostgreSQL 18 | `localhost:54320` | `shop`              |
+| MySQL 8.4     | `localhost:33061` | `shop`, `reporting` |
+| Redis 8       | `localhost:63790` | keys under `shop:*` |
+
+Seeds live in `docker/seed/`. `pnpm db:down` deletes everything; the next `db:up` seeds again.
+
+## Adding Things
+
+- **shadcn/ui component:** `cd apps/desktop && pnpm dlx shadcn@latest add <name>`.
+- **Rust dependency used by several crates:** add it to `[workspace.dependencies]` in the root
+  `Cargo.toml`, then `dep.workspace = true` in the crate.
+- **New crate:** `crates/<name>` with `version.workspace = true` and `[lints] workspace = true`.
+- **App icons:** edit `assets/brand/app-icon.svg`, then `pnpm icons`.
+
+## Editor
+
+VS Code with the recommended extensions in `.vscode/extensions.json`: Tauri, rust-analyzer, ESLint,
+Prettier and Tailwind CSS IntelliSense. Format on save is on.
+
+## Troubleshooting
+
+**`Cannot find module .../corepack/v1/pnpm/<version>/bin/pnpm.cjs`:** an old `corepack enable`
+left `pnpm` shims in your Node bin folder (with Volta: `~/.volta/tools/image/node/<version>/bin`).
+Scripts put that folder first on the PATH, so nested `pnpm` calls hit corepack, which cannot run
+pnpm 12. Remove the shims, then check that the real pnpm answers inside scripts:
+
+```bash
+rm ~/.volta/tools/image/node/*/bin/pnpm ~/.volta/tools/image/node/*/bin/pnpx
+pnpm exec pnpm --version
+```
+
+**`cargo: command not found` right after installing Rust:** open a new terminal or run
+`source ~/.cargo/env`.

@@ -1,0 +1,52 @@
+# Testing
+
+Tests protect the key behavior so we can move fast without breaking things. Test what the code
+does, not how it does it.
+
+## Layers
+
+| Layer                 | Tool                           | Where                                     | Runs                                                    |
+| --------------------- | ------------------------------ | ----------------------------------------- | ------------------------------------------------------- |
+| Rust unit             | `cargo test`                   | `#[cfg(test)] mod tests` next to the code | Always                                                  |
+| Rust database         | `cargo test` + test databases  | `crates/<crate>/tests/*.rs`               | Planned, opt-in with `pnpm db:up`                       |
+| TS unit and component | Vitest, Testing Library, jsdom | `x.test.ts(x)` next to the file           | Always                                                  |
+| End to end            | WebdriverIO + `tauri-driver`   | `apps/desktop/e2e/`                       | Planned, Linux and Windows CI only (no macOS WebDriver) |
+
+`pnpm test` runs Vitest and `cargo test --workspace`.
+
+## Rules
+
+- **Behavior over implementation.** Assert on what a user or caller sees: rendered text, returned
+  values, SQL produced. Do not assert on internal state or private functions.
+- **Query like a user.** In component tests use `getByRole`, `getByLabelText` and `getByText`.
+  Avoid test ids unless nothing else works.
+- **One reason to fail.** Each test checks one behavior and its name says which one, as a sentence:
+  `"shows the error when the backend call fails"`.
+- **Arrange, act, assert,** separated by a blank line.
+- **No shared mutable state.** Tests run in any order. Fixtures are built inside the test or in a
+  small factory.
+- **Mock only the boundary.** In the UI, mock Tauri commands with `mockCommands()` from
+  `src/test/tauri.ts`, never our own modules. In Rust, test the core directly; use real test
+  databases for driver code instead of mocks.
+- **Bugs get a failing test first,** then the fix.
+- **Table-driven** where several inputs share one rule (Rust: loop over cases; Vitest: `it.each`).
+- **Fast.** Unit and component tests take seconds. Slow tests get their own command.
+
+## What Must Be Tested
+
+- Every Tauri command: its result shape (Rust) and the UI states that use it (success, error,
+  outside the desktop app).
+- Type mapping between database values and the grid, per engine, against the test databases.
+- SQL generation for pending changes, including quoting and NULLs.
+- MCP permission checks: a forbidden action must be refused.
+- Anything that touches secrets: they must never appear in logs, errors or MCP output.
+
+## Test Databases
+
+`pnpm db:up` starts PostgreSQL, MySQL and Redis with a seeded `shop` dataset; `pnpm db:down`
+removes them and their data. Connection details are in [development.md](development.md).
+
+## Generated Bindings
+
+`cargo test` regenerates `apps/desktop/src/bindings.gen.ts`. CI fails if that leaves the file
+changed, so commit the regenerated file with the Rust change.
