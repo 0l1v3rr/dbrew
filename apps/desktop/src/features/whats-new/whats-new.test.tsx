@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Release } from "@/features/whats-new/changelog.ts";
-import { WhatsNew } from "@/features/whats-new/WhatsNew.tsx";
+import { WhatsNew } from "@/features/whats-new/whats-new.tsx";
 
 const release: Release = {
   version: "1.2.0",

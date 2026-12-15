@@ -67,8 +67,8 @@ changelog.json               Release notes, shown in the app
   Types that cross IPC derive `specta::Type`.
 - **TypeScript:** strict, no `any`, no `as`, no non-null `!`. External data (files, user input,
   clipboard) is parsed with Zod. Named exports only.
-- **Frontend files:** components are PascalCase `.tsx`, one component per file; hooks `use-x.ts`;
-  everything else kebab-case. Import with the `@/` alias.
+- **Frontend files:** all file names are kebab-case (D-022). Components are `fancy-component.tsx`
+  exporting `FancyComponent`, one component per file; hooks `use-x.ts`. Import with the `@/` alias.
 - **UI:** use shadcn/ui components and theme tokens (`bg-background`, `text-muted-foreground`),
   never raw colors. Add components with `pnpm dlx shadcn@latest add <name>` inside `apps/desktop`.
   UI labels in Title Case, body text in sentence case.

@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { EngineList } from "@/features/engines/EngineList.tsx";
+import { EngineList } from "@/features/engines/engine-list.tsx";
 import { mockCommands } from "@/test/tauri.ts";
 
 describe("EngineList", () => {
