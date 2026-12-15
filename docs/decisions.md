@@ -94,6 +94,10 @@ tinted looks from the layers. Windows, Linux and older macOS use the dark tile (
 `icon.icns`, PNGs). `pnpm dev` runs without a bundle, so its Dock icon is always the static
 `icon.png`; check the real icon in a built `.app`. Confirmed by Oliver on 2026-12-15.
 
+**D-022: Kebab-case file names, including components.** Every frontend file name is kebab-case:
+`engine-list.tsx` exports `EngineList`. Matches the shadcn/ui files and avoids case-only renames on
+case-insensitive file systems. Confirmed by Oliver on 2026-12-15.
+
 ## Proposed
 
 **D-P06: Frontend state.** TanStack Query for anything loaded through IPC, Zustand only if shared

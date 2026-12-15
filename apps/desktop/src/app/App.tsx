@@ -1,7 +1,7 @@
 import logoUrl from "@repo/assets/brand/icon-dark.svg";
-import { EngineList } from "@/features/engines/EngineList.tsx";
+import { EngineList } from "@/features/engines/engine-list.tsx";
 import { latestRelease } from "@/features/whats-new/changelog.ts";
-import { WhatsNew } from "@/features/whats-new/WhatsNew.tsx";
+import { WhatsNew } from "@/features/whats-new/whats-new.tsx";
 
 export function App(): React.JSX.Element {
   return (
