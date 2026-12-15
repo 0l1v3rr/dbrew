@@ -83,7 +83,11 @@ changelog.json               Release notes, shown in the app
 
 ## Keep the Docs Up to Date
 
-Docs change in the same change as the code. Before you finish, check:
+Docs change in the same change as the code. Whenever you learn, decide or notice something worth
+keeping (a decision, a gotcha, a tool quirk, a pattern, an outdated statement), write it into the
+right Markdown file without being asked. If you are not sure it is worth keeping or where it
+belongs, ask. Keep every doc short, current and true: fix or delete outdated text when you see it,
+and follow current practice for the tools we use. Before you finish, check:
 
 | If you...                               | Update                                   |
 | --------------------------------------- | ---------------------------------------- |
@@ -105,4 +109,5 @@ Docs change in the same change as the code. Before you finish, check:
 - New logic has tests that follow [docs/testing.md](docs/testing.md).
 - Rust changes to commands come with the regenerated `bindings.gen.ts`.
 - UI changes were looked at in the running app.
-- Docs and `changelog.json` are updated as listed above.
+- Docs and `changelog.json` are updated as listed above, and anything worth keeping is written
+  down.

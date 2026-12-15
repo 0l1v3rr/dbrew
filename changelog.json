@@ -1,6 +1,9 @@
 {
   "unreleased": [
-    { "type": "added", "text": "Liquid Glass app icon on macOS 26." },
+    {
+      "type": "added",
+      "text": "Liquid Glass app icon on macOS 26 that follows the light, dark, clear and tinted appearances."
+    },
     { "type": "changed", "text": "The app is now called DBrew." }
   ],
   "releases": [
