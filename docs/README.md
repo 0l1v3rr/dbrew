@@ -1,11 +1,11 @@
-# dbrew Docs
+# DBrew Docs
 
 The knowledge base for humans and AI agents. Keep it short, current and true: when the code changes,
 the docs change in the same pull request.
 
 | Doc                                | What goes in it                                           |
 | ---------------------------------- | --------------------------------------------------------- |
-| [product.md](product.md)           | Why dbrew exists, principles, features, non-goals         |
+| [product.md](product.md)           | Why DBrew exists, principles, features, non-goals         |
 | [architecture.md](architecture.md) | Layers, folders, data flow, how the pieces talk           |
 | [design.md](design.md)             | Brand, colors, typography, UI principles and patterns     |
 | [decisions.md](decisions.md)       | Numbered decisions (`D-001`), accepted or proposed        |

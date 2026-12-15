@@ -1,6 +1,6 @@
 # @dbrew/desktop
 
-The dbrew desktop app: a React UI in `src/` and the Tauri shell in `src-tauri/`.
+The DBrew desktop app: a React UI in `src/` and the Tauri shell in `src-tauri/`.
 
 Run everything from the repo root: `pnpm dev`, `pnpm check`, `pnpm build`. See
 [docs/development.md](../../docs/development.md) and [docs/architecture.md](../../docs/architecture.md).

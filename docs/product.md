@@ -1,9 +1,9 @@
 # Product
 
-## Why dbrew Exists
+## Why DBrew Exists
 
 Oliver uses DBeaver daily and finds it heavy, busy and hard on the eyes. Connecting to databases,
-looking at data and editing it should feel calm and fast. dbrew is a hobby and learning project:
+looking at data and editing it should feel calm and fast. DBrew is a hobby and learning project:
 it is fine that similar tools exist (see [research.md](research.md)). The goal is a tool we enjoy
 using, built well.
 
@@ -13,13 +13,13 @@ A clean, lightweight desktop database client where the AI is a first-class user.
 to tell your AI client "connect to my XYZ production database and show me yesterday's failed
 orders", and it works in one prompt, safely.
 
-dbrew is **not** trying to be a full DBA suite or a phpMyAdmin clone. Clean UI and MCP come first.
+DBrew is **not** trying to be a full DBA suite or a phpMyAdmin clone. Clean UI and MCP come first.
 
 ## Principles
 
 1. **Local only.** Everything stays on the user's machine: connections, history, settings and
    query results. No cloud database, no accounts, no sync, no telemetry. Passwords and keys live in
-   the OS keychain. The MCP server is a local process. dbrew only talks to the databases and SSH
+   the OS keychain. The MCP server is a local process. DBrew only talks to the databases and SSH
    hosts the user configured (and, later, to GitHub to check for updates, which can be turned off).
 2. **Clean over complete.** Fewer, better features. Calm UI, keyboard first.
 3. **Safe by default.** Production is always visibly marked and read-only for the AI unless the user
@@ -70,7 +70,7 @@ use AI coding tools such as Claude Code.
 
 - `dbrew mcp` runs a local stdio MCP server that AI clients (Claude Code and others) start
   themselves. It works even when the app window is closed (D-011).
-- One-prompt connections: the AI can create a connection draft; dbrew asks for the password in its
+- One-prompt connections: the AI can create a connection draft; DBrew asks for the password in its
   own window, so secrets never pass through the AI.
 - Per-connection AI permissions (none, schema only, read, read and write). Production is read-only by
   default. Every AI query is logged and visible in the app.

@@ -10,6 +10,11 @@ pub enum Engine {
     Redis,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EngineSpec {
+    pub label: &'static str,
+}
+
 impl Engine {
     pub const ALL: [Engine; 4] = [
         Engine::Postgres,
@@ -18,12 +23,14 @@ impl Engine {
         Engine::Redis,
     ];
 
-    pub fn label(self) -> &'static str {
+    pub const fn spec(self) -> EngineSpec {
         match self {
-            Engine::Postgres => "PostgreSQL",
-            Engine::Mysql => "MySQL",
-            Engine::Sqlite => "SQLite",
-            Engine::Redis => "Redis",
+            Engine::Postgres => EngineSpec {
+                label: "PostgreSQL",
+            },
+            Engine::Mysql => EngineSpec { label: "MySQL" },
+            Engine::Sqlite => EngineSpec { label: "SQLite" },
+            Engine::Redis => EngineSpec { label: "Redis" },
         }
     }
 }
@@ -39,9 +46,13 @@ mod tests {
     }
 
     #[test]
-    fn every_engine_has_a_label() {
-        for engine in Engine::ALL {
-            assert!(!engine.label().is_empty());
-        }
+    fn every_engine_has_a_unique_label() {
+        let labels: std::collections::HashSet<_> = Engine::ALL
+            .iter()
+            .map(|engine| engine.spec().label)
+            .collect();
+
+        assert_eq!(labels.len(), Engine::ALL.len());
+        assert!(labels.iter().all(|label| !label.is_empty()));
     }
 }

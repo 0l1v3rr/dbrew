@@ -48,5 +48,5 @@ removes them and their data. Connection details are in [development.md](developm
 
 ## Generated Bindings
 
-`cargo test` regenerates `apps/desktop/src/bindings.gen.ts`. CI fails if that leaves the file
-changed, so commit the regenerated file with the Rust change.
+`cargo test` regenerates `apps/desktop/src/bindings.gen.ts`. If that leaves the file changed, commit
+the regenerated file with the Rust change. There is no CI to catch it (D-018).

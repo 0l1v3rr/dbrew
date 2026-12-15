@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand/lockup-dark.svg" />
-    <img src="assets/brand/lockup-light.svg" alt="dbrew" width="360" />
+    <img src="assets/brand/lockup-light.svg" alt="DBrew" width="360" />
   </picture>
 </p>
 
@@ -11,7 +11,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/0l1v3rr/dbrew/actions/workflows/ci.yml"><img src="https://github.com/0l1v3rr/dbrew/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a>
 </p>
 
@@ -19,7 +18,7 @@
 
 ## Why
 
-Most database tools are heavy and busy. dbrew aims to be the opposite: a fast native app with a
+Most database tools are heavy and busy. DBrew aims to be the opposite: a fast native app with a
 calm UI, and an MCP server so tools like Claude Code can explore and query your databases for you.
 
 **Everything stays on your machine.** No accounts, no cloud, no telemetry. Credentials live in your

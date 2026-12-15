@@ -2,7 +2,7 @@
 
 ## Overview
 
-dbrew is a [Tauri 2](https://tauri.app) app. The Rust process owns everything that touches the
+DBrew is a [Tauri 2](https://tauri.app) app. The Rust process owns everything that touches the
 outside world: database connections, SSH tunnels, the keychain, files and the MCP server. The React
 UI runs in the system webview and talks to Rust only through Tauri commands (IPC).
 
@@ -42,6 +42,31 @@ Commands are plain `#[tauri::command]` functions in `src-tauri/src/commands/`, r
 To add a command: write it, add it to `collect_commands!` in `bindings.rs`, run `cargo test` or
 `pnpm dev` to regenerate the bindings, then call it from `features/<f>/api.ts`.
 
+## Engines and Drivers
+
+An engine (PostgreSQL, MySQL, SQLite, Redis) is a connector the app can talk to. Everything
+engine-specific lives in two places, so the rest of the app works for any engine (D-020):
+
+| Piece             | Location                                     | What it holds                                      |
+| ----------------- | -------------------------------------------- | -------------------------------------------------- |
+| `Engine` and spec | `crates/dbrew-core/src/engine.rs`            | Id and display data (today the label)              |
+| Driver            | `crates/dbrew-drivers/src/<engine>.rs` (0.2) | Connect, test, list schema, run queries, map types |
+
+- `Engine::spec()` is an exhaustive `match`, so a new variant does not compile until it has a spec.
+- Drivers implement one `Driver` trait (D-016). A single factory maps an `Engine` to its driver;
+  commands and the MCP server only use the trait.
+- The UI never branches on an engine id. It renders what `list_engines` returns (`EngineInfo`),
+  so a new engine shows up without UI changes. Per-engine data the UI needs later (default port,
+  file or server) goes into `EngineSpec`, not into UI code.
+
+To add an engine:
+
+1. Add the variant to `Engine`, to `Engine::ALL` and its `EngineSpec` to `Engine::spec()`.
+2. Add `crates/dbrew-drivers/src/<engine>.rs` implementing `Driver` and register it in the factory.
+3. Add a seeded container to `compose.yaml` and `docker/seed/`, and driver tests against it.
+4. Run `cargo test` to regenerate the bindings, then `pnpm check`.
+5. Add the engine to `changelog.json`, [product.md](product.md) and the README.
+
 ## Frontend Structure
 
 ```text
@@ -67,7 +92,8 @@ release; a Vitest test enforces it.
 
 ## Current State
 
-- `dbrew-core` has the `Engine` enum.
+- `dbrew-core` has the `Engine` enum with an `EngineSpec` per engine. `dbrew-drivers` and the
+  `Driver` trait come with the first driver in 0.2.
 - Test databases for driver work: `compose.yaml` (see [development.md](development.md)).
 - The desktop app shows a welcome screen: supported engines (via the `list_engines` command) and the
   latest release from `changelog.json`.

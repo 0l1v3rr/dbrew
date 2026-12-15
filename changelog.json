@@ -1,5 +1,8 @@
 {
-  "unreleased": [{ "type": "added", "text": "Liquid Glass app icon on macOS 26." }],
+  "unreleased": [
+    { "type": "added", "text": "Liquid Glass app icon on macOS 26." },
+    { "type": "changed", "text": "The app is now called DBrew." }
+  ],
   "releases": [
     {
       "version": "0.1.0",

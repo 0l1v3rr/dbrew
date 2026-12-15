@@ -1,6 +1,6 @@
-# Contributing to dbrew
+# Contributing to DBrew
 
-Thanks for your interest in dbrew. This guide covers how to get set up and what we expect from a
+Thanks for your interest in DBrew. This guide covers how to get set up and what we expect from a
 change.
 
 ## Setup
@@ -11,7 +11,7 @@ Follow [docs/development.md](docs/development.md) to install the toolchain and r
 
 1. Open an issue first for anything bigger than a small fix, so we can agree on the approach.
 2. Keep pull requests small and focused on one thing.
-3. Run `pnpm check` before you push. CI runs the same checks.
+3. Run `pnpm check` before you push. There is no CI on pushes or pull requests (D-018).
 4. Update the docs in the same pull request as the code:
    - user-visible change: add a line to `unreleased` in [changelog.json](changelog.json)
    - structure change: [docs/architecture.md](docs/architecture.md)

@@ -10,7 +10,7 @@ export function App(): React.JSX.Element {
         <img src={logoUrl} alt="" className="size-16" />
         <div>
           <h1 className="flex items-baseline gap-2 text-3xl font-semibold tracking-tight">
-            dbrew
+            DBrew
             <span className="text-sm font-normal text-muted-foreground">
               v{latestRelease().version}
             </span>

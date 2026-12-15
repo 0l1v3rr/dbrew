@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "dbrew",
+  "productName": "DBrew",
   "mainBinaryName": "dbrew",
   "identifier": "app.dbrew.desktop",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "dbrew",
+        "title": "DBrew",
         "width": 1280,
         "height": 800,
         "minWidth": 900,

@@ -1,6 +1,6 @@
 # Security Policy
 
-dbrew stores database credentials and can run queries for AI clients, so we take security reports
+DBrew stores database credentials and can run queries for AI clients, so we take security reports
 seriously.
 
 ## Reporting a Vulnerability
@@ -11,4 +11,4 @@ instead. We aim to reply within 7 days.
 
 ## Supported Versions
 
-dbrew is in early development. Only the latest release receives fixes.
+DBrew is in early development. Only the latest release receives fixes.

@@ -2,6 +2,10 @@
 
 One line per lesson: date, what happened, the rule now. Newest first.
 
+- 2026-12-15: `pnpm dev` failed with `failed to run 'cargo metadata' command` because the terminal
+  was opened before Rust was installed. Open a new terminal (or restart the editor) after installing
+  a toolchain. Fix in [development.md](development.md#troubleshooting).
+
 - 2026-12-15: Vitest runs in jsdom, where `import.meta.url` is not a `file:` URL, so `readFileSync`
   with it fails. Read repo files with a Vite `?raw` import instead.
 - 2026-12-15: `pnpm dev` failed with `Cannot find module .../corepack/v1/pnpm/12.29.0/bin/pnpm.cjs`.

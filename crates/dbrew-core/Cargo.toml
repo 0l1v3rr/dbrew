@@ -1,6 +1,6 @@
 [package]
 name = "dbrew-core"
-description = "Engine-agnostic domain logic for dbrew"
+description = "Engine-agnostic domain logic for DBrew"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

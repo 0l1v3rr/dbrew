@@ -7,7 +7,7 @@ before relying on them.
 
 | Project                                                 | Stack                | Notes                                                                                                                 |
 | ------------------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| [Tabularis](https://github.com/debba/tabularis)         | Tauri 2, Rust, React | Apache 2.0. PostgreSQL, MySQL, SQLite, plugin drivers over JSON-RPC, built-in MCP server. No Redis. Closest to dbrew. |
+| [Tabularis](https://github.com/debba/tabularis)         | Tauri 2, Rust, React | Apache 2.0. PostgreSQL, MySQL, SQLite, plugin drivers over JSON-RPC, built-in MCP server. No Redis. Closest to DBrew. |
 | [DBX](https://github.com/t8y2/dbx)                      | Tauri 2, Rust        | About 17 databases, separate MCP server. Several copies exist on GitHub.                                              |
 | DBcooper ([gitee](https://gitee.com/LucasDot/dbcooper)) | Tauri 2, React       | PostgreSQL, MySQL, MariaDB, Redis, opt-in MCP server.                                                                 |
 | [DataZen](https://github.com/flyxl/datazen)             | Tauri, Rust          | MIT. PostgreSQL, MySQL, SQLite, Redis, SSH tunnels. No MCP.                                                           |
@@ -15,7 +15,7 @@ before relying on them.
 | Antares SQL                                             | Electron             | Free, MIT.                                                                                                            |
 | DBeaver Community                                       | Java                 | What Oliver used before; feature-rich but heavy.                                                                      |
 
-Takeaway: the idea is not unique, which is fine for a hobby project. dbrew's angle is a calmer UI
+Takeaway: the idea is not unique, which is fine for a hobby project. DBrew's angle is a calmer UI
 and MCP as a first-class feature.
 
 ## Data Grid Libraries (2026-12)

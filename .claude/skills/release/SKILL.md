@@ -1,9 +1,9 @@
 ---
 name: release
-description: Cut a new dbrew version - bump the workspace version, turn the unreleased changelog entries into a release and verify. Use when asked to release, bump the version or prepare vX.Y.Z.
+description: Cut a new DBrew version - bump the workspace version, turn the unreleased changelog entries into a release and verify. Use when asked to release, bump the version or prepare vX.Y.Z.
 ---
 
-# Release dbrew
+# Release DBrew
 
 Follow [docs/releasing.md](../../../docs/releasing.md). In short:
 

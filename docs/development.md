@@ -26,7 +26,7 @@ Linux and Windows need extra system packages, see the
 | -------------- | ------------------------------------------------------------------------------------------------- |
 | `pnpm dev`     | Opens the desktop app. React reloads instantly on save; Rust changes rebuild and restart the app. |
 | `pnpm dev:web` | UI only at http://localhost:1420, no Rust. IPC calls return nothing.                              |
-| `pnpm check`   | Everything CI checks: format, lint, typecheck, tests.                                             |
+| `pnpm check`   | Format, lint, typecheck, tests. Run it before every push: there is no CI (D-018).                 |
 | `pnpm format`  | Fix formatting (Prettier and rustfmt).                                                            |
 | `pnpm test`    | Vitest and `cargo test --workspace`.                                                              |
 | `pnpm build`   | Release build and installers in `target/release/bundle/`.                                         |
@@ -40,7 +40,7 @@ source with hot reload. The first run compiles all Rust dependencies and takes a
 that, starts take seconds.
 
 Build an installable app only when you want to try the release version (startup speed, icon,
-bundle size): `pnpm build`, then open `target/release/bundle/macos/dbrew.app` or the `.dmg` in
+bundle size): `pnpm build`, then open `target/release/bundle/macos/DBrew.app` or the `.dmg` in
 `target/release/bundle/dmg/`. Unsigned builds may need right-click, Open the first time.
 
 ## Debugging
@@ -90,5 +90,7 @@ rm ~/.volta/tools/image/node/*/bin/pnpm ~/.volta/tools/image/node/*/bin/pnpx
 pnpm exec pnpm --version
 ```
 
-**`cargo: command not found` right after installing Rust:** open a new terminal or run
-`source ~/.cargo/env`.
+**`cargo: command not found` or `failed to run 'cargo metadata' command` right after installing
+Rust:** the terminal was opened before Rust was installed, so `cargo` is not on its PATH. Open a new
+terminal or run `source ~/.cargo/env`. Terminals inside an editor (VS Code and similar) inherit the
+editor's environment, so restart the editor.

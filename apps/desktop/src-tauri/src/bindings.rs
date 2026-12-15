@@ -17,7 +17,6 @@ pub fn export(builder: &Builder<tauri::Wry>) -> Result<(), specta_typescript::Er
 mod tests {
     use super::*;
 
-    // Keeps the committed bindings in sync; CI fails if this test changes the file.
     #[test]
     fn exports_typescript_bindings() {
         export(&builder()).unwrap();

@@ -9,7 +9,8 @@
 
 ## Brand
 
-- **Name:** dbrew, always lowercase, the `b` in the accent blue in the lockup.
+- **Name:** DBrew, with a capital D and B (D-019), the `B` in the accent blue in the lockup. The
+  binary, CLI command (`dbrew mcp`), crates and packages stay lowercase.
 - **Icon:** "Grid strata", data layers whose top layer is a grid with a selected range.
 - **Files:** [assets/brand](../assets/brand/README.md).
 - **macOS 26:** `assets/brand/dbrew.icon` is the layered Liquid Glass version (background gradient,

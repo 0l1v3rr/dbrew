@@ -4,7 +4,7 @@ The inbox. Anyone can add a line. When an idea gets planned, move it to the road
 
 Format: `- **Name:** one sentence. (date, who)`
 
-- **One-prompt connections:** the AI creates a connection draft through MCP and dbrew opens a
+- **One-prompt connections:** the AI creates a connection draft through MCP and DBrew opens a
   native card for the password, so secrets never pass through the AI. (2026-12-15, Oliver)
 - **Data masking:** blur emails, phones and tokens on screen and in MCP results for prod.
   (2026-12-15, Oliver)

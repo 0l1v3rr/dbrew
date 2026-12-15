@@ -33,7 +33,7 @@ What's New. A test keeps its latest release equal to the app version.
 **D-009: TypeScript 6.0, not 7.** typescript-eslint supports TypeScript up to 6.0 today. Move to 7
 when it does.
 
-**D-010: Brand.** Name `dbrew`, icon "Grid strata", app icon on Apple's 1024 grid (824 tile) so
+**D-010: Brand.** Name `dbrew` (display name superseded by D-019), icon "Grid strata", app icon on Apple's 1024 grid (824 tile) so
 macOS shows it at the right size. macOS 26 also gets a layered Liquid Glass icon,
 `assets/brand/dbrew.icon`, bundled by Tauri next to the `.icns` fallback.
 
@@ -41,7 +41,7 @@ macOS shows it at the right size. macOS 26 also gets a layered Liquid Glass icon
 server without a window, so AI clients work even when the app is closed. It reads the same
 connection store and keychain. Writes are off by default; production connections are read-only
 unless the user allows more. The app shows an activity log of every MCP query. Users add it with
-for example `claude mcp add dbrew -- /Applications/dbrew.app/Contents/MacOS/dbrew mcp`.
+for example `claude mcp add dbrew -- /Applications/DBrew.app/Contents/MacOS/dbrew mcp`.
 
 **D-012: Typed IPC with tauri-specta (was D-P05).** Commands are registered in
 `src-tauri/src/bindings.rs`; TypeScript bindings are generated into
@@ -70,6 +70,22 @@ for extra engines can come later if there is demand.
 UI, real databases from `compose.yaml` for driver tests, WebdriverIO end-to-end tests later. Rules
 in [testing.md](testing.md).
 
+**D-018: No CI on push; GitHub Actions only build releases (was part of D-P09).** Checks run
+locally: `pnpm check` must pass before every push, for humans and agents. Pushing a `vX.Y.Z` tag
+runs `.github/workflows/release.yml`, which builds macOS (Apple Silicon and Intel), Linux and
+Windows installers with `tauri-action` into a draft GitHub Release. Confirmed by Oliver on
+2026-12-15.
+
+**D-019: Display name DBrew.** The app, window, bundle (`DBrew.app`) and docs say DBrew. Technical
+identifiers stay lowercase: the binary and CLI (`dbrew mcp`), crates, packages, the bundle
+identifier `app.dbrew.desktop` and the repo. Confirmed by Oliver on 2026-12-15.
+
+**D-020: Engines plug in through one spec and one driver.** Each engine is an `Engine` variant with
+an `EngineSpec` in `dbrew-core` and, from 0.2, a module in `dbrew-drivers` that implements the
+`Driver` trait (D-016). Commands, the MCP server and the UI never branch on a specific engine; the
+UI renders whatever `list_engines` returns. Adding an engine follows the checklist in
+[architecture.md](architecture.md#engines-and-drivers).
+
 ## Proposed
 
 **D-P06: Frontend state.** TanStack Query for anything loaded through IPC, Zustand only if shared
@@ -77,8 +93,8 @@ client state appears. No router until there are real pages; tabs are app state.
 
 **D-P07: SSH tunnels with `russh`.** Pure Rust, no system `ssh` needed.
 
-**D-P09: Distribution.** GitHub Releases built by `tauri-action`, auto updates with the Tauri
-updater plugin, macOS signing and notarization once there is an Apple Developer account.
+**D-P09: Distribution.** Auto updates with the Tauri updater plugin, macOS signing and
+notarization once there is an Apple Developer account. Release builds are D-018.
 
 **D-P10: Crash and error reporting, later.** Local first: errors and panics go to a rotating log
 file in the app data folder, and a "Copy Diagnostics" action prepares a scrubbed report the user can

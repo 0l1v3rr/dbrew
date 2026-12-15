@@ -1,8 +1,8 @@
 # AGENTS.md
 
-Guide for AI agents and humans working on dbrew. Claude Code reads it through `CLAUDE.md`.
+Guide for AI agents and humans working on DBrew. Claude Code reads it through `CLAUDE.md`.
 
-## What dbrew Is
+## What DBrew Is
 
 A free, open-source desktop database client (PostgreSQL, MySQL, SQLite, Redis) with a clean UI and
 a built-in MCP server, so AI clients can explore and query databases. Everything stays on the
@@ -44,10 +44,11 @@ apps/desktop/src/            React UI
 apps/desktop/src-tauri/      Tauri shell: commands, capabilities, config, icons
   src/commands/<area>.rs     Thin Tauri commands that call into crates/
   src/bindings.rs            Command registry and TS bindings export
-crates/dbrew-core/           Domain logic, no Tauri dependency
+crates/dbrew-core/           Domain logic, no Tauri dependency (engines and their specs)
 assets/brand/                Brand pack (SVGs, PNGs, Liquid Glass .icon)
 docker/seed/                 Seed data for the test databases (compose.yaml)
 docs/                        Knowledge base
+.github/workflows/           release.yml: builds installers when a vX.Y.Z tag is pushed
 changelog.json               Release notes, shown in the app
 ```
 
@@ -74,6 +75,11 @@ changelog.json               Release notes, shown in the app
 - **Secrets:** credentials go to the OS keychain, never to files, logs, IPC payloads to the AI or
   test fixtures.
 - **Version:** the only version number lives in the root `Cargo.toml` (`[workspace.package]`).
+- **No CI.** GitHub Actions only build releases when a `vX.Y.Z` tag is pushed (D-018). Nothing
+  checks a push, so run `pnpm check` and make it pass before every push.
+- **Engines:** never branch on a specific engine outside its spec and driver (D-020). Adding one
+  follows [architecture.md](docs/architecture.md#engines-and-drivers).
+- **Name:** the display name is DBrew; identifiers (binary, crates, packages) stay `dbrew` (D-019).
 
 ## Keep the Docs Up to Date
 
@@ -95,7 +101,7 @@ Docs change in the same change as the code. Before you finish, check:
 
 ## Definition of Done
 
-- `pnpm check` passes. Say so explicitly if you could not run something.
+- `pnpm check` passes locally (there is no CI). Say so explicitly if you could not run something.
 - New logic has tests that follow [docs/testing.md](docs/testing.md).
 - Rust changes to commands come with the regenerated `bindings.gen.ts`.
 - UI changes were looked at in the running app.

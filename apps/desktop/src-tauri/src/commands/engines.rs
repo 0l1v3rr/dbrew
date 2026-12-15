@@ -15,7 +15,7 @@ pub fn list_engines() -> Vec<EngineInfo> {
         .into_iter()
         .map(|engine| EngineInfo {
             id: engine,
-            label: engine.label(),
+            label: engine.spec().label,
         })
         .collect()
 }
@@ -25,7 +25,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn lists_every_engine_once_with_its_label() {
+    fn lists_every_engine_once_with_its_spec() {
         let engines = list_engines();
 
         assert_eq!(engines.len(), Engine::ALL.len());
@@ -33,7 +33,7 @@ mod tests {
             engines
                 .iter()
                 .zip(Engine::ALL)
-                .all(|(info, engine)| info.id == engine && info.label == engine.label())
+                .all(|(info, engine)| info.id == engine && info.label == engine.spec().label)
         );
     }
 

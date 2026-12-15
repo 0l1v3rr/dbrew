@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an idea for dbrew
+description: Suggest an idea for DBrew
 labels: [enhancement]
 body:
   - type: textarea
