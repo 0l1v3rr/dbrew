@@ -1,4 +1,4 @@
-use dbrew_core::Engine;
+use dbrew_core::{EndpointKind, Engine};
 use serde::Serialize;
 use specta::Type;
 
@@ -7,6 +7,7 @@ use specta::Type;
 pub struct EngineInfo {
     id: Engine,
     label: &'static str,
+    endpoint: EndpointKind,
 }
 
 #[tauri::command]
@@ -16,6 +17,7 @@ pub fn list_engines() -> Vec<EngineInfo> {
         .map(|engine| EngineInfo {
             id: engine,
             label: engine.spec().label,
+            endpoint: engine.spec().endpoint,
         })
         .collect()
 }
@@ -43,7 +45,16 @@ mod tests {
 
         assert_eq!(
             json,
-            serde_json::json!({ "id": "postgres", "label": "PostgreSQL" })
+            serde_json::json!({
+                "id": "postgres",
+                "label": "PostgreSQL",
+                "endpoint": {
+                    "kind": "server",
+                    "port": 5432,
+                    "username": "postgres",
+                    "database": "postgres"
+                }
+            })
         );
     }
 }

@@ -7,6 +7,16 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 /** Commands */
 export const commands = {
 	listEngines: (options?: InvokeOptions) => __TAURI_INVOKE<EngineInfo[]>("list_engines", undefined, options),
+	listProjects: (options?: InvokeOptions) => __TAURI_INVOKE<Project_Serialize[]>("list_projects", undefined, options),
+	createProject: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<Project_Serialize>("create_project", { name }, options),
+	updateProject: (project: Project_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_project", { project }, options),
+	reorderProjects: (ids: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("reorder_projects", { ids }, options),
+	deleteProject: (id: string, withConnections: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_project", { id, withConnections }, options),
+	listConnections: (options?: InvokeOptions) => __TAURI_INVOKE<Connection_Serialize[]>("list_connections", undefined, options),
+	createConnection: (connection: ConnectionInput_Deserialize, secrets: ConnectionSecrets_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Connection_Serialize>("create_connection", { connection, secrets }, options),
+	updateConnection: (id: string, connection: ConnectionInput_Deserialize, secrets: ConnectionSecrets_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Connection_Serialize>("update_connection", { id, connection, secrets }, options),
+	deleteConnection: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_connection", { id }, options),
+	arrangeConnections: (groups: ConnectionGroup_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<null>("arrange_connections", { groups }, options),
 	getTheme: (options?: InvokeOptions) => __TAURI_INVOKE<Theme>("get_theme", undefined, options),
 	setTheme: (theme: Theme, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_theme", { theme }, options),
 };
@@ -52,11 +62,152 @@ export type CommandError = {
 	message: string,
 };
 
+export type Connection = Connection_Serialize | Connection_Deserialize;
+
+export type ConnectionConfig = ConnectionConfig_Serialize | ConnectionConfig_Deserialize;
+
+export type ConnectionConfig_Deserialize = {
+	kind: "server",
+} & ServerConfig_Deserialize | {
+	kind: "file",
+} & FileConfig;
+
+export type ConnectionConfig_Serialize = {
+	kind: "server",
+} & ServerConfig_Serialize | {
+	kind: "file",
+} & FileConfig;
+
+export type ConnectionGroup = ConnectionGroup_Serialize | ConnectionGroup_Deserialize;
+
+export type ConnectionGroup_Deserialize = {
+	projectId?: string | null,
+	connectionIds: string[],
+};
+
+export type ConnectionGroup_Serialize = {
+	projectId: string | null,
+	connectionIds: string[],
+};
+
+export type ConnectionInput = ConnectionInput_Serialize | ConnectionInput_Deserialize;
+
+export type ConnectionInput_Deserialize = {
+	projectId?: string | null,
+	name?: string | null,
+	engine: Engine,
+	environment?: Environment | null,
+	config: ConnectionConfig_Deserialize,
+};
+
+export type ConnectionInput_Serialize = {
+	projectId: string | null,
+	name: string | null,
+	engine: Engine,
+	environment: Environment | null,
+	config: ConnectionConfig_Serialize,
+};
+
+export type ConnectionSecrets = ConnectionSecrets_Serialize | ConnectionSecrets_Deserialize;
+
+export type ConnectionSecrets_Deserialize = {
+	password?: string | null,
+	sshPassword?: string | null,
+	sshPassphrase?: string | null,
+};
+
+export type ConnectionSecrets_Serialize = {
+	password: string | null,
+	sshPassword: string | null,
+	sshPassphrase: string | null,
+};
+
+export type Connection_Deserialize = {
+	id: string,
+	projectId?: string | null,
+	name?: string | null,
+	engine: Engine,
+	environment?: Environment | null,
+	config: ConnectionConfig_Deserialize,
+};
+
+export type Connection_Serialize = {
+	id: string,
+	projectId: string | null,
+	name: string | null,
+	engine: Engine,
+	environment: Environment | null,
+	config: ConnectionConfig_Serialize,
+};
+
+export type EndpointKind = {
+	kind: "server",
+} & ServerDefaults | { kind: "file" };
+
 export type Engine = "postgres" | "mysql" | "sqlite" | "redis";
 
 export type EngineInfo = {
 	id: Engine,
 	label: string,
+	endpoint: EndpointKind,
+};
+
+export type Environment = "development" | "testing" | "production";
+
+export type FileConfig = {
+	path: string,
+};
+
+export type Project = Project_Serialize | Project_Deserialize;
+
+export type Project_Deserialize = {
+	id: string,
+	name: string,
+	url?: string | null,
+	icon?: string | null,
+};
+
+export type Project_Serialize = {
+	id: string,
+	name: string,
+	url: string | null,
+	icon: string | null,
+};
+
+export type ServerConfig = ServerConfig_Serialize | ServerConfig_Deserialize;
+
+export type ServerConfig_Deserialize = {
+	host: string,
+	port: number,
+	database: string,
+	username: string,
+	savePassword: boolean,
+	ssh?: SshTunnel | null,
+};
+
+export type ServerConfig_Serialize = {
+	host: string,
+	port: number,
+	database: string,
+	username: string,
+	savePassword: boolean,
+	ssh: SshTunnel | null,
+};
+
+export type ServerDefaults = {
+	port: number,
+	username: string,
+	database: string,
+};
+
+export type SshAuth = { method: "password" } | { method: "publicKey"; keyPath: string } | { method: "agent" };
+
+export type SshTunnel = {
+	host: string,
+	port: number,
+	username: string,
+	auth: SshAuth,
+	saveCredentials: boolean,
 };
 
 export type Theme = "light" | "dark" | "system";

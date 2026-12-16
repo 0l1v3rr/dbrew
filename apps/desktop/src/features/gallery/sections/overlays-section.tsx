@@ -7,7 +7,6 @@ import {
   MoreHorizontalIcon,
   PanelRightIcon,
   PencilIcon,
-  PlusIcon,
   TableIcon,
   Trash2Icon,
 } from "lucide-react";
@@ -22,14 +21,6 @@ import {
   ContextMenuShortcut,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu.tsx";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog.tsx";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -71,8 +62,8 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet.tsx";
 import { CommandPaletteDemo } from "@/features/gallery/blocks/command-palette-demo.tsx";
-import { ConnectionForm } from "@/features/gallery/blocks/connection-form.tsx";
 import { DropTableDialog } from "@/features/gallery/blocks/drop-table-dialog.tsx";
+import { NewConnectionDemo } from "@/features/gallery/blocks/new-connection-demo.tsx";
 import { GalleryExample } from "@/features/gallery/gallery-example.tsx";
 import { GallerySection } from "@/features/gallery/gallery-section.tsx";
 
@@ -109,21 +100,7 @@ export function OverlaysSection(): React.JSX.Element {
       <div className="grid gap-6 md:grid-cols-2">
         <GalleryExample title="Dialogs">
           <div className="flex flex-wrap gap-2">
-            <Dialog>
-              <DialogTrigger render={<Button />}>
-                <PlusIcon data-icon="inline-start" />
-                New Connection
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-2xl">
-                <DialogHeader>
-                  <DialogTitle>New Connection</DialogTitle>
-                  <DialogDescription>
-                    Passwords go to the system keychain, never to disk.
-                  </DialogDescription>
-                </DialogHeader>
-                <ConnectionForm />
-              </DialogContent>
-            </Dialog>
+            <NewConnectionDemo />
             <DropTableDialog />
           </div>
         </GalleryExample>

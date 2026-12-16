@@ -50,6 +50,15 @@ The prototype (D-015) is `components/data-grid/`, shown in the gallery with 100k
   `#4FA3D1`. The others read well on both themes.
 - Vite inlines small SVG imports as data URLs, so tests cannot match on file names.
 
+## Keychain and File Pickers (2026-12-16)
+
+- `keyring` 4.2: the default `v1` feature gives `keyring::Entry` on the native stores (macOS
+  Keychain, Windows Credential Manager, Secret Service through `zbus` on Linux, so no `libdbus`
+  build dependency). `delete_credential` returns `Error::NoEntry` when nothing is stored.
+- `tauri-plugin-dialog` 2.9: `open({ multiple: false, directory: false })` returns the path or
+  `null` when canceled. Its default permission also allows save and message dialogs; we grant
+  only `dialog:allow-open`.
+
 ## Drag and Drop (2026-12-16)
 
 - Tauri 2 intercepts OS file drops while `dragDropEnabled` is on (the default), and then HTML5

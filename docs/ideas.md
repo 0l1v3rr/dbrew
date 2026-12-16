@@ -17,3 +17,7 @@ Format: `- **Name:** one sentence. (date, who)`
 - **Quick charts:** chart a query result in one click. (2026-12-15, Oliver)
 - **Driver plugins:** extra engines as separate driver processes, like Tabularis does, if people ask
   for engines beyond the built-in four. (2026-12-15, Oliver)
+- **Engine requests:** an issue template for "Support a new database" for the link in the New
+  Connection dialog, and a guide on how to add an engine. (2026-12-16, Oliver)
+- **Engine picker groups:** group the engines (SQL, key-value, files) and add a search once there
+  are many. (2026-12-16, Oliver)

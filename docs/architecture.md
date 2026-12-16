@@ -50,7 +50,7 @@ engine-specific lives in two places, so the rest of the app works for any engine
 
 | Piece             | Location                                     | What it holds                                      |
 | ----------------- | -------------------------------------------- | -------------------------------------------------- |
-| `Engine` and spec | `crates/dbrew-core/src/engine.rs`            | Id and display data (today the label)              |
+| `Engine` and spec | `crates/dbrew-core/src/engine.rs`            | Id, label, endpoint kind and its defaults          |
 | Driver            | `crates/dbrew-drivers/src/<engine>.rs` (0.2) | Connect, test, list schema, run queries, map types |
 
 - `Engine::spec()` is an exhaustive `match`, so a new variant does not compile until it has a spec.
@@ -83,7 +83,8 @@ src/
   components/sql-editor/   SqlEditor, CodeViewer, SqlDiffViewer on Monaco (bundled locally)
   components/tree-view/    Keyboard-navigable TreeView for schemas
   components/*.tsx         Other shared app components (WorkspaceTabs, Shortcut, ...)
-  features/connections/    Sidebar: projects, connections, drag and drop, project settings
+  features/connections/    Sidebar: projects, connections, drag and drop, project settings, api.ts
+  features/connection-dialog/ New and Edit Connection dialog: engine picker, tabs, draft validation
   features/settings/       Settings dialog; the theme is saved in the local store through IPC
   hooks/                   Shared hooks (use-hotkey, use-location-hash)
   lib/                     Small shared helpers (cn)
@@ -106,14 +107,25 @@ release; a Vitest test enforces it.
 - `dbrew-core` has the `Engine` enum with an `EngineSpec` per engine. `dbrew-drivers` and the
   `Driver` trait come with the first driver in 0.2.
 - `dbrew-store` opens `dbrew.sqlite` in the OS app data folder on startup and runs its migrations
-  (`crates/dbrew-store/migrations`). Today it holds one `settings` table (the theme). The Tauri
-  shell manages the `Store` as state; commands get it with `State<'_, Store>`.
+  (`crates/dbrew-store/migrations`). It holds `settings` (the theme), `projects` and `connections`
+  (D-028). Secrets go through the `SecretStore` trait: `Keychain` (the `keyring` crate) in the app,
+  `MemorySecrets` in tests. The Tauri shell manages the `Store` as state; commands get it with
+  `State<'_, Store>`.
 - Test databases for driver work: `compose.yaml` (see [development.md](development.md)).
 - The desktop app opens on the app shell: a resizable, collapsible sidebar (`Cmd/Ctrl+B`) with
   projects and connections, and a main panel with table tabs. With no tab open the main panel shows
-  the welcome screen (engines via `list_engines`, latest release). Projects and connections are
-  hardcoded demo data in `features/connections/demo-connections.ts` and live in React state
-  (`useConnectionStore`) until the connection store lands in 0.2.
+  the welcome screen (engines via `list_engines`, latest release). `useConnectionStore` loads
+  projects and connections from the store, updates React state at once and saves every change
+  through one queue, so writes land in order. Outside the desktop app (`pnpm dev:web`) it shows the
+  demo data in `features/connections/demo-connections.ts` and saves nothing. Connections have no
+  schema until drivers land, so opening one shows "Not connected".
+- New Connection (sidebar menu, a project's menu or `Cmd/Ctrl+Shift+N`) opens a two-step dialog in
+  `features/connection-dialog`: pick the engine, then the settings (Main and SSH tabs). Edit
+  Connection (right-click a connection) opens the same dialog on the settings step. The form is a
+  plain draft object validated by Zod in `connection-draft.ts`; what an engine needs (server or
+  file, default port, user and database) comes from `EngineSpec.endpoint`, not from UI code. File
+  paths (SQLite file, SSH key) have a Choose File button that uses `tauri-plugin-dialog` (D-029).
+  Test Connection only validates the form until drivers exist.
 - `Cmd/Ctrl+,` opens the settings dialog (General, Appearance, About, one page per project). Only
   the theme is saved; the other controls are placeholders.
 - `#/components` opens the component gallery (dev builds only, linked from Settings > About): every shadcn/ui component, the shared app components,

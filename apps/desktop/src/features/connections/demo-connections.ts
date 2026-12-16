@@ -7,6 +7,12 @@ import {
   TypeIcon,
 } from "lucide-react";
 import type { TreeNode } from "@/components/tree-view/flatten-tree.ts";
+import type {
+  ConnectionConfig_Serialize,
+  Environment,
+  Connection as StoredConnection,
+} from "@/bindings.gen.ts";
+import { toConnection } from "@/features/connections/to-connection.ts";
 import type { Connection, ConnectionLayout, Project } from "@/features/connections/types.ts";
 import { demoSchema } from "@/features/gallery/demo-schema.ts";
 
@@ -71,86 +77,125 @@ const cacheKeys: TreeNode[] = [
 ];
 
 export const demoProjects: Project[] = [
-  { id: "shop", name: "Shop", url: "https://shop.example.com" },
-  { id: "analytics", name: "Analytics" },
-  { id: "blog", name: "Blog", url: "https://blog.example.com" },
+  { id: "shop", name: "Shop", url: "https://shop.example.com", icon: null },
+  { id: "analytics", name: "Analytics", url: null, icon: null },
+  { id: "blog", name: "Blog", url: "https://blog.example.com", icon: null },
 ];
 
+function server(host: string, port: number, database: string): ConnectionConfig_Serialize {
+  return {
+    kind: "server",
+    host,
+    port,
+    database,
+    username: "dbrew",
+    savePassword: true,
+    ssh: null,
+  };
+}
+
+function demo(
+  stored: Omit<StoredConnection, "projectId" | "name" | "environment"> & {
+    name?: string;
+    environment?: Environment;
+  },
+  schema: TreeNode[],
+): Connection {
+  return {
+    ...toConnection({
+      ...stored,
+      projectId: null,
+      name: stored.name ?? null,
+      environment: stored.environment ?? null,
+    }),
+    schema,
+  };
+}
+
 export const demoConnections: Connection[] = [
-  {
-    id: "shop-dev",
-    engine: "postgres",
-    host: "localhost:5432",
-    database: "shop",
-    environment: { kind: "development", label: "dev" },
-    schema: demoSchema,
-  },
-  {
-    id: "shop-test",
-    engine: "postgres",
-    host: "test-db.internal:5432",
-    database: "shop",
-    environment: { kind: "testing", label: "test" },
-    schema: demoSchema,
-  },
-  {
-    id: "shop-prod",
-    name: "Shop Production",
-    engine: "postgres",
-    host: "db.shop.internal:5432",
-    database: "shop",
-    environment: { kind: "production", label: "prod" },
-    schema: demoSchema,
-  },
-  {
-    id: "shop-cache",
-    name: "Sessions",
-    engine: "redis",
-    host: "cache.shop.internal:6379",
-    database: "0",
-    environment: { kind: "production", label: "prod" },
-    schema: cacheKeys,
-  },
-  {
-    id: "analytics-staging",
-    engine: "mysql",
-    host: "staging.analytics.internal:3306",
-    database: "analytics",
-    environment: { kind: "testing", label: "staging" },
-    schema: analyticsSchema,
-  },
-  {
-    id: "analytics-prod",
-    engine: "mysql",
-    host: "analytics.internal:3306",
-    database: "analytics",
-    environment: { kind: "production", label: "prod" },
-    schema: analyticsSchema,
-  },
-  {
-    id: "blog-local",
-    engine: "sqlite",
-    host: "~/Projects/blog/blog.sqlite",
-    database: "blog",
-    schema: blogSchema,
-  },
-  {
-    id: "local-postgres",
-    name: "Local Postgres",
-    engine: "postgres",
-    host: "localhost:5432",
-    database: "postgres",
-    schema: demoSchema,
-  },
-  {
-    id: "local-redis",
-    name: "Local Redis",
-    engine: "redis",
-    host: "localhost:6379",
-    database: "0",
-    environment: { kind: "development", label: "dev" },
-    schema: cacheKeys,
-  },
+  demo(
+    {
+      id: "shop-dev",
+      engine: "postgres",
+      environment: "development",
+      config: server("localhost", 5432, "shop"),
+    },
+    demoSchema,
+  ),
+  demo(
+    {
+      id: "shop-test",
+      engine: "postgres",
+      environment: "testing",
+      config: server("test-db.internal", 5432, "shop"),
+    },
+    demoSchema,
+  ),
+  demo(
+    {
+      id: "shop-prod",
+      name: "Shop Production",
+      engine: "postgres",
+      environment: "production",
+      config: server("db.shop.internal", 5432, "shop"),
+    },
+    demoSchema,
+  ),
+  demo(
+    {
+      id: "shop-cache",
+      name: "Sessions",
+      engine: "redis",
+      environment: "production",
+      config: server("cache.shop.internal", 6379, "0"),
+    },
+    cacheKeys,
+  ),
+  demo(
+    {
+      id: "analytics-staging",
+      engine: "mysql",
+      environment: "testing",
+      config: server("staging.analytics.internal", 3306, "analytics"),
+    },
+    analyticsSchema,
+  ),
+  demo(
+    {
+      id: "analytics-prod",
+      engine: "mysql",
+      environment: "production",
+      config: server("analytics.internal", 3306, "analytics"),
+    },
+    analyticsSchema,
+  ),
+  demo(
+    {
+      id: "blog-local",
+      engine: "sqlite",
+      config: { kind: "file", path: "~/Projects/blog/blog.sqlite" },
+    },
+    blogSchema,
+  ),
+  demo(
+    {
+      id: "local-postgres",
+      name: "Local Postgres",
+      engine: "postgres",
+      config: server("localhost", 5432, "postgres"),
+    },
+    demoSchema,
+  ),
+  demo(
+    {
+      id: "local-redis",
+      name: "Local Redis",
+      engine: "redis",
+      environment: "development",
+      config: server("localhost", 6379, "0"),
+    },
+    cacheKeys,
+  ),
 ];
 
 export const demoLayout: ConnectionLayout = {

@@ -10,7 +10,9 @@ authors.workspace = true
 [dependencies]
 dbrew-core.workspace = true
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"] }
-thiserror = "2"
+thiserror.workspace = true
+serde_json.workspace = true
+keyring = "4.2"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt"] }

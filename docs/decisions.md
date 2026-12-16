@@ -127,6 +127,24 @@ website URL and an icon. The icon is a local image file or, when the user clicks
 the site's favicon fetched once from that site. Nothing is fetched automatically. Oliver chose the
 opt-in button on 2026-12-16; today the button is UI only.
 
+**D-028: Connection storage: typed columns plus one JSON config (refines D-014).** `projects` and
+`connections` are SQLite tables. What the app queries, sorts or groups by (project, position,
+name, engine, environment) is a column; everything about how to reach the database (host, port,
+database, user, SSH tunnel, later SSL) is the `config` JSON column, serialized from
+`ConnectionConfig` in `dbrew-core`. Passwords, SSH passwords and key passphrases go to the OS
+keychain under `app.dbrew.desktop`, key `connection/<id>/<kind>`, and only when the user ticks
+Save. When editing, an empty secret keeps the saved one and unticking Save deletes it. Rules that
+keep old data loading in new versions: new config fields are `Option` or have
+`#[serde(default)]`; fields and enum variants are never renamed or removed; a change that cannot
+follow these rules ships a SQL migration that rewrites the old rows. A test reads rows in the
+first stored format and must never be edited. Oliver asked for a forward-compatible schema on
+2026-12-16.
+
+**D-029: Native file pickers with `tauri-plugin-dialog`.** Fields that take a file path (SQLite
+file, SSH private key) have a Choose File button that opens the OS picker. The capability grants
+only `dialog:allow-open`. The webview cannot read a picked file's path, so a plugin is needed.
+Oliver approved the dependency on 2026-12-16.
+
 ## Proposed
 
 **D-P06: Frontend state.** TanStack Query for anything loaded through IPC, Zustand only if shared

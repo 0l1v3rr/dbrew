@@ -6,12 +6,14 @@ import {
 } from "@/components/ui/dropdown-menu.tsx";
 
 export type ProjectMenuItemsProps = {
+  onNewConnection: () => void;
   onOpenSettings: () => void;
   onCollapseOthers: () => void;
   onDelete: () => void;
 };
 
 export function ProjectMenuItems({
+  onNewConnection,
   onOpenSettings,
   onCollapseOthers,
   onDelete,
@@ -19,7 +21,7 @@ export function ProjectMenuItems({
   return (
     <>
       <DropdownMenuGroup>
-        <DropdownMenuItem>
+        <DropdownMenuItem onClick={onNewConnection}>
           <PlusIcon />
           New Connection
         </DropdownMenuItem>

@@ -1,4 +1,6 @@
-use dbrew_store::Store;
+use std::sync::Arc;
+
+use dbrew_store::{Keychain, Store};
 use tauri::Manager;
 
 mod bindings;
@@ -12,12 +14,15 @@ pub fn run() {
     bindings::export(&builder).expect("failed to export TypeScript bindings");
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
-            let store =
-                tauri::async_runtime::block_on(Store::open(&data_dir.join("dbrew.sqlite")))?;
+            let store = tauri::async_runtime::block_on(Store::open(
+                &data_dir.join("dbrew.sqlite"),
+                Arc::new(Keychain),
+            ))?;
             app.manage(store);
             Ok(())
         })

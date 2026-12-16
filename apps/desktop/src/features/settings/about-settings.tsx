@@ -7,9 +7,8 @@ import { openExternal } from "@/features/settings/api.ts";
 import { SettingsRow } from "@/features/settings/settings-row.tsx";
 import { SettingsSection } from "@/features/settings/settings-section.tsx";
 import { changelog, latestRelease } from "@/features/whats-new/changelog.ts";
+import { repoUrl } from "@/lib/links.ts";
 import { ReleaseNotes } from "@/features/whats-new/release-notes.tsx";
-
-const repoUrl = "https://github.com/0l1v3rr/dbrew";
 
 function open(url: string): void {
   openExternal(url).catch(() => {

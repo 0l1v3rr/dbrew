@@ -6,11 +6,17 @@ import { Shortcut } from "@/components/shortcut.tsx";
 import type { TreeNode } from "@/components/tree-view/flatten-tree.ts";
 import { Button } from "@/components/ui/button.tsx";
 import { ScrollArea } from "@/components/ui/scroll-area.tsx";
+import { toast } from "@/components/ui/toast.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx";
 import { ConnectionTree } from "@/features/connections/connection-tree.tsx";
 import { NewConnectionMenu } from "@/features/connections/new-connection-menu.tsx";
-import type { Connection, TableSelection } from "@/features/connections/types.ts";
+import type {
+  Connection,
+  NewConnectionRequest,
+  TableSelection,
+} from "@/features/connections/types.ts";
 import type { ConnectionStore } from "@/features/connections/use-connection-store.ts";
+import { errorMessage } from "@/lib/error-message.ts";
 
 export type ConnectionSidebarProps = {
   store: ConnectionStore;
@@ -19,6 +25,8 @@ export type ConnectionSidebarProps = {
   onOpenNode: (connection: Connection, node: TreeNode) => void;
   onOpenSettings: () => void;
   onOpenProjectSettings: (projectId: string) => void;
+  onNewConnection: (request: NewConnectionRequest) => void;
+  onEditConnection: (connection: Connection, projectId: string | null) => void;
   onCollapse: () => void;
 };
 
@@ -29,6 +37,8 @@ export function ConnectionSidebar({
   onOpenNode,
   onOpenSettings,
   onOpenProjectSettings,
+  onNewConnection,
+  onEditConnection,
   onCollapse,
 }: ConnectionSidebarProps): React.JSX.Element {
   const [filter, setFilter] = useState("");
@@ -75,7 +85,16 @@ export function ConnectionSidebar({
                 aria-label="New Project"
                 className="text-muted-foreground"
                 onClick={() => {
-                  onOpenProjectSettings(store.addProject());
+                  store
+                    .addProject()
+                    .then(onOpenProjectSettings)
+                    .catch((error: unknown) => {
+                      toast.add({
+                        title: "Could not create the project",
+                        description: errorMessage(error),
+                        type: "error",
+                      });
+                    });
                 }}
               />
             }
@@ -84,7 +103,11 @@ export function ConnectionSidebar({
           </TooltipTrigger>
           <TooltipContent>New project</TooltipContent>
         </Tooltip>
-        <NewConnectionMenu />
+        <NewConnectionMenu
+          onSelect={(engine) => {
+            onNewConnection(engine ? { engine } : {});
+          }}
+        />
       </div>
       <ScrollArea className="min-h-0 flex-1">
         <div className="flex flex-col gap-1 px-2 pb-2">
@@ -95,6 +118,8 @@ export function ConnectionSidebar({
             onActivateConnection={onActivateConnection}
             onOpenNode={onOpenNode}
             onOpenProjectSettings={onOpenProjectSettings}
+            onNewConnection={onNewConnection}
+            onEditConnection={onEditConnection}
           />
         </div>
       </ScrollArea>

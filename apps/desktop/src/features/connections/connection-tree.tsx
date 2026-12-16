@@ -2,6 +2,7 @@ import { PointerActivationConstraints, PointerSensor } from "@dnd-kit/dom";
 import { move } from "@dnd-kit/helpers";
 import { DragDropProvider } from "@dnd-kit/react";
 import { useMemo, useRef, useState } from "react";
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog.tsx";
 import type { TreeNode } from "@/components/tree-view/flatten-tree.ts";
 import { ConnectionItem } from "@/features/connections/connection-item.tsx";
 import { DeleteProjectDialog } from "@/features/connections/delete-project-dialog.tsx";
@@ -9,6 +10,8 @@ import { filterConnections } from "@/features/connections/filter-connections.ts"
 import { ProjectGroup } from "@/features/connections/project-group.tsx";
 import {
   type Connection,
+  connectionName,
+  type NewConnectionRequest,
   type Project,
   type TableSelection,
   UNGROUPED,
@@ -29,6 +32,8 @@ export type ConnectionTreeProps = {
   onActivateConnection: (connection: Connection) => void;
   onOpenNode: (connection: Connection, node: TreeNode) => void;
   onOpenProjectSettings: (projectId: string) => void;
+  onNewConnection: (request: NewConnectionRequest) => void;
+  onEditConnection: (connection: Connection, projectId: string | null) => void;
 };
 
 export function ConnectionTree({
@@ -38,11 +43,15 @@ export function ConnectionTree({
   onActivateConnection,
   onOpenNode,
   onOpenProjectSettings,
+  onNewConnection,
+  onEditConnection,
 }: ConnectionTreeProps): React.JSX.Element {
   const { projects, connections, layout, setProjects, setLayout } = store;
   const [expandedIds, setExpandedIds] = useState(() => new Set(["shop", "shop-dev"]));
   const [deleting, setDeleting] = useState<Project | null>(null);
+  const [deletingConnection, setDeletingConnection] = useState<Connection | null>(null);
   const snapshot = useRef({ projects, layout });
+  const dragLayout = useRef(layout);
   const filtering = filter.trim() !== "";
   const visible = useMemo(
     () => filterConnections(layout, projects, connections, filter),
@@ -83,6 +92,12 @@ export function ConnectionTree({
             onOpenNode={(node) => {
               onOpenNode(connection, node);
             }}
+            onEdit={() => {
+              onEditConnection(connection, groupId === UNGROUPED ? null : groupId);
+            }}
+            onDelete={() => {
+              setDeletingConnection(connection);
+            }}
           />
         )
       );
@@ -94,10 +109,12 @@ export function ConnectionTree({
       sensors={sensors}
       onDragStart={() => {
         snapshot.current = { projects, layout };
+        dragLayout.current = layout;
       }}
       onDragOver={(event) => {
         if (event.operation.source?.type === "connection") {
-          setLayout((current) => move(current, event));
+          dragLayout.current = move(dragLayout.current, event);
+          setLayout(dragLayout.current);
         }
       }}
       onDragEnd={(event) => {
@@ -105,7 +122,9 @@ export function ConnectionTree({
           setProjects(snapshot.current.projects);
           setLayout(snapshot.current.layout);
         } else if (event.operation.source?.type === "project") {
-          setProjects((current) => move(current, event));
+          store.reorderProjects(move(projects, event));
+        } else if (dragLayout.current !== snapshot.current.layout) {
+          store.saveLayout(dragLayout.current);
         }
       }}
     >
@@ -125,6 +144,9 @@ export function ConnectionTree({
               sortable={!filtering}
               onToggle={() => {
                 toggle(project.id);
+              }}
+              onNewConnection={() => {
+                onNewConnection({ projectId: project.id });
               }}
               onOpenSettings={() => {
                 onOpenProjectSettings(project.id);
@@ -157,6 +179,24 @@ export function ConnectionTree({
         onConfirm={(project, withConnections) => {
           store.deleteProject(project.id, withConnections);
           setDeleting(null);
+        }}
+      />
+      <ConfirmDeleteDialog
+        open={deletingConnection !== null}
+        title="Delete Connection"
+        description="This connection will be deleted, along with the passwords saved for it in the keychain."
+        confirmText={deletingConnection ? connectionName(deletingConnection) : ""}
+        actionLabel="Delete Connection"
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeletingConnection(null);
+          }
+        }}
+        onConfirm={() => {
+          if (deletingConnection) {
+            store.deleteConnection(deletingConnection.id);
+          }
+          setDeletingConnection(null);
         }}
       />
     </DragDropProvider>

@@ -21,6 +21,7 @@
     "@glideapps/glide-data-grid": "^6.0.3",
     "@monaco-editor/react": "^4.7.0",
     "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2",
     "@tauri-apps/plugin-opener": "^2",
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",

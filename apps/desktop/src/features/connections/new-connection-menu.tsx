@@ -1,6 +1,5 @@
 import { PlugIcon, PlusIcon } from "lucide-react";
-import { useEffect, useState } from "react";
-import type { EngineInfo } from "@/bindings.gen.ts";
+import type { Engine } from "@/bindings.gen.ts";
 import { EngineIcon } from "@/components/engine-icon.tsx";
 import { Shortcut } from "@/components/shortcut.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -15,7 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx";
-import { listEngines } from "@/features/engines/api.ts";
+import { useEngines } from "@/features/engines/use-engines.ts";
 
 function PlugPlusIcon(): React.JSX.Element {
   return (
@@ -29,16 +28,12 @@ function PlugPlusIcon(): React.JSX.Element {
   );
 }
 
-export function NewConnectionMenu(): React.JSX.Element {
-  const [engines, setEngines] = useState<EngineInfo[]>([]);
+export type NewConnectionMenuProps = {
+  onSelect: (engine?: Engine) => void;
+};
 
-  useEffect(() => {
-    listEngines()
-      .then(setEngines)
-      .catch(() => {
-        setEngines([]);
-      });
-  }, []);
+export function NewConnectionMenu({ onSelect }: NewConnectionMenuProps): React.JSX.Element {
+  const engines = useEngines();
 
   return (
     <DropdownMenu>
@@ -65,7 +60,13 @@ export function NewConnectionMenu(): React.JSX.Element {
         <DropdownMenuGroup>
           {engines.length > 0 ? (
             engines.map((engine) => (
-              <DropdownMenuItem key={engine.id} className="text-[13px]">
+              <DropdownMenuItem
+                key={engine.id}
+                className="text-[13px]"
+                onClick={() => {
+                  onSelect(engine.id);
+                }}
+              >
                 <EngineIcon engine={engine.id} size="sm" />
                 {engine.label}
               </DropdownMenuItem>
@@ -78,7 +79,12 @@ export function NewConnectionMenu(): React.JSX.Element {
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuItem className="text-[13px] whitespace-nowrap">
+          <DropdownMenuItem
+            className="text-[13px] whitespace-nowrap"
+            onClick={() => {
+              onSelect();
+            }}
+          >
             <PlugPlusIcon />
             New Connection...
             <DropdownMenuShortcut>

@@ -4,7 +4,9 @@ import {
   CopyIcon,
   FolderInputIcon,
   FolderMinusIcon,
+  PencilIcon,
   TableIcon,
+  Trash2Icon,
 } from "lucide-react";
 import { EngineIcon } from "@/components/engine-icon.tsx";
 import { EnvironmentBadge } from "@/components/environment-badge.tsx";
@@ -42,6 +44,8 @@ export type ConnectionItemProps = {
   onToggle: () => void;
   onMove: (groupId: string) => void;
   onOpenNode: (node: TreeNode) => void;
+  onEdit: () => void;
+  onDelete: () => void;
 };
 
 export function ConnectionItem({
@@ -55,6 +59,8 @@ export function ConnectionItem({
   onToggle,
   onMove,
   onOpenNode,
+  onEdit,
+  onDelete,
 }: ConnectionItemProps): React.JSX.Element {
   const { ref, handleRef, isDragging } = useSortable({
     id: connection.id,
@@ -65,6 +71,7 @@ export function ConnectionItem({
     disabled: !sortable,
   });
   const name = connectionName(connection);
+  const otherProjects = projects.filter((project) => project.id !== groupId);
 
   function openTable(node: TreeNode): void {
     if (node.icon === TableIcon) {
@@ -112,41 +119,10 @@ export function ConnectionItem({
         </ContextMenuTrigger>
         <ContextMenuContent className="min-w-48">
           <ContextMenuGroup>
-            <ContextMenuSub>
-              <ContextMenuSubTrigger>
-                <FolderInputIcon />
-                Move to Project
-              </ContextMenuSubTrigger>
-              <ContextMenuSubContent>
-                <ContextMenuGroup>
-                  {projects.map((project) => (
-                    <ContextMenuItem
-                      key={project.id}
-                      disabled={project.id === groupId}
-                      onClick={() => {
-                        onMove(project.id);
-                      }}
-                    >
-                      <ProjectIcon project={project} />
-                      {project.name}
-                    </ContextMenuItem>
-                  ))}
-                </ContextMenuGroup>
-              </ContextMenuSubContent>
-            </ContextMenuSub>
-            {groupId !== UNGROUPED && (
-              <ContextMenuItem
-                onClick={() => {
-                  onMove(UNGROUPED);
-                }}
-              >
-                <FolderMinusIcon />
-                Remove from Project
-              </ContextMenuItem>
-            )}
-          </ContextMenuGroup>
-          <ContextMenuSeparator />
-          <ContextMenuGroup>
+            <ContextMenuItem onClick={onEdit}>
+              <PencilIcon />
+              Edit Connection
+            </ContextMenuItem>
             <ContextMenuItem
               onClick={() => {
                 void navigator.clipboard.writeText(connection.host);
@@ -156,9 +132,59 @@ export function ConnectionItem({
               Copy Host
             </ContextMenuItem>
           </ContextMenuGroup>
+          {(otherProjects.length > 0 || groupId !== UNGROUPED) && (
+            <>
+              <ContextMenuSeparator />
+              <ContextMenuGroup>
+                {otherProjects.length > 0 && (
+                  <ContextMenuSub>
+                    <ContextMenuSubTrigger className="gap-2">
+                      <FolderInputIcon />
+                      Move to Project
+                    </ContextMenuSubTrigger>
+                    <ContextMenuSubContent className="min-w-40">
+                      <ContextMenuGroup>
+                        {otherProjects.map((project) => (
+                          <ContextMenuItem
+                            key={project.id}
+                            onClick={() => {
+                              onMove(project.id);
+                            }}
+                          >
+                            <ProjectIcon project={project} />
+                            <span className="truncate">{project.name}</span>
+                          </ContextMenuItem>
+                        ))}
+                      </ContextMenuGroup>
+                    </ContextMenuSubContent>
+                  </ContextMenuSub>
+                )}
+                {groupId !== UNGROUPED && (
+                  <ContextMenuItem
+                    onClick={() => {
+                      onMove(UNGROUPED);
+                    }}
+                  >
+                    <FolderMinusIcon />
+                    Remove from Project
+                  </ContextMenuItem>
+                )}
+              </ContextMenuGroup>
+            </>
+          )}
+          <ContextMenuSeparator />
+          <ContextMenuGroup>
+            <ContextMenuItem variant="destructive" onClick={onDelete}>
+              <Trash2Icon />
+              Delete Connection
+            </ContextMenuItem>
+          </ContextMenuGroup>
         </ContextMenuContent>
       </ContextMenu>
-      {expanded && (
+      {expanded && connection.schema.length === 0 && (
+        <p className="py-1 pl-9 text-xs text-muted-foreground">Not connected</p>
+      )}
+      {expanded && connection.schema.length > 0 && (
         <TreeView
           nodes={connection.schema}
           label={`${name} schema`}

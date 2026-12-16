@@ -1,0 +1,172 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { EngineInfo } from "@/bindings.gen.ts";
+import { Toaster } from "@/components/ui/toast.tsx";
+import { toConnection } from "@/features/connections/to-connection.ts";
+import type { ConnectionDialogRequest } from "@/features/connections/types.ts";
+import { ConnectionDialog } from "@/features/connection-dialog/connection-dialog.tsx";
+
+const engines: EngineInfo[] = [
+  {
+    id: "postgres",
+    label: "PostgreSQL",
+    endpoint: { kind: "server", port: 5432, username: "postgres", database: "postgres" },
+  },
+  { id: "sqlite", label: "SQLite", endpoint: { kind: "file" } },
+];
+
+const projects = [{ id: "shop", name: "Shop", url: null, icon: null }];
+
+function renderDialog(
+  request: ConnectionDialogRequest,
+  onSave = vi.fn(() => Promise.resolve()),
+  onClose = vi.fn(),
+): void {
+  render(
+    <Toaster>
+      <ConnectionDialog
+        request={request}
+        engines={engines}
+        projects={projects}
+        onSave={onSave}
+        onClose={onClose}
+      />
+    </Toaster>,
+  );
+}
+
+function type(label: RegExp | string, value: string): void {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+describe("ConnectionDialog", () => {
+  it("moves to the settings of the chosen engine", async () => {
+    renderDialog({ kind: "new" });
+
+    fireEvent.click(await screen.findByRole("radio", { name: "PostgreSQL" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(screen.getByRole("heading", { name: "New PostgreSQL Connection" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Port")).toHaveValue("5432");
+  });
+
+  it("keeps Next disabled until an engine is chosen", async () => {
+    renderDialog({ kind: "new" });
+
+    expect(await screen.findByRole("button", { name: "Next" })).toBeDisabled();
+  });
+
+  it("saves the connection with its password and project", async () => {
+    const onSave = vi.fn(() => Promise.resolve());
+    const onClose = vi.fn();
+    renderDialog({ kind: "new", engine: "postgres", projectId: "shop" }, onSave, onClose);
+    type("Host", "db.shop.internal");
+    type("Database", "shop");
+    type("Password", "hunter2");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalled();
+    });
+    expect(onSave).toHaveBeenCalledWith(
+      {
+        projectId: "shop",
+        name: null,
+        engine: "postgres",
+        environment: null,
+        config: {
+          kind: "server",
+          host: "db.shop.internal",
+          port: 5432,
+          database: "shop",
+          username: "postgres",
+          savePassword: true,
+          ssh: null,
+        },
+      },
+      { password: "hunter2", sshPassword: null, sshPassphrase: null },
+    );
+  });
+
+  it("shows field errors and does not save an invalid connection", async () => {
+    const onSave = vi.fn(() => Promise.resolve());
+    renderDialog({ kind: "new", engine: "postgres" }, onSave);
+    type("Host", "");
+    type("Port", "99999");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("Host is required.")).toBeInTheDocument();
+    expect(screen.getByText("Use 1 to 65535.")).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("opens the SSH tab when only the tunnel is invalid", async () => {
+    renderDialog({ kind: "new", engine: "postgres" });
+    fireEvent.click(screen.getByRole("tab", { name: /SSH/ }));
+    fireEvent.click(screen.getByRole("switch", { name: "Connect Through SSH" }));
+    fireEvent.click(screen.getByRole("tab", { name: /Main/ }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("SSH host is required.")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /SSH/ })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("shows the backend error when saving fails", async () => {
+    const onSave = vi.fn(() => Promise.reject(new Error("database is locked")));
+    renderDialog({ kind: "new", engine: "sqlite" }, onSave);
+    type("File Path", "/data/blog.sqlite");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("database is locked")).toBeInTheDocument();
+  });
+
+  it("does not offer SSH for file engines", () => {
+    renderDialog({ kind: "new", engine: "sqlite" });
+
+    expect(screen.queryByRole("tab", { name: /SSH/ })).not.toBeInTheDocument();
+  });
+
+  it("edits a saved connection without asking for the engine again", async () => {
+    const onSave = vi.fn(() => Promise.resolve());
+    const connection = toConnection({
+      id: "c1",
+      projectId: null,
+      name: "Shop",
+      engine: "postgres",
+      environment: null,
+      config: {
+        kind: "server",
+        host: "db.shop.internal",
+        port: 5432,
+        database: "shop",
+        username: "readonly",
+        savePassword: true,
+        ssh: null,
+      },
+    });
+    renderDialog({ kind: "edit", connection, projectId: null }, onSave);
+    type("Port", "6432");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledWith(
+        {
+          projectId: null,
+          name: "Shop",
+          engine: "postgres",
+          environment: null,
+          config: { ...connection.config, port: 6432 },
+        },
+        { password: null, sshPassword: null, sshPassphrase: null },
+      );
+    });
+    expect(screen.getByRole("heading", { name: "Edit Shop" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+    expect(screen.getByText("Leave empty to keep the saved one.")).toBeInTheDocument();
+  });
+});

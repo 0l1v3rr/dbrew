@@ -47,7 +47,7 @@ apps/desktop/src-tauri/      Tauri shell: commands, capabilities, config, icons
   src/commands/<area>.rs     Thin Tauri commands that call into crates/
   src/bindings.rs            Command registry and TS bindings export
 crates/dbrew-core/           Domain logic, no Tauri dependency (engines and their specs)
-crates/dbrew-store/          Local SQLite store for app data (settings), with migrations
+crates/dbrew-store/          Local SQLite store (settings, projects, connections), keychain, migrations
 assets/brand/                Brand pack (SVGs, PNGs, Liquid Glass .icon)
 docker/seed/                 Seed data for the test databases (compose.yaml)
 docs/                        Knowledge base

@@ -19,7 +19,15 @@
       "type": "added",
       "text": "Settings dialog (Cmd/Ctrl+,) with search, General, Appearance, About with the changelog, and a settings page per project."
     },
-    { "type": "added", "text": "Projects can have a website and an icon from your computer." }
+    { "type": "added", "text": "Projects can have a website and an icon from your computer." },
+    {
+      "type": "added",
+      "text": "New Connection dialog: pick an engine, then host, port, database, user, password, project, environment and an SSH tunnel (password, public key or agent). Projects and connections are saved on your computer, passwords in the system keychain."
+    },
+    {
+      "type": "added",
+      "text": "Edit or delete a connection from its right-click menu. Choose the SQLite file or SSH key with the system file picker."
+    }
   ],
   "releases": [
     {

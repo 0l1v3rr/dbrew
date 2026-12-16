@@ -1,9 +1,16 @@
 use std::path::Path;
 use std::str::FromStr;
+use std::sync::Arc;
 
-use dbrew_core::Theme;
+use dbrew_core::{InvalidConnection, Theme};
 use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
+
+mod connections;
+mod projects;
+mod secrets;
+
+pub use secrets::{Keychain, MemorySecrets, SecretError, SecretStore, connection_secret_key};
 
 static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
 
@@ -17,37 +24,49 @@ pub enum StoreError {
     Migration(#[from] sqlx::migrate::MigrateError),
     #[error("stored setting {key} has an unknown value {value:?}")]
     InvalidSetting { key: &'static str, value: String },
+    #[error("{0}")]
+    InvalidConnection(#[from] InvalidConnection),
+    #[error("connection {0} does not exist")]
+    ConnectionNotFound(String),
+    #[error("stored connection {id} cannot be read: {message}")]
+    CorruptConnection { id: String, message: String },
+    #[error("could not serialize the connection: {0}")]
+    Serialize(String),
+    #[error(transparent)]
+    Secret(#[from] SecretError),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Store {
     pool: SqlitePool,
+    secrets: Arc<dyn SecretStore>,
 }
 
 impl Store {
-    pub async fn open(path: &Path) -> Result<Self, StoreError> {
+    pub async fn open(path: &Path, secrets: Arc<dyn SecretStore>) -> Result<Self, StoreError> {
         let options = SqliteConnectOptions::new()
             .filename(path)
             .create_if_missing(true)
             .journal_mode(SqliteJournalMode::Wal);
-        Self::connect(options, 4).await
+        Self::connect(options, 4, secrets).await
     }
 
-    pub async fn in_memory() -> Result<Self, StoreError> {
+    pub async fn in_memory(secrets: Arc<dyn SecretStore>) -> Result<Self, StoreError> {
         let options = SqliteConnectOptions::from_str("sqlite::memory:")?;
-        Self::connect(options, 1).await
+        Self::connect(options, 1, secrets).await
     }
 
     async fn connect(
         options: SqliteConnectOptions,
         max_connections: u32,
+        secrets: Arc<dyn SecretStore>,
     ) -> Result<Self, StoreError> {
         let pool = SqlitePoolOptions::new()
             .max_connections(max_connections)
             .connect_with(options)
             .await?;
         MIGRATOR.run(&pool).await?;
-        Ok(Self { pool })
+        Ok(Self { pool, secrets })
     }
 
     pub async fn theme(&self) -> Result<Theme, StoreError> {
@@ -87,18 +106,47 @@ impl Store {
 
 #[cfg(test)]
 mod tests {
+    use dbrew_core::{ConnectionConfig, ConnectionInput, Engine, ServerConfig};
+
     use super::*;
+
+    pub(crate) async fn test_store() -> (Store, Arc<MemorySecrets>) {
+        let secrets = Arc::new(MemorySecrets::default());
+        let store = Store::in_memory(secrets.clone()).await.unwrap();
+        (store, secrets)
+    }
+
+    pub(crate) fn server_config() -> ServerConfig {
+        ServerConfig {
+            host: "localhost".to_owned(),
+            port: 54320,
+            database: "shop".to_owned(),
+            username: "dbrew".to_owned(),
+            save_password: true,
+            ssh: None,
+        }
+    }
+
+    pub(crate) fn new_connection(project_id: Option<&str>) -> ConnectionInput {
+        ConnectionInput {
+            project_id: project_id.map(str::to_owned),
+            name: None,
+            engine: Engine::Postgres,
+            environment: None,
+            config: ConnectionConfig::Server(server_config()),
+        }
+    }
 
     #[tokio::test]
     async fn defaults_to_the_dark_theme() {
-        let store = Store::in_memory().await.unwrap();
+        let (store, _) = test_store().await;
 
         assert_eq!(store.theme().await.unwrap(), Theme::Dark);
     }
 
     #[tokio::test]
     async fn keeps_the_last_saved_theme() {
-        let store = Store::in_memory().await.unwrap();
+        let (store, _) = test_store().await;
 
         store.set_theme(Theme::Light).await.unwrap();
         store.set_theme(Theme::System).await.unwrap();
@@ -108,7 +156,7 @@ mod tests {
 
     #[tokio::test]
     async fn reports_an_unknown_stored_theme() {
-        let store = Store::in_memory().await.unwrap();
+        let (store, _) = test_store().await;
         store.set_setting(THEME_KEY, "sepia").await.unwrap();
 
         let error = store.theme().await.unwrap_err();
@@ -120,11 +168,12 @@ mod tests {
     async fn persists_the_theme_in_a_file() {
         let path =
             std::env::temp_dir().join(format!("dbrew-store-test-{}.sqlite", std::process::id()));
-        let store = Store::open(&path).await.unwrap();
+        let secrets = Arc::new(MemorySecrets::default());
+        let store = Store::open(&path, secrets.clone()).await.unwrap();
         store.set_theme(Theme::Light).await.unwrap();
         drop(store);
 
-        let reopened = Store::open(&path).await.unwrap();
+        let reopened = Store::open(&path, secrets).await.unwrap();
 
         assert_eq!(reopened.theme().await.unwrap(), Theme::Light);
         for suffix in ["", "-wal", "-shm"] {

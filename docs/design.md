@@ -35,7 +35,8 @@ surface a bit darker than the dialog it sits in (settings nav and cards).
 
 Status tokens added on top of the preset: `success` (connected, development) and `warning` (pending
 edits, testing), with `destructive` for errors and production. Use them as `bg-success`,
-`text-warning` and so on. Environments always use this mapping through `EnvironmentBadge`.
+`text-warning` and so on. Environments always use this mapping: `EnvironmentBadge`, and the
+environment picker (a dot in each option, the chosen one tinted with its color).
 
 Brand colors used in the logo (Tailwind palette):
 
@@ -78,7 +79,8 @@ regardless of theme.
   Add every new shared component there with realistic database content, its states and edge cases.
 - Shared app components live in `src/components/`: `DataGrid`, `SqlEditor`, `CodeViewer`,
   `SqlDiffViewer`, `TreeView`, `WorkspaceTabs`, `EnvironmentBadge`, `EngineIcon`, `Shortcut`,
-  `PasswordInput`, `ConfirmDeleteDialog`, `BrandMark` (the glyph or tile that follows the theme). `ThemeToggle` lives in
+  `PasswordInput`, `FormField` (label, control, then error or hint), `TextField` (a `FormField`
+  with an `Input`), `FormSection` (a title over a `bg-inset` card; each child is a row with a divider, like `SettingsSection`), `ConfirmDeleteDialog`, `BrandMark` (the glyph or tile that follows the theme). `ThemeToggle` lives in
   `features/settings`.
 
 ## Patterns
@@ -96,7 +98,19 @@ regardless of theme.
 - **Shortcuts:** show them with `Shortcut keys={["mod", "enter"]}`. `mod` renders Command on macOS
   and Ctrl elsewhere; keys are icons or text, never typed symbols.
 - **Forms:** `FieldGroup` and `Field`, labels on top, hint below, the error under the field.
-  Passwords use `PasswordInput` and say they go to the keychain.
+  Use `TextField` or wrap a control in `FormField`, and group fields in `FormSection` cards like the
+  settings pages. Only the label text is clickable, never the whole row. A "Save" checkbox sits
+  right under the secret it belongs to. Validate with Zod on submit, then live while
+  the user fixes the fields; a tab with an error shows a red dot and submit opens the first one.
+  Passwords use `PasswordInput` and say they go to the keychain, or that they will be asked for
+  when Save is off.
+- **Wizards:** a dialog with a `h-12` header (title, "Step 1 of 2", close), a scrolling body and a
+  footer: Back on the left, the default action on the right. The engine step shows big cards
+  (`EngineIcon`, label, port or "Local file"); double-click picks and continues. Next has a right
+  arrow, Back a left one. Below the engines, "Request it on GitHub" opens a feature request. Editing opens the
+  same dialog on its last step, without the step count and Back.
+- **File paths:** an input with a folder button inside (`PathField`) that opens the native file
+  picker; typing the path still works.
 - **Dangerous actions:** every delete confirmation uses `ConfirmDeleteDialog` unless a spec says
   otherwise: title, what gets deleted, the "not reversible" warning, then on `bg-inset` any extras
   (options as checkboxes, the SQL that will run) and one field to type the name, then Cancel and

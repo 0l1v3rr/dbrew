@@ -3,10 +3,18 @@ import { filterConnections } from "@/features/connections/filter-connections.ts"
 import type { Connection, ConnectionLayout, Project } from "@/features/connections/types.ts";
 
 function connection(id: string, host: string, name?: string): Connection {
-  return { id, name, engine: "postgres", host, database: id, schema: [] };
+  return {
+    id,
+    name,
+    engine: "postgres",
+    host,
+    database: id,
+    config: { kind: "file", path: id },
+    schema: [],
+  };
 }
 
-const projects: Project[] = [{ id: "shop", name: "Shop" }];
+const projects: Project[] = [{ id: "shop", name: "Shop", url: null, icon: null }];
 const connections = new Map([
   ["shop-dev", connection("shop-dev", "localhost:5432")],
   ["shop-prod", connection("shop-prod", "db.shop.internal:5432", "Shop Production")],

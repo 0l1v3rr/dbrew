@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DeleteProjectDialog } from "@/features/connections/delete-project-dialog.tsx";
 
-const project = { id: "shop", name: "Shop" };
+const project = { id: "shop", name: "Shop", url: null, icon: null };
 
 describe("DeleteProjectDialog", () => {
   it("deletes the project with its connections when the box is ticked", () => {

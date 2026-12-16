@@ -52,7 +52,7 @@ export function ProjectSettings({
             value={project.url ?? ""}
             className="w-64"
             onChange={(event) => {
-              store.updateProject(project.id, { url: event.target.value || undefined });
+              store.updateProject(project.id, { url: event.target.value || null });
             }}
           />
         </SettingsRow>
@@ -67,7 +67,7 @@ export function ProjectSettings({
               size="icon-sm"
               aria-label="Remove Icon"
               onClick={() => {
-                store.updateProject(project.id, { icon: undefined });
+                store.updateProject(project.id, { icon: null });
               }}
             >
               <Undo2Icon />
