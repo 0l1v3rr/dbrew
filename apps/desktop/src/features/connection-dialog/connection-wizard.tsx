@@ -42,11 +42,14 @@ function initialDraft(
   request: ConnectionDialogRequest,
   engines: EngineInfo[],
 ): { engine: Engine; values: ConnectionDraft } | null {
+  const id = request.kind === "edit" ? request.connection.engine : request.engine;
+  const engine = engines.find((entry) => entry.id === id);
   if (request.kind === "edit") {
     const { connection, projectId } = request;
-    return { engine: connection.engine, values: draftFromConnection(connection, projectId) };
+    return engine
+      ? { engine: engine.id, values: draftFromConnection(engine, connection, projectId) }
+      : null;
   }
-  const engine = engines.find((entry) => entry.id === request.engine);
   return engine ? { engine: engine.id, values: newDraft(engine, request.projectId ?? null) } : null;
 }
 

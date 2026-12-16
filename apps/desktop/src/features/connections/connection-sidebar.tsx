@@ -72,7 +72,7 @@ export function ConnectionSidebar({
           </TooltipContent>
         </Tooltip>
       </WindowHeader>
-      <div className="flex shrink-0 items-center gap-0.5 px-2 pb-2">
+      <div className="flex shrink-0 items-center gap-0.5 px-2 pt-1 pb-3">
         <SearchInput
           value={filter}
           onValueChange={setFilter}
@@ -84,7 +84,7 @@ export function ConnectionSidebar({
             render={
               <Button
                 variant="ghost"
-                size="icon-sm"
+                size="icon"
                 aria-label="New Project"
                 className="text-muted-foreground"
                 onClick={() => {

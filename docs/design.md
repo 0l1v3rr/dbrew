@@ -80,7 +80,8 @@ regardless of theme.
 - Shared app components live in `src/components/`: `DataGrid`, `SqlEditor`, `CodeViewer`,
   `SqlDiffViewer`, `TreeView`, `WorkspaceTabs`, `EnvironmentBadge`, `EngineIcon`, `Shortcut`,
   `PasswordInput`, `FormField` (label, control, then error or hint), `TextField` (a `FormField`
-  with an `Input`), `FormSection` (a title over a `bg-inset` card; each child is a row with a divider, like `SettingsSection`), `ConfirmDeleteDialog`, `BrandMark` (the glyph or tile that follows the theme), `ChoiceCardGroup`
+  with an `Input`), `SelectField` (a `FormField` with a `Select`), `SecretField` (a
+  `PasswordInput` with its Save checkbox), `FormSection` (a title over a `bg-inset` card; each child is a row with a divider, like `SettingsSection`), `ConfirmDeleteDialog`, `BrandMark` (the glyph or tile that follows the theme), `ChoiceCardGroup`
   and `ChoiceCard` (big selectable cards: color scheme, engine picker), `WindowHeader` (the 48 px
   top row that drags the window and leaves room for the macOS window buttons). `ThemeToggle` lives in
   `features/settings`.
@@ -104,8 +105,11 @@ regardless of theme.
   settings pages. Only the label text is clickable, never the whole row. A "Save" checkbox sits
   right under the secret it belongs to. Validate with Zod on submit, then live while
   the user fixes the fields; a tab with an error shows a red dot and submit opens the first one.
-  Passwords use `PasswordInput` and say they go to the keychain, or that they will be asked for
-  when Save is off.
+  Passwords use `SecretField` and say they go to the keychain, or that they will be asked for
+  when Save is off. Connection settings come from the engine spec (D-030): the endpoint first
+  (Server: host and port, or Database File), the engine's fields as rows under it, then
+  Authentication with a Method select only when there are several and the method's fields two per
+  row. `ConnectionField` renders each field by its kind; never write a form for one engine.
 - **Wizards:** a dialog with a `h-12` header (title, "Step 1 of 2", close), a scrolling body and a
   footer: Back on the left, the default action on the right. The engine step shows big cards
   (`EngineIcon`, label, port or "Local file"); double-click picks and continues. Next has a right
@@ -123,9 +127,10 @@ regardless of theme.
   dragging past the minimum) and the main panel. Both start with a 48 px (`h-12`) `WindowHeader`. The
   resize border turns `primary` on hover and while dragging.
 - **Window chrome:** no system title bar. On macOS the window buttons float over the top left of the
-  sidebar (`titleBarStyle: Overlay`, `trafficLightPosition` 18, 24), centered on the 48 px header;
+  sidebar (`titleBarStyle: Overlay`, `trafficLightPosition` 18, 26), centered on the 48 px header;
   `WindowHeader windowControls` leaves room for them, on the main panel only while the sidebar is
-  collapsed. Empty header space drags the window; mark text inside it `data-drag-through`.
+  collapsed, and not in full screen (`useWindowControlsInset`). Windows and Linux keep the native
+  title bar for now. Empty header space drags the window; mark text inside it `data-drag-through`.
 - **Search fields** in side panels use `SearchInput` (ghost, background on hover and focus); opening
   a dialog never focuses its search.
 - **Sidebar rows:** a ghost search field, then New Project and New Connection (plug icon, a menu

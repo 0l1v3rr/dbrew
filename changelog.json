@@ -1,6 +1,10 @@
 {
   "unreleased": [
     {
+      "type": "changed",
+      "text": "Each engine now asks only for what it needs: Redis takes a database index and an optional ACL user, MySQL an optional database."
+    },
+    {
       "type": "added",
       "text": "Liquid Glass app icon on macOS 26 that follows the light, dark, clear and tinted appearances."
     },

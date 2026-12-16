@@ -9,7 +9,12 @@ function connection(id: string, host: string, name?: string): Connection {
     engine: "postgres",
     host,
     database: id,
-    config: { kind: "file", path: id },
+    config: {
+      endpoint: { kind: "file", path: id },
+      authMethod: null,
+      values: {},
+      savedSecrets: [],
+    },
     schema: [],
   };
 }

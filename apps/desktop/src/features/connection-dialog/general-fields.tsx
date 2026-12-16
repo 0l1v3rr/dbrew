@@ -4,14 +4,7 @@ import { FormField } from "@/components/form-field.tsx";
 import { TextField } from "@/components/text-field.tsx";
 import { environmentDotColors } from "@/components/environment-colors.ts";
 import { FormSection } from "@/components/form-section.tsx";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select.tsx";
+import { SelectField } from "@/components/select-field.tsx";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx";
 import type { Project } from "@/features/connections/types.ts";
 import type { ConnectionDraft } from "@/features/connection-dialog/connection-draft.ts";
@@ -56,28 +49,15 @@ export function GeneralFields({
             onChange({ name });
           }}
         />
-        <FormField id="connection-project" label="Project">
-          <Select
-            items={projectItems}
-            value={draft.projectId ?? ""}
-            onValueChange={(value) => {
-              onChange({ projectId: value || null });
-            }}
-          >
-            <SelectTrigger id="connection-project" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {projectItems.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </FormField>
+        <SelectField
+          id="connection-project"
+          label="Project"
+          items={projectItems}
+          value={draft.projectId ?? ""}
+          onValueChange={(value) => {
+            onChange({ projectId: value || null });
+          }}
+        />
       </div>
       <FormField
         id="connection-environment"

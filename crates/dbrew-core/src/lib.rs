@@ -4,9 +4,13 @@ pub mod project;
 pub mod settings;
 
 pub use connection::{
-    Connection, ConnectionConfig, ConnectionInput, ConnectionSecrets, Environment, FileConfig,
-    InvalidConnection, SecretKind, ServerConfig, SshAuth, SshTunnel, UnknownEnvironment,
+    Connection, ConnectionConfig, ConnectionInput, ConnectionSecrets, Endpoint, Environment,
+    FieldValue, FileEndpoint, InvalidConnection, SSH_PASSPHRASE, SSH_PASSWORD, ServerEndpoint,
+    SshAuth, SshTunnel, UnknownEnvironment, secret_names,
 };
-pub use engine::{EndpointKind, Engine, EngineSpec, ServerDefaults, UnknownEngine};
+pub use engine::{
+    AuthMethod, ChoiceOption, EndpointSpec, Engine, EngineInfo, EngineSpec, Field, FieldKind,
+    UnknownEngine,
+};
 pub use project::{ConnectionGroup, Project};
 pub use settings::{Theme, UnknownTheme};

@@ -1,0 +1,166 @@
+// Generated from `Engine::ALL` in dbrew-core by src-tauri/src/bindings.rs. Do not edit.
+import type { EngineInfo } from "@/bindings.gen.ts";
+
+export const engines: EngineInfo[] = [
+  {
+    "id": "postgres",
+    "label": "PostgreSQL",
+    "endpoint": {
+      "kind": "server",
+      "defaultPort": 5432
+    },
+    "fields": [
+      {
+        "key": "database",
+        "label": "Database",
+        "kind": {
+          "type": "text",
+          "default": "postgres"
+        },
+        "required": false,
+        "placeholder": null,
+        "hint": null
+      }
+    ],
+    "authMethods": [
+      {
+        "id": "password",
+        "label": "Password",
+        "fields": [
+          {
+            "key": "user",
+            "label": "User",
+            "kind": {
+              "type": "text",
+              "default": "postgres"
+            },
+            "required": false,
+            "placeholder": null,
+            "hint": null
+          },
+          {
+            "key": "password",
+            "label": "Password",
+            "kind": {
+              "type": "secret"
+            },
+            "required": false,
+            "placeholder": null,
+            "hint": null
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mysql",
+    "label": "MySQL",
+    "endpoint": {
+      "kind": "server",
+      "defaultPort": 3306
+    },
+    "fields": [
+      {
+        "key": "database",
+        "label": "Database",
+        "kind": {
+          "type": "text",
+          "default": ""
+        },
+        "required": false,
+        "placeholder": null,
+        "hint": "Optional. Leave empty to see every database."
+      }
+    ],
+    "authMethods": [
+      {
+        "id": "password",
+        "label": "Password",
+        "fields": [
+          {
+            "key": "user",
+            "label": "User",
+            "kind": {
+              "type": "text",
+              "default": "root"
+            },
+            "required": false,
+            "placeholder": null,
+            "hint": null
+          },
+          {
+            "key": "password",
+            "label": "Password",
+            "kind": {
+              "type": "secret"
+            },
+            "required": false,
+            "placeholder": null,
+            "hint": null
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sqlite",
+    "label": "SQLite",
+    "endpoint": {
+      "kind": "file"
+    },
+    "fields": [],
+    "authMethods": []
+  },
+  {
+    "id": "redis",
+    "label": "Redis",
+    "endpoint": {
+      "kind": "server",
+      "defaultPort": 6379
+    },
+    "fields": [
+      {
+        "key": "database",
+        "label": "Database",
+        "kind": {
+          "type": "number",
+          "default": 0,
+          "min": 0,
+          "max": null
+        },
+        "required": false,
+        "placeholder": null,
+        "hint": "The database index, 0 to 15 on a default server."
+      }
+    ],
+    "authMethods": [
+      {
+        "id": "password",
+        "label": "Password",
+        "fields": [
+          {
+            "key": "user",
+            "label": "User",
+            "kind": {
+              "type": "text",
+              "default": ""
+            },
+            "required": false,
+            "placeholder": null,
+            "hint": "Only for ACL users (Redis 6 and later)."
+          },
+          {
+            "key": "password",
+            "label": "Password",
+            "kind": {
+              "type": "secret"
+            },
+            "required": false,
+            "placeholder": null,
+            "hint": null
+          }
+        ]
+      }
+    ]
+  }
+];

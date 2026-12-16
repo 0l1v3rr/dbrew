@@ -9,9 +9,15 @@ export type FileFieldsProps = {
   draft: ConnectionDraft;
   errors: DraftErrors;
   onChange: (changes: Partial<ConnectionDraft>) => void;
+  children?: React.ReactNode;
 };
 
-export function FileFields({ draft, errors, onChange }: FileFieldsProps): React.JSX.Element {
+export function FileFields({
+  draft,
+  errors,
+  onChange,
+  children,
+}: FileFieldsProps): React.JSX.Element {
   return (
     <FormSection title="Database File">
       <PathField
@@ -25,6 +31,7 @@ export function FileFields({ draft, errors, onChange }: FileFieldsProps): React.
           onChange({ path });
         }}
       />
+      {children}
     </FormSection>
   );
 }

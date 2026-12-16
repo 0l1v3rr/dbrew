@@ -2,6 +2,9 @@
 
 One line per lesson: date, what happened, the rule now. Newest first.
 
+- 2026-12-16: An agent ran `git rm --cached` to delete a file and so staged a change, which
+  Oliver's rules forbid; it had to be unstaged again. Delete files with plain `rm` and never touch
+  the index unless asked.
 - 2026-12-16: The engine picker copied the color scheme picker's radio cards instead of reusing
   them, and the copies drifted (thinner border, hover lost the selected color). Extract a shared
   component the second time a pattern appears (now `ChoiceCard`, see "Reuse first" in AGENTS.md).

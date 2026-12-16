@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { EngineInfo } from "@/bindings.gen.ts";
+import type { Engine, EngineInfo } from "@/bindings.gen.ts";
+import { engines } from "@/engines.gen.ts";
 import { toConnection } from "@/features/connections/to-connection.ts";
 import {
   type ConnectionDraft,
@@ -10,15 +11,106 @@ import {
   savedSecrets,
 } from "@/features/connection-dialog/connection-draft.ts";
 
-const postgres: EngineInfo = {
+function engine(id: Engine): EngineInfo {
+  const found = engines.find((entry) => entry.id === id);
+  if (!found) {
+    throw new Error(`missing engine ${id}`);
+  }
+  return found;
+}
+
+const postgres = engine("postgres");
+const sqlite = engine("sqlite");
+const redis = engine("redis");
+
+const warehouse: EngineInfo = {
   id: "postgres",
-  label: "PostgreSQL",
-  endpoint: { kind: "server", port: 5432, username: "postgres", database: "postgres" },
+  label: "Warehouse",
+  endpoint: { kind: "server", defaultPort: 443 },
+  fields: [
+    {
+      key: "tls",
+      label: "TLS",
+      kind: {
+        type: "choice",
+        default: "require",
+        options: [
+          { value: "disable", label: "Disable" },
+          { value: "require", label: "Require" },
+        ],
+      },
+      required: false,
+      placeholder: null,
+      hint: null,
+    },
+    {
+      key: "readOnly",
+      label: "Read Only",
+      kind: { type: "toggle", default: false },
+      required: false,
+      placeholder: null,
+      hint: null,
+    },
+    {
+      key: "fetchSize",
+      label: "Fetch Size",
+      kind: { type: "number", default: null, min: 1, max: 1000 },
+      required: false,
+      placeholder: null,
+      hint: null,
+    },
+  ],
+  authMethods: [
+    {
+      id: "password",
+      label: "Password",
+      fields: [
+        {
+          key: "user",
+          label: "User",
+          kind: { type: "text", default: "" },
+          required: true,
+          placeholder: null,
+          hint: null,
+        },
+      ],
+    },
+    {
+      id: "keyFile",
+      label: "Key File",
+      fields: [
+        {
+          key: "keyFile",
+          label: "Key File",
+          kind: { type: "file" },
+          required: true,
+          placeholder: null,
+          hint: null,
+        },
+        {
+          key: "token",
+          label: "Token",
+          kind: { type: "secret" },
+          required: false,
+          placeholder: null,
+          hint: null,
+        },
+      ],
+    },
+  ],
 };
-const sqlite: EngineInfo = { id: "sqlite", label: "SQLite", endpoint: { kind: "file" } };
 
 function draft(changes: Partial<ConnectionDraft> = {}): ConnectionDraft {
   return { ...newDraft(postgres, null), ...changes };
+}
+
+function withValues(
+  info: EngineInfo,
+  values: ConnectionDraft["values"],
+  changes: Partial<ConnectionDraft> = {},
+): ConnectionDraft {
+  const base = newDraft(info, null);
+  return { ...base, ...changes, values: { ...base.values, ...values } };
 }
 
 function withSsh(changes: Partial<ConnectionDraft["ssh"]>): ConnectionDraft {
@@ -31,10 +123,15 @@ describe("newDraft", () => {
     expect(newDraft(postgres, "shop")).toMatchObject({
       host: "localhost",
       port: "5432",
-      database: "postgres",
-      username: "postgres",
+      authMethod: "password",
+      values: { database: "postgres", user: "postgres" },
+      saveSecrets: { password: true },
       projectId: "shop",
     });
+  });
+
+  it("has no authentication for engines without methods", () => {
+    expect(newDraft(sqlite, null)).toMatchObject({ authMethod: null, values: {} });
   });
 });
 
@@ -47,13 +144,45 @@ describe("parseDraft", () => {
       connection: {
         name: "Shop",
         engine: "postgres",
-        config: { kind: "server", host: "localhost", port: 54320, ssh: null },
+        config: {
+          endpoint: { kind: "server", host: "localhost", port: 54320, ssh: null },
+          authMethod: "password",
+          values: { database: "postgres", user: "postgres" },
+          savedSecrets: ["password"],
+        },
       },
     });
   });
 
   it("stores an empty name as no name", () => {
     expect(parseDraft(postgres, draft())).toMatchObject({ connection: { name: null } });
+  });
+
+  it("leaves empty optional fields out of the values", () => {
+    const result = parseDraft(postgres, withValues(postgres, { database: " ", user: "" }));
+
+    expect(result).toMatchObject({ connection: { config: { values: {} } } });
+  });
+
+  it("sends saved secrets separately from the settings", () => {
+    const result = parseDraft(postgres, draft({ secrets: { password: "hunter2" } }));
+
+    expect(result).toMatchObject({
+      connection: { config: { values: { database: "postgres", user: "postgres" } } },
+      secrets: { fields: { password: "hunter2" } },
+    });
+  });
+
+  it("does not send a secret the user chose not to save", () => {
+    const result = parseDraft(
+      postgres,
+      draft({ secrets: { password: "hunter2" }, saveSecrets: { password: false } }),
+    );
+
+    expect(result).toMatchObject({
+      connection: { config: { savedSecrets: [] } },
+      secrets: { fields: {} },
+    });
   });
 
   it.each([
@@ -82,6 +211,68 @@ describe("parseDraft", () => {
     });
   });
 
+  it("stores number fields as numbers", () => {
+    const result = parseDraft(redis, withValues(redis, { database: " 3 " }));
+
+    expect(result).toMatchObject({ connection: { config: { values: { database: 3 } } } });
+  });
+
+  it.each([
+    ["-1", "Use 0 or more."],
+    ["1.5", "Use 0 or more."],
+    ["two", "Use 0 or more."],
+  ])("rejects the Redis database %j", (database, message) => {
+    expect(parseDraft(redis, withValues(redis, { database }))).toEqual({
+      success: false,
+      errors: { "field.database": message },
+    });
+  });
+
+  it.each([
+    [{ fetchSize: "1001", user: "dbrew" }, { "field.fetchSize": "Use 1 to 1000." }],
+    [{ tls: "allow", user: "dbrew" }, { "field.tls": "Choose one of the options." }],
+    [{ user: " " }, { "field.user": "User is required." }],
+  ])("checks each field against its spec: %j", (values, errors) => {
+    expect(parseDraft(warehouse, withValues(warehouse, values))).toEqual({
+      success: false,
+      errors,
+    });
+  });
+
+  it("keeps choice and toggle values", () => {
+    const result = parseDraft(
+      warehouse,
+      withValues(warehouse, { tls: "disable", readOnly: true, user: "dbrew" }),
+    );
+
+    expect(result).toMatchObject({
+      connection: { config: { values: { tls: "disable", readOnly: true, user: "dbrew" } } },
+    });
+  });
+
+  it("uses only the fields of the chosen authentication method", () => {
+    const result = parseDraft(
+      warehouse,
+      withValues(
+        warehouse,
+        { user: "", keyFile: "~/key.json" },
+        { authMethod: "keyFile", secrets: { token: "t0ken" } },
+      ),
+    );
+
+    expect(result).toMatchObject({
+      success: true,
+      connection: {
+        config: {
+          authMethod: "keyFile",
+          values: { keyFile: "~/key.json" },
+          savedSecrets: ["token"],
+        },
+      },
+      secrets: { fields: { token: "t0ken" } },
+    });
+  });
+
   it("builds a public key tunnel", () => {
     const result = parseDraft(
       postgres,
@@ -91,12 +282,14 @@ describe("parseDraft", () => {
     expect(result).toMatchObject({
       connection: {
         config: {
-          ssh: {
-            host: "bastion",
-            port: 22,
-            username: "deploy",
-            auth: { method: "publicKey", keyPath: "~/.ssh/key" },
-            saveCredentials: true,
+          endpoint: {
+            ssh: {
+              host: "bastion",
+              port: 22,
+              username: "deploy",
+              auth: { method: "publicKey", keyPath: "~/.ssh/key" },
+              saveCredentials: true,
+            },
           },
         },
       },
@@ -126,6 +319,7 @@ describe("parseDraft", () => {
 describe("firstTabWithErrors", () => {
   it.each([
     [{ host: "x", "ssh.host": "x" }, "main"],
+    [{ "field.database": "x", "ssh.host": "x" }, "main"],
     [{ "ssh.host": "x" }, "ssh"],
   ])("picks the first tab that has errors", (errors, tab) => {
     expect(firstTabWithErrors(errors)).toBe(tab);
@@ -141,23 +335,25 @@ describe("draftFromConnection", () => {
       engine: "postgres",
       environment: "production",
       config: {
-        kind: "server",
-        host: "db.shop.internal",
-        port: 5432,
-        database: "shop",
-        username: "readonly",
-        savePassword: false,
-        ssh: {
-          host: "bastion",
-          port: 2222,
-          username: "deploy",
-          auth: { method: "publicKey", keyPath: "~/.ssh/key" },
-          saveCredentials: true,
+        endpoint: {
+          kind: "server",
+          host: "db.shop.internal",
+          port: 5432,
+          ssh: {
+            host: "bastion",
+            port: 2222,
+            username: "deploy",
+            auth: { method: "publicKey", keyPath: "~/.ssh/key" },
+            saveCredentials: true,
+          },
         },
+        authMethod: "password",
+        values: { database: "shop", user: "readonly" },
+        savedSecrets: [],
       },
     });
 
-    const result = parseDraft(postgres, draftFromConnection(connection, "shop"));
+    const result = parseDraft(postgres, draftFromConnection(postgres, connection, "shop"));
 
     expect(result).toMatchObject({
       success: true,
@@ -169,26 +365,49 @@ describe("draftFromConnection", () => {
       },
     });
   });
+
+  it("shows numbers as text while editing", () => {
+    const connection = toConnection({
+      id: "c1",
+      projectId: null,
+      name: null,
+      engine: "redis",
+      environment: null,
+      config: {
+        endpoint: { kind: "server", host: "cache", port: 6379, ssh: null },
+        authMethod: "password",
+        values: { database: 2 },
+        savedSecrets: ["password"],
+      },
+    });
+
+    expect(draftFromConnection(redis, connection, null)).toMatchObject({
+      values: { database: "2", user: "" },
+      saveSecrets: { password: true },
+    });
+  });
 });
 
 describe("savedSecrets", () => {
   it("lists only the secrets the config keeps in the keychain", () => {
     expect(
       savedSecrets({
-        kind: "server",
-        host: "db",
-        port: 5432,
-        database: "shop",
-        username: "dbrew",
-        savePassword: false,
-        ssh: {
-          host: "bastion",
-          port: 22,
-          username: "deploy",
-          auth: { method: "publicKey", keyPath: "~/.ssh/key" },
-          saveCredentials: true,
+        endpoint: {
+          kind: "server",
+          host: "db",
+          port: 5432,
+          ssh: {
+            host: "bastion",
+            port: 22,
+            username: "deploy",
+            auth: { method: "publicKey", keyPath: "~/.ssh/key" },
+            saveCredentials: true,
+          },
         },
+        authMethod: "password",
+        values: {},
+        savedSecrets: [],
       }),
-    ).toEqual({ password: false, sshPassword: false, sshPassphrase: true });
+    ).toEqual({ fields: [], sshPassword: false, sshPassphrase: true });
   });
 });

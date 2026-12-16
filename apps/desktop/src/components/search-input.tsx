@@ -20,7 +20,7 @@ export function SearchInput({
   return (
     <InputGroup
       className={cn(
-        "h-8 border-transparent shadow-none hover:bg-sidebar-accent/60 has-[input:focus-visible]:bg-sidebar-accent/60 dark:bg-transparent dark:hover:bg-sidebar-accent/60",
+        "h-9 border-transparent shadow-none hover:bg-sidebar-accent/60 has-[input:focus-visible]:bg-sidebar-accent/60 dark:bg-transparent dark:hover:bg-sidebar-accent/60",
         className,
       )}
     >

@@ -28,6 +28,7 @@ import { Input } from "@/components/ui/input.tsx";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group.tsx";
 import { Slider } from "@/components/ui/slider.tsx";
 import { Textarea } from "@/components/ui/textarea.tsx";
+import { ConnectionFieldsDemo } from "@/features/gallery/blocks/connection-fields-demo.tsx";
 import { FormComponentsDemo } from "@/features/gallery/blocks/form-components-demo.tsx";
 import { GalleryExample } from "@/features/gallery/gallery-example.tsx";
 import { GallerySection } from "@/features/gallery/gallery-section.tsx";
@@ -64,6 +65,12 @@ export function InputsSection(): React.JSX.Element {
         description="ChoiceCardGroup, then a FormSection card with TextField, FormField and PasswordInput. Errors sit under the field."
       >
         <FormComponentsDemo />
+      </GalleryExample>
+      <GalleryExample
+        title="Connection Fields"
+        description="ConnectionField renders any field an engine declares: text, number, choice, file, toggle and secret (SecretField with its Save checkbox). The dialog never names an engine."
+      >
+        <ConnectionFieldsDemo />
       </GalleryExample>
       <div className="grid gap-6 md:grid-cols-2">
         <GalleryExample

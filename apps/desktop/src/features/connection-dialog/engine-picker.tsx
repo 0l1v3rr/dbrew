@@ -16,10 +16,6 @@ export function EnginePicker({
   onValueChange,
   onConfirm,
 }: EnginePickerProps): React.JSX.Element {
-  if (engines.length === 0) {
-    return <p className="text-sm text-muted-foreground">Engines load in the desktop app.</p>;
-  }
-
   return (
     <ChoiceCardGroup
       label="Engine"
@@ -45,7 +41,7 @@ export function EnginePicker({
             <span className="text-sm font-medium text-foreground">{engine.label}</span>
             <span>
               {engine.endpoint.kind === "server"
-                ? `Server, port ${String(engine.endpoint.port)}`
+                ? `Server, port ${String(engine.endpoint.defaultPort)}`
                 : "Local file"}
             </span>
           </span>

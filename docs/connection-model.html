@@ -1,0 +1,1378 @@
+<title>DBrew Connection Model</title>
+<meta name="claude:viewport-fit-sides" content="cover" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+/>
+<style>
+  /* Layout: one reading column, full-width diagram and engine explorer, DBrew zinc + blue tokens (design.md). */
+  :root {
+    --bg: #fafafa;
+    --surface: #ffffff;
+    --inset: #f4f4f5;
+    --line: #e4e4e7;
+    --fg: #18181b;
+    --muted: #52525b;
+    --accent: #2563eb;
+    --accent-soft: #dbeafe;
+    --core: #2563eb;
+    --ui: #0f766e;
+    --store: #b45309;
+    --secret: #be123c;
+    --code-bg: #f4f4f5;
+    --font-ui: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #09090b;
+      --surface: #18181b;
+      --inset: #111113;
+      --line: #27272a;
+      --fg: #fafafa;
+      --muted: #a1a1aa;
+      --accent: #51a2ff;
+      --accent-soft: #172554;
+      --core: #51a2ff;
+      --ui: #2dd4bf;
+      --store: #fbbf24;
+      --secret: #fb7185;
+      --code-bg: #111113;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #09090b;
+    --surface: #18181b;
+    --inset: #111113;
+    --line: #27272a;
+    --fg: #fafafa;
+    --muted: #a1a1aa;
+    --accent: #51a2ff;
+    --accent-soft: #172554;
+    --core: #51a2ff;
+    --ui: #2dd4bf;
+    --store: #fbbf24;
+    --secret: #fb7185;
+    --code-bg: #111113;
+    color-scheme: dark;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-ui);
+    font-size: 15px;
+    line-height: 1.6;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 48px 96px;
+  }
+  .page {
+    max-width: 1040px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 64px;
+  }
+  .prose {
+    max-width: 68ch;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    margin: 0;
+    line-height: 1.25;
+  }
+  h1 {
+    font-size: 2.25rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  h2 {
+    font-size: 1.375rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  h3 {
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  p {
+    margin: 0;
+  }
+  section {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .lede {
+    color: var(--muted);
+    font-size: 1.0625rem;
+  }
+  code,
+  pre {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+  }
+  :not(pre) > code {
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 0 4px;
+    white-space: nowrap;
+  }
+  pre {
+    margin: 0;
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    line-height: 1.55;
+  }
+  a {
+    color: var(--accent);
+  }
+  .muted {
+    color: var(--muted);
+  }
+
+  /* header */
+  header {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+  nav.toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  nav.toc a {
+    text-decoration: none;
+    color: var(--fg);
+    font-size: 0.8125rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 3px 12px;
+    background: var(--surface);
+  }
+  nav.toc a:hover,
+  nav.toc a:focus-visible {
+    border-color: var(--accent);
+    outline: none;
+  }
+
+  /* layer tags */
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .tag::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: currentColor;
+  }
+  .tag.core {
+    color: var(--core);
+  }
+  .tag.ui {
+    color: var(--ui);
+  }
+  .tag.store {
+    color: var(--store);
+  }
+  .tag.secret {
+    color: var(--secret);
+  }
+
+  /* flow diagram */
+  .flow {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 28px;
+    position: relative;
+  }
+  .node {
+    position: relative;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .node strong {
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .node p {
+    font-size: 0.8125rem;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+  .node code {
+    white-space: normal;
+    word-break: break-word;
+  }
+  .node:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    right: -22px;
+    top: 50%;
+    width: 16px;
+    height: 2px;
+    background: var(--muted);
+    opacity: 0.6;
+  }
+  .node:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    right: -24px;
+    top: calc(50% - 4px);
+    border: 5px solid transparent;
+    border-left: 6px solid var(--muted);
+    opacity: 0.6;
+  }
+  .flow-later {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+  .flow-later .pill {
+    border: 1px dashed var(--line);
+    border-radius: 8px;
+    padding: 6px 10px;
+    color: var(--fg);
+    background: var(--surface);
+  }
+
+  /* split model */
+  .split {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+  .panel > p {
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+  .tree {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    line-height: 1.75;
+    overflow-x: auto;
+    white-space: pre;
+    margin: 0;
+    background: none;
+    border: 0;
+    padding: 0;
+  }
+  .tree .k {
+    color: var(--fg);
+    font-weight: 500;
+  }
+  .tree .t {
+    color: var(--accent);
+  }
+  .tree .c {
+    color: var(--muted);
+  }
+  .tree .s {
+    color: var(--secret);
+  }
+
+  /* explorer */
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    border-bottom: 1px solid var(--line);
+  }
+  .tabs button {
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 500;
+    background: none;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+    padding: 8px 14px;
+    margin-bottom: -1px;
+    cursor: pointer;
+  }
+  .tabs button[aria-selected="true"] {
+    color: var(--fg);
+    border-bottom-color: var(--accent);
+  }
+  .tabs button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+    border-radius: 4px;
+  }
+  .explorer {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr) minmax(0, 1fr);
+    gap: 16px;
+  }
+  .explorer .panel {
+    padding: 16px;
+    gap: 10px;
+  }
+  .explorer pre {
+    font-size: 0.75rem;
+  }
+
+  /* mini form, drawn from the spec JSON */
+  .form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .fsec {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .fsec-title {
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .fcard {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--inset);
+    display: flex;
+    flex-direction: column;
+  }
+  .frow {
+    padding: 10px 12px;
+    display: grid;
+    gap: 10px;
+  }
+  .frow + .frow {
+    border-top: 1px solid var(--line);
+  }
+  .frow.two {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .frow.hostport {
+    grid-template-columns: minmax(0, 1fr) 4.5rem;
+  }
+  .ff {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .ff label {
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+  .ff .input {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 0.75rem;
+    min-height: 26px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ff .hint {
+    font-size: 0.6875rem;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+  .ff .kind {
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    color: var(--muted);
+    font-weight: 400;
+    margin-left: 4px;
+  }
+  .ff.secret .input {
+    letter-spacing: 0.2em;
+  }
+  .check {
+    font-size: 0.6875rem;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .check::before {
+    content: "";
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+    background: var(--accent);
+  }
+  .fixed {
+    font-size: 0.6875rem;
+    color: var(--muted);
+    font-family: var(--font-mono);
+  }
+
+  .stored {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .kv {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 2px 12px;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+  }
+  .kv dt {
+    color: var(--muted);
+  }
+  .kv dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .keychain {
+    border: 1px solid color-mix(in srgb, var(--secret) 40%, var(--line));
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    overflow-wrap: anywhere;
+  }
+  .keychain .none {
+    color: var(--muted);
+    font-family: var(--font-ui);
+  }
+
+  /* tables */
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 0.8125rem;
+  }
+  th,
+  td {
+    text-align: left;
+    padding: 10px 14px;
+    vertical-align: top;
+    border-bottom: 1px solid var(--line);
+  }
+  tr:last-child td {
+    border-bottom: 0;
+  }
+  th {
+    font-size: 0.6875rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 500;
+    background: var(--inset);
+  }
+  td code {
+    white-space: nowrap;
+  }
+
+  /* steps */
+  ol.steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    counter-reset: step;
+  }
+  ol.steps > li {
+    counter-increment: step;
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 14px;
+  }
+  ol.steps > li::before {
+    content: counter(step);
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    display: grid;
+    place-items: center;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+  }
+  ol.steps .step-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    padding-top: 3px;
+  }
+
+  .callout {
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--accent);
+    background: var(--surface);
+    border-radius: 8px;
+    padding: 14px 16px;
+    font-size: 0.875rem;
+  }
+  ul.plain {
+    margin: 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  @media (max-width: 900px) {
+    .flow {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 22px;
+    }
+    .node:not(:last-child)::after {
+      right: auto;
+      left: 24px;
+      top: auto;
+      bottom: -18px;
+      width: 2px;
+      height: 14px;
+    }
+    .node:not(:last-child)::before {
+      right: auto;
+      left: 20px;
+      top: auto;
+      bottom: -22px;
+      border: 5px solid transparent;
+      border-top: 6px solid var(--muted);
+    }
+    .explorer,
+    .split {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 480px) {
+    h1 {
+      font-size: 1.75rem;
+    }
+    .frow.two {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>
+
+<div class="page">
+  <header>
+    <span class="eyebrow">DBrew docs, D-030</span>
+    <h1>DBrew Connection Model</h1>
+    <p class="lede prose">
+      How DBrew describes database engines, stores connections and keeps secrets out of both. Each
+      engine declares its connection fields once, in Rust. The form, the validation, the storage and
+      later the drivers and the MCP server all read that one declaration.
+    </p>
+    <div class="meta">
+      <span>State of 2026-12-16, four engines</span>
+      <span
+        >Source of truth: <code>crates/dbrew-core/src/engine.rs</code> and
+        <code>connection.rs</code></span
+      >
+    </div>
+    <nav class="toc" aria-label="Sections">
+      <a href="#flow">Data flow</a>
+      <a href="#model">Spec and config</a>
+      <a href="#explorer">Engine explorer</a>
+      <a href="#kinds">Field kinds</a>
+      <a href="#secrets">Secrets</a>
+      <a href="#add">Add an engine</a>
+      <a href="#extend">Extend the spec</a>
+      <a href="#rules">Stability rules</a>
+      <a href="#files">File map</a>
+    </nav>
+  </header>
+
+  <section id="flow">
+    <span class="eyebrow">The big picture</span>
+    <h2>One spec, read by every layer</h2>
+    <p class="prose muted">
+      Nothing outside the spec and the driver knows which engine it is handling. The dialog does not
+      contain a Redis form or a PostgreSQL form; it draws whatever fields the spec lists.
+    </p>
+    <div class="flow" role="list">
+      <div class="node" role="listitem">
+        <span class="tag core">Rust core</span>
+        <strong>EngineSpec</strong>
+        <p>Label, endpoint, fields and auth methods per engine. <code>engine.rs</code></p>
+      </div>
+      <div class="node" role="listitem">
+        <span class="tag core">Generated</span>
+        <strong>engines.gen.ts</strong>
+        <p><code>cargo test</code> writes every <code>EngineInfo</code> as a typed TS constant.</p>
+      </div>
+      <div class="node" role="listitem">
+        <span class="tag ui">React UI</span>
+        <strong>Connection dialog</strong>
+        <p>
+          <code>ConnectionField</code> per field, Zod rules built from the spec in
+          <code>connection-draft.ts</code>.
+        </p>
+      </div>
+      <div class="node" role="listitem">
+        <span class="tag ui">IPC</span>
+        <strong>create / update_connection</strong>
+        <p><code>ConnectionInput</code> plus <code>ConnectionSecrets</code>, kept apart.</p>
+      </div>
+      <div class="node" role="listitem">
+        <span class="tag core">Rust core</span>
+        <strong>validate()</strong>
+        <p>Checks the config against the same spec: keys, types, ranges, required.</p>
+      </div>
+      <div class="node" role="listitem">
+        <span class="tag store">Store</span>
+        <strong>SQLite + keychain</strong>
+        <p>
+          A <code>connections</code> row with a JSON <code>config</code>; secrets in the OS
+          keychain.
+        </p>
+      </div>
+    </div>
+    <div class="flow-later">
+      <span>Later readers of the same row:</span>
+      <span class="pill">Driver (0.2) parses <code>values</code> into its own settings</span>
+      <span class="pill">MCP server shows settings as they are (no secrets inside)</span>
+    </div>
+  </section>
+
+  <section id="model">
+    <span class="eyebrow">Two shapes</span>
+    <h2>What an engine needs, and what a connection stores</h2>
+    <p class="prose muted">
+      The spec is code: static, compiled in, free to change. The config is data in the user's
+      database: it must load in every future version, so its names are permanent.
+    </p>
+    <div class="split">
+      <div class="panel">
+        <span class="tag core">EngineSpec (code, per engine)</span>
+        <p>Declared in <code>Engine::spec()</code>, an exhaustive match.</p>
+        <pre class="tree"><span class="k">EngineSpec</span>
+├─ label          <span class="t">"Redis"</span>
+├─ endpoint       <span class="t">Server { default_port: 6379 }</span> <span class="c">| File</span>
+├─ fields[]       <span class="c">shown under the endpoint</span>
+│  └─ <span class="k">Field</span>
+│     ├─ key        <span class="t">"database"</span>  <span class="c">camelCase, unique</span>
+│     ├─ label      <span class="t">"Database"</span>
+│     ├─ kind       <span class="t">Number { default: 0, min: 0 }</span>
+│     ├─ required   <span class="t">false</span>
+│     ├─ placeholder, hint
+└─ auth_methods[] <span class="c">a Method select when 2 or more</span>
+   └─ <span class="k">AuthMethod</span>
+      ├─ id      <span class="t">"password"</span>
+      ├─ label   <span class="t">"Password"</span>
+      └─ fields[] <span class="t">user</span>, <span class="s">password (Secret)</span></pre>
+      </div>
+      <div class="panel">
+        <span class="tag store">ConnectionConfig (data, per connection)</span>
+        <p>The <code>config</code> JSON column of the <code>connections</code> table.</p>
+        <pre class="tree"><span class="k">ConnectionConfig</span>
+├─ endpoint      <span class="c">typed, the app handles it</span>
+│  ├─ <span class="t">server</span>: host, port, ssh?
+│  │           <span class="c">ssh: host, port, user, auth, saveCredentials</span>
+│  └─ <span class="t">file</span>:   path
+├─ authMethod    <span class="t">"password"</span> <span class="c">| null when the engine has none</span>
+├─ values        <span class="c">generic map, key to FieldValue</span>
+│  └─ <span class="t">{ "database": 2, "user": "app" }</span>
+│                <span class="c">FieldValue = bool | number | text</span>
+└─ savedSecrets  <span class="s">["password"]</span> <span class="c">secret keys kept in the keychain</span>
+
+<span class="c">Columns beside it: id, project_id, position,
+name, engine, environment, created_at</span></pre>
+      </div>
+    </div>
+    <div class="callout prose">
+      <strong>Typed where the app acts, generic where only the engine cares.</strong> Host, port,
+      file path and the SSH tunnel stay typed because the app itself opens tunnels, shows hosts in
+      the sidebar and picks files. Everything else (database, user, database index, later warehouse
+      or keyspace) is a declared field stored in <code>values</code>.
+    </div>
+  </section>
+
+  <section id="explorer">
+    <span class="eyebrow">Worked examples</span>
+    <h2>Engine explorer</h2>
+    <p class="prose muted">
+      Pick an engine. The middle column is drawn from the spec JSON by one generic function in this
+      page, the same way <code>ConnectionField</code> does it in the app. The right column is an
+      example of what gets saved.
+    </p>
+    <div class="tabs" role="tablist" aria-label="Engines" id="engine-tabs"></div>
+    <div class="explorer">
+      <div class="panel">
+        <span class="tag core">Spec in engine.rs</span>
+        <pre id="spec-code"></pre>
+      </div>
+      <div class="panel">
+        <span class="tag ui">Form drawn from the spec</span>
+        <div class="form" id="form-preview"></div>
+      </div>
+      <div class="panel">
+        <span class="tag store">Saved connection (example)</span>
+        <div class="stored" id="stored-preview"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="kinds">
+    <span class="eyebrow">Building blocks</span>
+    <h2>Field kinds</h2>
+    <p class="prose muted">
+      Six kinds cover what the research on 50 databases found (<code>docs/research.md</code>). Every
+      kind has one control, one stored type and one rule, in Rust and in Zod.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Kind</th>
+            <th>Spec</th>
+            <th>Control</th>
+            <th>Stored in values</th>
+            <th>Checked</th>
+            <th>Used by</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>text</code></td>
+            <td>default</td>
+            <td>TextField</td>
+            <td>text, left out when empty</td>
+            <td>not blank if required</td>
+            <td>database, user</td>
+          </tr>
+          <tr>
+            <td><code>number</code></td>
+            <td>default, min, max</td>
+            <td>TextField, numeric</td>
+            <td>number</td>
+            <td>whole number in range</td>
+            <td>Redis database index</td>
+          </tr>
+          <tr>
+            <td><code>secret</code></td>
+            <td>none</td>
+            <td>SecretField + Save checkbox</td>
+            <td>never; the key goes in savedSecrets</td>
+            <td>refused if it shows up in values</td>
+            <td>password</td>
+          </tr>
+          <tr>
+            <td><code>choice</code></td>
+            <td>default, options</td>
+            <td>SelectField</td>
+            <td>text (option value)</td>
+            <td>one of the options</td>
+            <td>none yet (TLS mode later)</td>
+          </tr>
+          <tr>
+            <td><code>toggle</code></td>
+            <td>default</td>
+            <td>Switch row</td>
+            <td>bool</td>
+            <td>a boolean</td>
+            <td>none yet</td>
+          </tr>
+          <tr>
+            <td><code>file</code></td>
+            <td>none</td>
+            <td>PathField with file picker</td>
+            <td>text (path)</td>
+            <td>not blank if required</td>
+            <td>none yet (key files later)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="prose muted">
+      Unused kinds are live code: the gallery (<code>#/components</code>, Inputs, Connection Fields)
+      and the tests render and validate every kind.
+    </p>
+  </section>
+
+  <section id="secrets">
+    <span class="eyebrow">Where passwords go</span>
+    <h2>Secrets never enter the config</h2>
+    <div class="split">
+      <div class="panel">
+        <span class="tag secret">Keychain</span>
+        <p>Service <code>app.dbrew.desktop</code>, one entry per secret:</p>
+        <pre>connection/&lt;id&gt;/&lt;field key&gt;     <span class="muted">engine secret fields, e.g. /password</span>
+connection/&lt;id&gt;/ssh-password    <span class="muted">SSH tunnel, password method</span>
+connection/&lt;id&gt;/ssh-passphrase  <span class="muted">SSH tunnel, key passphrase</span></pre>
+      </div>
+      <div class="panel">
+        <span class="tag secret">Rules</span>
+        <ul class="plain">
+          <li>
+            A secret is written only when its key is in <code>savedSecrets</code> (Save ticked).
+          </li>
+          <li>When editing, an empty secret keeps the saved one; unticking Save deletes it.</li>
+          <li>
+            Deleting a connection removes every secret name any engine declares, so nothing is left
+            behind (<code>secret_names()</code>).
+          </li>
+          <li>
+            <code>ConnectionSecrets</code> travels over IPC beside the input and has no
+            <code>Debug</code>, so it cannot end up in a log.
+          </li>
+          <li>Because <code>values</code> holds no secrets, the MCP server can show it as is.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="add">
+    <span class="eyebrow">Checklist</span>
+    <h2>Add an engine</h2>
+    <p class="prose muted">
+      Example: MariaDB. It fits the existing building blocks, so no form, validation or storage code
+      changes.
+    </p>
+    <ol class="steps">
+      <li>
+        <div class="step-body">
+          <h3>Add the variant and its spec</h3>
+          <p class="muted">
+            In <code>engine.rs</code>: the <code>Engine</code> variant, <code>Engine::ALL</code>,
+            <code>as_str</code> and a spec constant. Reuse the well-known keys
+            <code>database</code> and <code>user</code>.
+          </p>
+          <pre>
+const MARIADB: EngineSpec = EngineSpec {
+    label: "MariaDB",
+    endpoint: EndpointSpec::Server { default_port: 3306 },
+    fields: &amp;[text("database", "Database", "")],
+    auth_methods: &amp;[AuthMethod {
+        id: "password",
+        label: "Password",
+        fields: &amp;[text("user", "User", "root"), PASSWORD],
+    }],
+};</pre>
+        </div>
+      </li>
+      <li>
+        <div class="step-body">
+          <h3>Write the driver</h3>
+          <p class="muted">
+            <code>crates/dbrew-drivers/src/mariadb.rs</code> implements <code>Driver</code> and
+            reads <code>config.values</code> into its own typed settings. Register it in the
+            factory.
+          </p>
+        </div>
+      </li>
+      <li>
+        <div class="step-body">
+          <h3>Test against a real database</h3>
+          <p class="muted">
+            A seeded container in <code>compose.yaml</code> and <code>docker/seed/</code>, driver
+            tests against it.
+          </p>
+        </div>
+      </li>
+      <li>
+        <div class="step-body">
+          <h3>Regenerate, add the logo, check</h3>
+          <p class="muted">
+            <code>cargo test</code> rewrites <code>bindings.gen.ts</code> and
+            <code>engines.gen.ts</code>. Add the logo to
+            <code>components/engine-icon.tsx</code> (the typecheck fails until you do), then
+            <code>pnpm check</code>.
+          </p>
+        </div>
+      </li>
+      <li>
+        <div class="step-body">
+          <h3>Tell people</h3>
+          <p class="muted">
+            <code>changelog.json</code>, <code>docs/product.md</code> and the README.
+          </p>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <section id="extend">
+    <span class="eyebrow">When the spec is not enough</span>
+    <h2>Extend the spec once, for every engine</h2>
+    <p class="prose muted">
+      Some engines need something the spec cannot say yet. Add it to the spec and to
+      <code>ConnectionField</code> or the dialog once, never as a form for one engine. None of these
+      changes breaks stored rows if it follows the rules below.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Need</th>
+            <th>Example engines</th>
+            <th>Extension</th>
+            <th>Storage impact</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Several sign-in methods</td>
+            <td>Snowflake, MongoDB, DynamoDB</td>
+            <td>More entries in <code>auth_methods</code>; the Method select appears</td>
+            <td>None, already supported</td>
+          </tr>
+          <tr>
+            <td>An option, region, warehouse</td>
+            <td>Snowflake, BigQuery, Cassandra</td>
+            <td>More <code>fields</code> with an existing kind</td>
+            <td>None, new keys in <code>values</code></td>
+          </tr>
+          <tr>
+            <td>A field shown only for one choice</td>
+            <td>Oracle (SID or service name)</td>
+            <td>A <code>when</code> condition on <code>Field</code></td>
+            <td>None</td>
+          </tr>
+          <tr>
+            <td>A connection URL</td>
+            <td>MongoDB SRV, Turso, MotherDuck</td>
+            <td>New <code>Endpoint::Url</code> variant and spec option</td>
+            <td>Additive enum variant</td>
+          </tr>
+          <tr>
+            <td>Several ways to reach one engine</td>
+            <td>MongoDB, Redis Sentinel, Turso</td>
+            <td><code>endpoint</code> becomes a list in the spec, a selector in the form</td>
+            <td>None, the stored endpoint is already tagged</td>
+          </tr>
+          <tr>
+            <td>TLS</td>
+            <td>almost every server engine</td>
+            <td>A shared typed block like SSH: <code>ServerEndpoint.tls</code></td>
+            <td>New field with <code>#[serde(default)]</code></td>
+          </tr>
+          <tr>
+            <td>Lists, free driver properties</td>
+            <td>Cassandra contact points, JDBC extras</td>
+            <td>A list <code>FieldValue</code>, a properties map</td>
+            <td>Additive</td>
+          </tr>
+          <tr>
+            <td>Grouped, searchable picker</td>
+            <td>once there are many engines</td>
+            <td><code>category</code> on the spec</td>
+            <td>None, the spec is not stored</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="prose muted">
+      Hosted services such as Supabase, Neon or PlanetScale are PostgreSQL or MySQL with fixed
+      settings: model them as presets of an engine, not as new engines.
+    </p>
+  </section>
+
+  <section id="rules">
+    <span class="eyebrow">D-028 and D-030</span>
+    <h2>Stability rules</h2>
+    <div class="split">
+      <div class="panel">
+        <span class="tag store">Free to change (code)</span>
+        <ul class="plain">
+          <li>Labels, hints, placeholders, defaults</li>
+          <li>Field order and which section shows it</li>
+          <li>New field kinds, new spec properties</li>
+          <li>Anything in <code>engines.gen.ts</code></li>
+        </ul>
+      </div>
+      <div class="panel">
+        <span class="tag secret">Permanent (stored)</span>
+        <ul class="plain">
+          <li>Engine ids (<code>"postgres"</code>), field keys, auth method ids, choice values</li>
+          <li>Config property names and enum tags (<code>kind</code>, <code>method</code>)</li>
+          <li>New config properties are <code>Option</code> or <code>#[serde(default)]</code></li>
+          <li>
+            Anything else ships a SQL migration that rewrites old rows. The test
+            <code>reads_connections_saved_in_the_first_stored_format</code> must never change.
+          </li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="files">
+    <span class="eyebrow">Where it lives</span>
+    <h2>File map</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Layer</th>
+            <th>File</th>
+            <th>Holds</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="tag core">Core</span></td>
+            <td><code>crates/dbrew-core/src/engine.rs</code></td>
+            <td>Engine, EngineSpec, Field, FieldKind, AuthMethod, the four specs</td>
+          </tr>
+          <tr>
+            <td><span class="tag core">Core</span></td>
+            <td><code>crates/dbrew-core/src/connection.rs</code></td>
+            <td>ConnectionConfig, Endpoint, FieldValue, SSH, secrets, validate()</td>
+          </tr>
+          <tr>
+            <td><span class="tag store">Store</span></td>
+            <td><code>crates/dbrew-store/src/connections.rs</code></td>
+            <td>Create, update, delete, arrange; keychain writes</td>
+          </tr>
+          <tr>
+            <td><span class="tag store">Store</span></td>
+            <td><code>crates/dbrew-store/src/secrets.rs</code></td>
+            <td>SecretStore trait, Keychain, key names</td>
+          </tr>
+          <tr>
+            <td><span class="tag core">Shell</span></td>
+            <td><code>apps/desktop/src-tauri/src/bindings.rs</code></td>
+            <td>Commands, writes bindings.gen.ts and engines.gen.ts</td>
+          </tr>
+          <tr>
+            <td><span class="tag ui">UI</span></td>
+            <td><code>features/connection-dialog/connection-draft.ts</code></td>
+            <td>Draft, defaults from the spec, Zod rules, parseDraft</td>
+          </tr>
+          <tr>
+            <td><span class="tag ui">UI</span></td>
+            <td><code>features/connection-dialog/connection-field.tsx</code></td>
+            <td>Renders one field by its kind</td>
+          </tr>
+          <tr>
+            <td><span class="tag ui">UI</span></td>
+            <td><code>features/connection-dialog/connection-settings.tsx</code></td>
+            <td>Main tab: endpoint, fields, Authentication, Details; SSH tab</td>
+          </tr>
+          <tr>
+            <td><span class="tag ui">UI</span></td>
+            <td><code>features/connections/to-connection.ts</code></td>
+            <td>Sidebar view of a stored connection, default name</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="prose muted">
+      Decision: <code>docs/decisions.md</code> D-030. Checklist: <code>docs/architecture.md</code>,
+      Engines and Drivers. Research: <code>docs/research.md</code>.
+    </p>
+  </section>
+</div>
+
+<script>
+  const PASSWORD = {
+    key: "password",
+    label: "Password",
+    kind: { type: "secret" },
+    required: false,
+    placeholder: null,
+    hint: null,
+  };
+  const text = (key, label, def, hint = null) => ({
+    key,
+    label,
+    kind: { type: "text", default: def },
+    required: false,
+    placeholder: null,
+    hint,
+  });
+
+  const engines = [
+    {
+      id: "postgres",
+      label: "PostgreSQL",
+      endpoint: { kind: "server", defaultPort: 5432 },
+      fields: [text("database", "Database", "postgres")],
+      authMethods: [
+        { id: "password", label: "Password", fields: [text("user", "User", "postgres"), PASSWORD] },
+      ],
+      rust: `const POSTGRES: EngineSpec = EngineSpec {
+    label: "PostgreSQL",
+    endpoint: EndpointSpec::Server { default_port: 5432 },
+    fields: &[text("database", "Database", "postgres")],
+    auth_methods: &[AuthMethod {
+        id: "password",
+        label: "Password",
+        fields: &[text("user", "User", "postgres"), PASSWORD],
+    }],
+};`,
+      example: {
+        row: { engine: "postgres", name: "Shop Production", environment: "production" },
+        draft: { host: "db.shop.internal", port: "5432", database: "shop", user: "readonly" },
+        config: {
+          endpoint: {
+            kind: "server",
+            host: "db.shop.internal",
+            port: 5432,
+            ssh: {
+              host: "bastion.shop.internal",
+              port: 22,
+              username: "deploy",
+              auth: { method: "agent" },
+              saveCredentials: true,
+            },
+          },
+          authMethod: "password",
+          values: { database: "shop", user: "readonly" },
+          savedSecrets: ["password"],
+        },
+        keychain: ["connection/<id>/password"],
+      },
+    },
+    {
+      id: "mysql",
+      label: "MySQL",
+      endpoint: { kind: "server", defaultPort: 3306 },
+      fields: [text("database", "Database", "", "Optional. Leave empty to see every database.")],
+      authMethods: [
+        { id: "password", label: "Password", fields: [text("user", "User", "root"), PASSWORD] },
+      ],
+      rust: `const MYSQL: EngineSpec = EngineSpec {
+    label: "MySQL",
+    endpoint: EndpointSpec::Server { default_port: 3306 },
+    fields: &[text("database", "Database", "")
+        .hint("Optional. Leave empty to see every database.")],
+    auth_methods: &[AuthMethod {
+        id: "password",
+        label: "Password",
+        fields: &[text("user", "User", "root"), PASSWORD],
+    }],
+};`,
+      example: {
+        row: { engine: "mysql", name: null, environment: "testing" },
+        draft: { host: "staging.analytics.internal", port: "3306", database: "", user: "analyst" },
+        config: {
+          endpoint: { kind: "server", host: "staging.analytics.internal", port: 3306, ssh: null },
+          authMethod: "password",
+          values: { user: "analyst" },
+          savedSecrets: [],
+        },
+        keychain: [],
+        note: "Empty database is left out of values. Save unticked: the password is asked for when connecting.",
+      },
+    },
+    {
+      id: "sqlite",
+      label: "SQLite",
+      endpoint: { kind: "file" },
+      fields: [],
+      authMethods: [],
+      rust: `const SQLITE: EngineSpec = EngineSpec {
+    label: "SQLite",
+    endpoint: EndpointSpec::File,
+    fields: &[],
+    auth_methods: &[],
+};`,
+      example: {
+        row: { engine: "sqlite", name: null, environment: null },
+        draft: { path: "~/Projects/blog/blog.sqlite" },
+        config: {
+          endpoint: { kind: "file", path: "~/Projects/blog/blog.sqlite" },
+          authMethod: null,
+          values: {},
+          savedSecrets: [],
+        },
+        keychain: [],
+        note: "No auth methods, so no Authentication section and no SSH tab.",
+      },
+    },
+    {
+      id: "redis",
+      label: "Redis",
+      endpoint: { kind: "server", defaultPort: 6379 },
+      fields: [
+        {
+          key: "database",
+          label: "Database",
+          kind: { type: "number", default: 0, min: 0, max: null },
+          required: false,
+          placeholder: null,
+          hint: "The database index, 0 to 15 on a default server.",
+        },
+      ],
+      authMethods: [
+        {
+          id: "password",
+          label: "Password",
+          fields: [text("user", "User", "", "Only for ACL users (Redis 6 and later)."), PASSWORD],
+        },
+      ],
+      rust: `const REDIS: EngineSpec = EngineSpec {
+    label: "Redis",
+    endpoint: EndpointSpec::Server { default_port: 6379 },
+    fields: &[Field::new(
+        "database",
+        "Database",
+        FieldKind::Number { default: Some(0), min: Some(0), max: None },
+    )
+    .hint("The database index, 0 to 15 on a default server.")],
+    auth_methods: &[AuthMethod {
+        id: "password",
+        label: "Password",
+        fields: &[
+            text("user", "User", "")
+                .hint("Only for ACL users (Redis 6 and later)."),
+            PASSWORD,
+        ],
+    }],
+};`,
+      example: {
+        row: { engine: "redis", name: "Sessions", environment: "production" },
+        draft: { host: "cache.shop.internal", port: "6379", database: "2", user: "" },
+        config: {
+          endpoint: { kind: "server", host: "cache.shop.internal", port: 6379, ssh: null },
+          authMethod: "password",
+          values: { database: 2 },
+          savedSecrets: ["password"],
+        },
+        keychain: ["connection/<id>/password"],
+        note: "The index is typed as text in the form and stored as the number 2.",
+      },
+    },
+  ];
+
+  const esc = (value) =>
+    String(value).replace(
+      /[&<>"]/g,
+      (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char],
+    );
+
+  function control(field, draft) {
+    const kind = field.kind.type;
+    const value = draft[field.key] ?? "";
+    const hint = field.hint ? `<span class="hint">${esc(field.hint)}</span>` : "";
+    if (kind === "secret") {
+      return `<div class="ff secret"><label>${esc(field.label)}<span class="kind">secret</span></label><div class="input">&bull;&bull;&bull;&bull;&bull;&bull;</div><span class="check">Save ${esc(field.label)}</span><span class="hint">Stored in the system keychain.</span></div>`;
+    }
+    return `<div class="ff"><label>${esc(field.label)}<span class="kind">${esc(kind)}</span></label><div class="input">${esc(value) || "&nbsp;"}</div>${hint}</div>`;
+  }
+
+  function renderForm(engine) {
+    const draft = engine.example.draft;
+    const endpoint =
+      engine.endpoint.kind === "server"
+        ? `<div class="frow hostport"><div class="ff"><label>Host</label><div class="input">${esc(draft.host)}</div></div><div class="ff"><label>Port</label><div class="input">${esc(draft.port)}</div></div></div>`
+        : `<div class="frow"><div class="ff"><label>File Path</label><div class="input">${esc(draft.path)}</div></div></div>`;
+    const fields = engine.fields
+      .map((field) => `<div class="frow">${control(field, draft)}</div>`)
+      .join("");
+    let html = `<div class="fsec"><span class="fsec-title">${engine.endpoint.kind === "server" ? "Server" : "Database File"} <span class="fixed">typed endpoint + spec fields</span></span><div class="fcard">${endpoint}${fields}</div></div>`;
+    if (engine.authMethods.length > 0) {
+      const method = engine.authMethods[0];
+      const select =
+        engine.authMethods.length > 1
+          ? `<div class="frow">${control({ key: "_m", label: "Method", kind: { type: "choice" } }, { _m: method.label })}</div>`
+          : "";
+      html += `<div class="fsec"><span class="fsec-title">Authentication <span class="fixed">method "${esc(method.id)}"</span></span><div class="fcard">${select}<div class="frow two">${method.fields.map((field) => control(field, draft)).join("")}</div></div></div>`;
+    }
+    html += `<div class="fsec"><span class="fsec-title">Details <span class="fixed">same for every engine</span></span><div class="fcard"><div class="frow two"><div class="ff"><label>Name</label><div class="input">${esc(engine.example.row.name ?? "")}&nbsp;</div></div><div class="ff"><label>Environment</label><div class="input">${esc(engine.example.row.environment ?? "none")}</div></div></div></div></div>`;
+    return html;
+  }
+
+  function renderStored(engine) {
+    const { row, config, keychain, note } = engine.example;
+    const columns = `<dl class="kv"><dt>engine</dt><dd>"${esc(row.engine)}"</dd><dt>name</dt><dd>${row.name ? `"${esc(row.name)}"` : "NULL"}</dd><dt>environment</dt><dd>${row.environment ? `"${esc(row.environment)}"` : "NULL"}</dd></dl>`;
+    const secrets = keychain.length
+      ? keychain.map((key) => `<span>${esc(key)}</span>`).join("")
+      : `<span class="none">Nothing in the keychain.</span>`;
+    return `<span class="fsec-title">connections row</span>${columns}<span class="fsec-title">config column (JSON)</span><pre>${esc(JSON.stringify(config, null, 2))}</pre><span class="fsec-title">OS keychain</span><div class="keychain">${secrets}</div>${note ? `<p class="hint muted" style="font-size:0.75rem">${esc(note)}</p>` : ""}`;
+  }
+
+  const tabs = document.getElementById("engine-tabs");
+  function select(id) {
+    const engine = engines.find((entry) => entry.id === id) ?? engines[0];
+    for (const button of tabs.querySelectorAll("button")) {
+      const active = button.dataset.id === engine.id;
+      button.setAttribute("aria-selected", String(active));
+      button.tabIndex = active ? 0 : -1;
+    }
+    document.getElementById("spec-code").textContent = engine.rust;
+    document.getElementById("form-preview").innerHTML = renderForm(engine);
+    document.getElementById("stored-preview").innerHTML = renderStored(engine);
+  }
+  for (const engine of engines) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.role = "tab";
+    button.id = `tab-${engine.id}`;
+    button.dataset.id = engine.id;
+    button.textContent = engine.label;
+    button.addEventListener("click", () => select(engine.id));
+    tabs.append(button);
+  }
+  tabs.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+    const buttons = [...tabs.querySelectorAll("button")];
+    const index = buttons.findIndex((button) => button.getAttribute("aria-selected") === "true");
+    const next =
+      buttons[(index + (event.key === "ArrowRight" ? 1 : buttons.length - 1)) % buttons.length];
+    select(next.dataset.id);
+    next.focus();
+  });
+  select("redis");
+</script>

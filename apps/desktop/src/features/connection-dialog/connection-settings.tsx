@@ -1,12 +1,16 @@
-import type { EngineInfo } from "@/bindings.gen.ts";
+import type { EngineInfo, Field } from "@/bindings.gen.ts";
 import { ScrollArea } from "@/components/ui/scroll-area.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx";
 import type { Project } from "@/features/connections/types.ts";
-import type {
-  ConnectionDraft,
-  DraftErrors,
-  SavedSecrets,
-  SettingsTab,
+import { defaultConnectionName, fileName } from "@/features/connections/to-connection.ts";
+import { AuthFields } from "@/features/connection-dialog/auth-fields.tsx";
+import { ConnectionField } from "@/features/connection-dialog/connection-field.tsx";
+import {
+  type ConnectionDraft,
+  type DraftErrors,
+  fieldErrorKey,
+  type SavedSecrets,
+  type SettingsTab,
 } from "@/features/connection-dialog/connection-draft.ts";
 import { FileFields } from "@/features/connection-dialog/file-fields.tsx";
 import { GeneralFields } from "@/features/connection-dialog/general-fields.tsx";
@@ -42,6 +46,47 @@ export function ConnectionSettings({
 }: ConnectionSettingsProps): React.JSX.Element {
   const server = engine.endpoint.kind === "server";
   const errorKeys = Object.keys(errors);
+  const authFields =
+    engine.authMethods.find((method) => method.id === draft.authMethod)?.fields ?? [];
+
+  function renderField(field: Field): React.JSX.Element {
+    const { key } = field;
+    if (field.kind.type === "secret") {
+      return (
+        <ConnectionField
+          key={key}
+          field={field}
+          value={draft.secrets[key] ?? ""}
+          secret={{
+            save: draft.saveSecrets[key] ?? true,
+            alreadySaved: saved.fields.includes(key),
+            onSaveChange: (save) => {
+              onChange({
+                saveSecrets: { ...draft.saveSecrets, [key]: save },
+                secrets: { ...draft.secrets, [key]: save ? (draft.secrets[key] ?? "") : "" },
+              });
+            },
+          }}
+          onValueChange={(value) => {
+            onChange({ secrets: { ...draft.secrets, [key]: String(value) } });
+          }}
+        />
+      );
+    }
+    return (
+      <ConnectionField
+        key={key}
+        field={field}
+        value={draft.values[key]}
+        error={errors[fieldErrorKey(field)]}
+        onValueChange={(value) => {
+          onChange({ values: { ...draft.values, [key]: value } });
+        }}
+      />
+    );
+  }
+
+  const endpointFields = engine.fields.map(renderField);
 
   return (
     <Tabs
@@ -72,13 +117,31 @@ export function ConnectionSettings({
           className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-6 py-8"
         >
           {server ? (
-            <ServerFields draft={draft} saved={saved} errors={errors} onChange={onChange} />
+            <ServerFields draft={draft} errors={errors} onChange={onChange}>
+              {endpointFields}
+            </ServerFields>
           ) : (
-            <FileFields draft={draft} errors={errors} onChange={onChange} />
+            <FileFields draft={draft} errors={errors} onChange={onChange}>
+              {endpointFields}
+            </FileFields>
+          )}
+          {engine.authMethods.length > 0 && (
+            <AuthFields
+              engine={engine}
+              method={draft.authMethod}
+              onMethodChange={(authMethod) => {
+                onChange({ authMethod });
+              }}
+            >
+              {authFields.map(renderField)}
+            </AuthFields>
           )}
           <GeneralFields
             draft={draft}
-            defaultName={server ? draft.database : (draft.path.split(/[\\/]/).at(-1) ?? "")}
+            defaultName={defaultConnectionName(
+              server ? draft.host : fileName(draft.path),
+              draft.values.database,
+            )}
             projects={projects}
             onChange={onChange}
           />

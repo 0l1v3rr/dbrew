@@ -48,5 +48,7 @@ removes them and their data. Connection details are in [development.md](developm
 
 ## Generated Bindings
 
-`cargo test` regenerates `apps/desktop/src/bindings.gen.ts`. If that leaves the file changed, commit
-the regenerated file with the Rust change. There is no CI to catch it (D-018).
+`cargo test` regenerates `apps/desktop/src/bindings.gen.ts` and `engines.gen.ts`. If that leaves
+them changed, commit the regenerated files with the Rust change. UI tests use the real engine
+specs from `engines.gen.ts`; a spec that no engine has yet (several auth methods, choice fields)
+is a fixture built inside the test. There is no CI to catch it (D-018).

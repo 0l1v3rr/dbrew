@@ -1,30 +1,11 @@
 import { PencilIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
-import type { EngineInfo } from "@/bindings.gen.ts";
 import { Button } from "@/components/ui/button.tsx";
 import { toast } from "@/components/ui/toast.tsx";
+import { engines } from "@/engines.gen.ts";
 import { demoConnections, demoProjects } from "@/features/connections/demo-connections.ts";
 import type { ConnectionDialogRequest } from "@/features/connections/types.ts";
 import { ConnectionDialog } from "@/features/connection-dialog/connection-dialog.tsx";
-
-const demoEngines: EngineInfo[] = [
-  {
-    id: "postgres",
-    label: "PostgreSQL",
-    endpoint: { kind: "server", port: 5432, username: "postgres", database: "postgres" },
-  },
-  {
-    id: "mysql",
-    label: "MySQL",
-    endpoint: { kind: "server", port: 3306, username: "root", database: "" },
-  },
-  { id: "sqlite", label: "SQLite", endpoint: { kind: "file" } },
-  {
-    id: "redis",
-    label: "Redis",
-    endpoint: { kind: "server", port: 6379, username: "", database: "0" },
-  },
-];
 
 const shopProduction = demoConnections.find((connection) => connection.id === "shop-prod");
 
@@ -54,7 +35,7 @@ export function NewConnectionDemo(): React.JSX.Element {
       )}
       <ConnectionDialog
         request={request}
-        engines={demoEngines}
+        engines={engines}
         projects={demoProjects}
         onSave={(connection) => {
           toast.add({ title: `Saved ${connection.name ?? "the connection"}`, type: "success" });

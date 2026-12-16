@@ -44,7 +44,7 @@ export function NewConnectionMenu({ onSelect }: NewConnectionMenuProps): React.J
               render={
                 <Button
                   variant="ghost"
-                  size="icon-sm"
+                  size="icon"
                   aria-label="New Connection"
                   className="text-muted-foreground"
                 />

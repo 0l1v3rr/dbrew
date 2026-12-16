@@ -1,8 +1,6 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use dbrew_core::SecretKind;
-
 const KEYCHAIN_SERVICE: &str = "app.dbrew.desktop";
 
 #[derive(Debug, thiserror::Error)]
@@ -14,8 +12,8 @@ pub trait SecretStore: Send + Sync {
     fn delete(&self, key: &str) -> Result<(), SecretError>;
 }
 
-pub fn connection_secret_key(connection_id: &str, kind: SecretKind) -> String {
-    format!("connection/{connection_id}/{}", kind.as_str())
+pub fn connection_secret_key(connection_id: &str, name: &str) -> String {
+    format!("connection/{connection_id}/{name}")
 }
 
 #[derive(Debug, Default)]

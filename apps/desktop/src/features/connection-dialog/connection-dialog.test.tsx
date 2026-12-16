@@ -2,18 +2,30 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { EngineInfo } from "@/bindings.gen.ts";
 import { Toaster } from "@/components/ui/toast.tsx";
+import { engines } from "@/engines.gen.ts";
 import { toConnection } from "@/features/connections/to-connection.ts";
 import type { ConnectionDialogRequest } from "@/features/connections/types.ts";
 import { ConnectionDialog } from "@/features/connection-dialog/connection-dialog.tsx";
 
-const engines: EngineInfo[] = [
-  {
-    id: "postgres",
-    label: "PostgreSQL",
-    endpoint: { kind: "server", port: 5432, username: "postgres", database: "postgres" },
-  },
-  { id: "sqlite", label: "SQLite", endpoint: { kind: "file" } },
-];
+const warehouse: EngineInfo = {
+  id: "mysql",
+  label: "Warehouse",
+  endpoint: { kind: "server", defaultPort: 443 },
+  fields: [
+    {
+      key: "readOnly",
+      label: "Read Only",
+      kind: { type: "toggle", default: true },
+      required: false,
+      placeholder: null,
+      hint: "Refuse writes.",
+    },
+  ],
+  authMethods: [
+    { id: "token", label: "Token", fields: [] },
+    { id: "sso", label: "Browser", fields: [] },
+  ],
+};
 
 const projects = [{ id: "shop", name: "Shop", url: null, icon: null }];
 
@@ -21,12 +33,13 @@ function renderDialog(
   request: ConnectionDialogRequest,
   onSave = vi.fn(() => Promise.resolve()),
   onClose = vi.fn(),
+  available: EngineInfo[] = engines,
 ): void {
   render(
     <Toaster>
       <ConnectionDialog
         request={request}
-        engines={engines}
+        engines={available}
         projects={projects}
         onSave={onSave}
         onClose={onClose}
@@ -76,17 +89,43 @@ describe("ConnectionDialog", () => {
         engine: "postgres",
         environment: null,
         config: {
-          kind: "server",
-          host: "db.shop.internal",
-          port: 5432,
-          database: "shop",
-          username: "postgres",
-          savePassword: true,
-          ssh: null,
+          endpoint: { kind: "server", host: "db.shop.internal", port: 5432, ssh: null },
+          authMethod: "password",
+          values: { database: "shop", user: "postgres" },
+          savedSecrets: ["password"],
         },
       },
-      { password: "hunter2", sshPassword: null, sshPassphrase: null },
+      { fields: { password: "hunter2" }, sshPassword: null, sshPassphrase: null },
     );
+  });
+
+  it("shows the fields the engine declares", () => {
+    renderDialog({ kind: "new", engine: "redis" });
+
+    expect(screen.getByLabelText("Database")).toHaveValue("0");
+    expect(screen.getByText("Only for ACL users (Redis 6 and later).")).toBeInTheDocument();
+  });
+
+  it("shows the error of a declared field under it", async () => {
+    renderDialog({ kind: "new", engine: "redis" });
+    type("Database", "-1");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("Use 0 or more.")).toBeInTheDocument();
+  });
+
+  it("offers a method choice only when the engine has several", () => {
+    renderDialog({ kind: "new", engine: "mysql" }, undefined, undefined, [warehouse]);
+
+    expect(screen.getByLabelText("Method")).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Read Only" })).toBeChecked();
+  });
+
+  it("does not show a method choice for a single method", () => {
+    renderDialog({ kind: "new", engine: "postgres" });
+
+    expect(screen.queryByLabelText("Method")).not.toBeInTheDocument();
   });
 
   it("shows field errors and does not save an invalid connection", async () => {
@@ -139,13 +178,10 @@ describe("ConnectionDialog", () => {
       engine: "postgres",
       environment: null,
       config: {
-        kind: "server",
-        host: "db.shop.internal",
-        port: 5432,
-        database: "shop",
-        username: "readonly",
-        savePassword: true,
-        ssh: null,
+        endpoint: { kind: "server", host: "db.shop.internal", port: 5432, ssh: null },
+        authMethod: "password",
+        values: { database: "shop", user: "readonly" },
+        savedSecrets: ["password"],
       },
     });
     renderDialog({ kind: "edit", connection, projectId: null }, onSave);
@@ -160,9 +196,12 @@ describe("ConnectionDialog", () => {
           name: "Shop",
           engine: "postgres",
           environment: null,
-          config: { ...connection.config, port: 6432 },
+          config: {
+            ...connection.config,
+            endpoint: { kind: "server", host: "db.shop.internal", port: 6432, ssh: null },
+          },
         },
-        { password: null, sshPassword: null, sshPassphrase: null },
+        { fields: {}, sshPassword: null, sshPassphrase: null },
       );
     });
     expect(screen.getByRole("heading", { name: "Edit Shop" })).toBeInTheDocument();

@@ -6,7 +6,6 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 
 /** Commands */
 export const commands = {
-	listEngines: (options?: InvokeOptions) => __TAURI_INVOKE<EngineInfo[]>("list_engines", undefined, options),
 	listProjects: (options?: InvokeOptions) => __TAURI_INVOKE<Project_Serialize[]>("list_projects", undefined, options),
 	createProject: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<Project_Serialize>("create_project", { name }, options),
 	updateProject: (project: Project_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_project", { project }, options),
@@ -58,6 +57,25 @@ export const tauriEvents = {
 };
 
 /* Types */
+export type AuthMethod = AuthMethod_Serialize | AuthMethod_Deserialize;
+
+export type AuthMethod_Deserialize = {
+	id: string,
+	label: string,
+	fields: Field_Deserialize[],
+};
+
+export type AuthMethod_Serialize = {
+	id: string,
+	label: string,
+	fields: Field_Serialize[],
+};
+
+export type ChoiceOption = {
+	value: string,
+	label: string,
+};
+
 export type CommandError = {
 	message: string,
 };
@@ -67,16 +85,18 @@ export type Connection = Connection_Serialize | Connection_Deserialize;
 export type ConnectionConfig = ConnectionConfig_Serialize | ConnectionConfig_Deserialize;
 
 export type ConnectionConfig_Deserialize = {
-	kind: "server",
-} & ServerConfig_Deserialize | {
-	kind: "file",
-} & FileConfig;
+	endpoint: Endpoint_Deserialize,
+	authMethod?: string | null,
+	values: { [key in string]: FieldValue },
+	savedSecrets: string[],
+};
 
 export type ConnectionConfig_Serialize = {
-	kind: "server",
-} & ServerConfig_Serialize | {
-	kind: "file",
-} & FileConfig;
+	endpoint: Endpoint_Serialize,
+	authMethod: string | null,
+	values: { [key in string]: FieldValue },
+	savedSecrets: string[],
+};
 
 export type ConnectionGroup = ConnectionGroup_Serialize | ConnectionGroup_Deserialize;
 
@@ -111,13 +131,13 @@ export type ConnectionInput_Serialize = {
 export type ConnectionSecrets = ConnectionSecrets_Serialize | ConnectionSecrets_Deserialize;
 
 export type ConnectionSecrets_Deserialize = {
-	password?: string | null,
+	fields: { [key in string]: string },
 	sshPassword?: string | null,
 	sshPassphrase?: string | null,
 };
 
 export type ConnectionSecrets_Serialize = {
-	password: string | null,
+	fields: { [key in string]: string },
 	sshPassword: string | null,
 	sshPassphrase: string | null,
 };
@@ -140,21 +160,81 @@ export type Connection_Serialize = {
 	config: ConnectionConfig_Serialize,
 };
 
-export type EndpointKind = {
+export type Endpoint = Endpoint_Serialize | Endpoint_Deserialize;
+
+export type EndpointSpec = { kind: "server"; defaultPort: number } | { kind: "file" };
+
+export type Endpoint_Deserialize = {
 	kind: "server",
-} & ServerDefaults | { kind: "file" };
+} & ServerEndpoint_Deserialize | {
+	kind: "file",
+} & FileEndpoint;
+
+export type Endpoint_Serialize = {
+	kind: "server",
+} & ServerEndpoint_Serialize | {
+	kind: "file",
+} & FileEndpoint;
 
 export type Engine = "postgres" | "mysql" | "sqlite" | "redis";
 
-export type EngineInfo = {
+export type EngineInfo = EngineInfo_Serialize | EngineInfo_Deserialize;
+
+export type EngineInfo_Deserialize = {
 	id: Engine,
+} & EngineSpec_Deserialize;
+
+export type EngineInfo_Serialize = {
+	id: Engine,
+} & EngineSpec_Serialize;
+
+export type EngineSpec = EngineSpec_Serialize | EngineSpec_Deserialize;
+
+export type EngineSpec_Deserialize = {
 	label: string,
-	endpoint: EndpointKind,
+	endpoint: EndpointSpec,
+	fields: Field_Deserialize[],
+	authMethods: AuthMethod_Deserialize[],
+};
+
+export type EngineSpec_Serialize = {
+	label: string,
+	endpoint: EndpointSpec,
+	fields: Field_Serialize[],
+	authMethods: AuthMethod_Serialize[],
 };
 
 export type Environment = "development" | "testing" | "production";
 
-export type FileConfig = {
+export type Field = Field_Serialize | Field_Deserialize;
+
+export type FieldKind = FieldKind_Serialize | FieldKind_Deserialize;
+
+export type FieldKind_Deserialize = { type: "text"; default: string } | { type: "number"; default?: number | null; min?: number | null; max?: number | null } | { type: "secret" } | { type: "choice"; default: string; options: ChoiceOption[] } | { type: "toggle"; default: boolean } | { type: "file" };
+
+export type FieldKind_Serialize = { type: "text"; default: string } | { type: "number"; default: number | null; min: number | null; max: number | null } | { type: "secret" } | { type: "choice"; default: string; options: ChoiceOption[] } | { type: "toggle"; default: boolean } | { type: "file" };
+
+export type FieldValue = boolean | number | string;
+
+export type Field_Deserialize = {
+	key: string,
+	label: string,
+	kind: FieldKind_Deserialize,
+	required: boolean,
+	placeholder?: string | null,
+	hint?: string | null,
+};
+
+export type Field_Serialize = {
+	key: string,
+	label: string,
+	kind: FieldKind_Serialize,
+	required: boolean,
+	placeholder: string | null,
+	hint: string | null,
+};
+
+export type FileEndpoint = {
 	path: string,
 };
 
@@ -174,30 +254,18 @@ export type Project_Serialize = {
 	icon: string | null,
 };
 
-export type ServerConfig = ServerConfig_Serialize | ServerConfig_Deserialize;
+export type ServerEndpoint = ServerEndpoint_Serialize | ServerEndpoint_Deserialize;
 
-export type ServerConfig_Deserialize = {
+export type ServerEndpoint_Deserialize = {
 	host: string,
 	port: number,
-	database: string,
-	username: string,
-	savePassword: boolean,
 	ssh?: SshTunnel | null,
 };
 
-export type ServerConfig_Serialize = {
+export type ServerEndpoint_Serialize = {
 	host: string,
 	port: number,
-	database: string,
-	username: string,
-	savePassword: boolean,
 	ssh: SshTunnel | null,
-};
-
-export type ServerDefaults = {
-	port: number,
-	username: string,
-	database: string,
 };
 
 export type SshAuth = { method: "password" } | { method: "publicKey"; keyPath: string } | { method: "agent" };

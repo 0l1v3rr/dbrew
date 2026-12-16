@@ -19,13 +19,10 @@ const input: ConnectionInput = {
   engine: "postgres",
   environment: "development",
   config: {
-    kind: "server",
-    host: "localhost",
-    port: 54320,
-    database: "shop",
-    username: "dbrew",
-    savePassword: true,
-    ssh: null,
+    endpoint: { kind: "server", host: "localhost", port: 54320, ssh: null },
+    authMethod: "password",
+    values: { database: "shop", user: "dbrew" },
+    savedSecrets: ["password"],
   },
 };
 
@@ -106,7 +103,7 @@ describe("useConnectionStore", () => {
       create_connection: createConnection,
     });
     const result = await renderStore();
-    const secrets = { password: "secret", sshPassword: null, sshPassphrase: null };
+    const secrets = { fields: { password: "secret" }, sshPassword: null, sshPassphrase: null };
 
     await act(async () => {
       await result.current.createConnection(input, secrets);
@@ -147,7 +144,7 @@ describe("useConnectionStore", () => {
       update_connection: updateConnection,
     });
     const result = await renderStore();
-    const secrets = { password: null, sshPassword: null, sshPassphrase: null };
+    const secrets = { fields: {}, sshPassword: null, sshPassphrase: null };
     const edited = { ...input, name: "Renamed" };
 
     await act(async () => {

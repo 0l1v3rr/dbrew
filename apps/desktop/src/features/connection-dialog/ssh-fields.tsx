@@ -1,17 +1,9 @@
 import { z } from "zod";
-import { FormField } from "@/components/form-field.tsx";
 import { FormSection } from "@/components/form-section.tsx";
-import { PasswordInput } from "@/components/password-input.tsx";
+import { SecretField } from "@/components/secret-field.tsx";
+import { SelectField } from "@/components/select-field.tsx";
 import { TextField } from "@/components/text-field.tsx";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field.tsx";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select.tsx";
 import { Switch } from "@/components/ui/switch.tsx";
 import {
   type DraftErrors,
@@ -21,7 +13,6 @@ import {
   secretHint,
 } from "@/features/connection-dialog/connection-draft.ts";
 import { PathField } from "@/features/connection-dialog/path-field.tsx";
-import { SaveSecretCheckbox } from "@/features/connection-dialog/save-secret-checkbox.tsx";
 
 const methods: { value: SshMethod; label: string }[] = [
   { value: "password", label: "Password" },
@@ -39,20 +30,13 @@ export type SshFieldsProps = {
 };
 
 export function SshFields({ ssh, saved, errors, onChange }: SshFieldsProps): React.JSX.Element {
-  const saveCredentials = (
-    <SaveSecretCheckbox
-      id="ssh-save-credentials"
-      label="Save Credentials"
-      checked={ssh.saveCredentials}
-      onCheckedChange={(checked) => {
-        onChange({
-          saveCredentials: checked,
-          password: checked ? ssh.password : "",
-          passphrase: checked ? ssh.passphrase : "",
-        });
-      }}
-    />
-  );
+  function saveCredentials(checked: boolean): void {
+    onChange({
+      saveCredentials: checked,
+      password: checked ? ssh.password : "",
+      passphrase: checked ? ssh.passphrase : "",
+    });
+  }
 
   return (
     <>
@@ -109,47 +93,32 @@ export function SshFields({ ssh, saved, errors, onChange }: SshFieldsProps): Rea
             />
           </FormSection>
           <FormSection title="SSH Authentication">
-            <FormField id="ssh-method" label="Method">
-              <Select
-                items={methods}
-                value={ssh.method}
-                onValueChange={(value) => {
-                  const parsed = methodSchema.safeParse(value);
-                  if (parsed.success) {
-                    onChange({ method: parsed.data });
-                  }
-                }}
-              >
-                <SelectTrigger id="ssh-method" className="w-full sm:w-56">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {methods.map((method) => (
-                      <SelectItem key={method.value} value={method.value}>
-                        {method.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </FormField>
+            <SelectField
+              id="ssh-method"
+              label="Method"
+              items={methods}
+              value={ssh.method}
+              triggerClassName="sm:w-56"
+              onValueChange={(value) => {
+                const parsed = methodSchema.safeParse(value);
+                if (parsed.success) {
+                  onChange({ method: parsed.data });
+                }
+              }}
+            />
             {ssh.method === "password" && (
-              <FormField
+              <SecretField
                 id="ssh-password"
                 label="Password"
+                value={ssh.password}
+                saveLabel="Save Credentials"
+                save={ssh.saveCredentials}
                 description={secretHint(ssh.saveCredentials, saved.sshPassword)}
-              >
-                <PasswordInput
-                  id="ssh-password"
-                  value={ssh.password}
-                  disabled={!ssh.saveCredentials}
-                  onChange={(event) => {
-                    onChange({ password: event.target.value });
-                  }}
-                />
-                {saveCredentials}
-              </FormField>
+                onValueChange={(password) => {
+                  onChange({ password });
+                }}
+                onSaveChange={saveCredentials}
+              />
             )}
             {ssh.method === "publicKey" && (
               <div className="grid items-start gap-4 sm:grid-cols-2">
@@ -165,25 +134,22 @@ export function SshFields({ ssh, saved, errors, onChange }: SshFieldsProps): Rea
                     onChange({ keyPath });
                   }}
                 />
-                <FormField
+                <SecretField
                   id="ssh-passphrase"
                   label="Passphrase"
+                  value={ssh.passphrase}
+                  saveLabel="Save Credentials"
+                  save={ssh.saveCredentials}
                   description={
                     ssh.saveCredentials && !saved.sshPassphrase
                       ? "Only if the key has one."
                       : secretHint(ssh.saveCredentials, saved.sshPassphrase)
                   }
-                >
-                  <PasswordInput
-                    id="ssh-passphrase"
-                    value={ssh.passphrase}
-                    disabled={!ssh.saveCredentials}
-                    onChange={(event) => {
-                      onChange({ passphrase: event.target.value });
-                    }}
-                  />
-                  {saveCredentials}
-                </FormField>
+                  onValueChange={(passphrase) => {
+                    onChange({ passphrase });
+                  }}
+                  onSaveChange={saveCredentials}
+                />
               </div>
             )}
             {ssh.method === "agent" && (

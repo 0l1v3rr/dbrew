@@ -89,6 +89,42 @@ Monaco via `@monaco-editor/react` (D-023).
 - Monaco has one global theme, built from the CSS tokens (hex via canvas), so all editors switch
   together.
 
+## Connection Settings of 50 Databases (2026-12)
+
+What about 50 databases need to connect, checked against vendor docs where unsure (D-030). Ports
+are defaults.
+
+| Group                     | Examples and transport                                                                                                                                                                                         | Auth                                                                        | Typical options                                                   |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Relational                | PostgreSQL 5432, MySQL and MariaDB 3306, SQL Server 1433 (or `host\instance`), Oracle 1521, Db2 50000, CockroachDB 26257, TiDB 4000, YugabyteDB 5433, SingleStore 3306, SAP HANA, Firebird 3050, Teradata 1025 | user and password; mTLS, Kerberos, IAM tokens (RDS, Azure, GCP), Entra ID   | database, schema, Oracle service name or SID, SQL Server instance |
+| Hosted Postgres and MySQL | Supabase (pooler 5432 or 6543), Neon, PlanetScale, TimescaleDB, Redshift 5439                                                                                                                                  | user and password, Redshift IAM                                             | same as the base engine, TLS required                             |
+| Warehouses                | Snowflake (account identifier, HTTPS), BigQuery (API), Databricks (host and HTTP path), ClickHouse 8123/9000, Trino 8080, Druid 8888                                                                           | key pair, SSO, OAuth, PAT, service-account JSON, ADC                        | warehouse, role, project, dataset, catalog, schema                |
+| Embedded and files        | SQLite, DuckDB, H2, Access, CSV and Parquet: a file path or `:memory:`; libSQL/Turso and MotherDuck also a URL plus token                                                                                      | none, a file password or a token                                            | read-only                                                         |
+| Document                  | MongoDB 27017 or `mongodb+srv://`, Couchbase, CouchDB 5984, Firestore, DynamoDB (region), Cosmos DB (endpoint or connection string)                                                                            | SCRAM, X.509, AWS IAM, account key, service account, access keys or profile | auth database, replica set, bucket, region, project               |
+| Key-value                 | Redis and Valkey 6379, Memcached 11211, etcd 2379                                                                                                                                                              | none, password, ACL user and password, mTLS                                 | Redis database index, Sentinel or cluster                         |
+| Wide column               | Cassandra and ScyllaDB 9042 (contact points), HBase (ZooKeeper 2181)                                                                                                                                           | user and password, Kerberos, Astra bundle plus token                        | keyspace, local datacenter                                        |
+| Search                    | Elasticsearch and OpenSearch 9200, Solr 8983                                                                                                                                                                   | basic, API key, bearer token, AWS SigV4                                     | index, collection                                                 |
+| Graph                     | Neo4j 7687 (`neo4j+s://`), ArangoDB 8529, Neptune 8182                                                                                                                                                         | basic, bearer, IAM                                                          | database, query language                                          |
+| Time series               | InfluxDB 8086 (v2) or 8181 (v3), QuestDB 8812                                                                                                                                                                  | token, user and password                                                    | org and bucket, database                                          |
+
+Takeaways for the form model:
+
+- Endpoints: host and port cover about 70%; then a file path, a connection URL (the only form for
+  `mongodb+srv://`, `libsql://`, `md:`), an HTTPS endpoint and cloud identifiers (account,
+  project, region), which are plain fields. Some engines have several endpoints (MongoDB, Redis
+  Sentinel, Turso file or remote).
+- Auth is a discriminated union: 1 to 5 methods per engine, each with its own fields (user and
+  password; token; key file plus passphrase; AWS profile or keys plus region; Kerberos; mTLS;
+  browser SSO). Hence `auth_methods` with per-method fields.
+- Recurring keys: database, schema, user; then catalog, keyspace, region, project, warehouse, role.
+- TLS recurs as a mode ladder (PostgreSQL `sslmode` disable to verify-full, MySQL `ssl-mode`, SQL
+  Server Encrypt) plus CA, client cert, key and passphrase. Cloud services force it. It becomes one
+  shared building block, like SSH.
+- Hard cases: fields that depend on a choice (Oracle SID or service name), a port that depends on
+  TLS or protocol, host lists, free driver properties, secrets that are files (service-account
+  JSON). SSH is useless for HTTPS-only and SRV endpoints. Providers like Supabase or Neon are
+  presets of PostgreSQL, not engines.
+
 ## Name (2026-12-15)
 
 Rejected first: Burrow (did not say "database"), TableTalk and other generic names. From a list

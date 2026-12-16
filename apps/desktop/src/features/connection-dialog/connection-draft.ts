@@ -1,9 +1,11 @@
 import { z } from "zod";
 import type {
   ConnectionConfig,
-  ConnectionConfig_Deserialize,
+  Endpoint_Deserialize,
   EngineInfo,
   Environment,
+  Field,
+  FieldValue,
   SshAuth,
   SshTunnel,
 } from "@/bindings.gen.ts";
@@ -24,17 +26,19 @@ export type SshDraft = {
   saveCredentials: boolean;
 };
 
+export type FieldDraft = string | boolean;
+
 export type ConnectionDraft = {
   name: string;
   projectId: string | null;
   environment: Environment | null;
   host: string;
   port: string;
-  database: string;
-  username: string;
-  password: string;
-  savePassword: boolean;
   path: string;
+  authMethod: string | null;
+  values: Record<string, FieldDraft>;
+  secrets: Record<string, string>;
+  saveSecrets: Record<string, boolean>;
   ssh: SshDraft;
 };
 
@@ -46,18 +50,56 @@ export type ParsedDraft =
   | { success: true; connection: ConnectionInput; secrets: ConnectionSecrets }
   | { success: false; errors: DraftErrors };
 
-function emptyDraft(projectId: string | null): ConnectionDraft {
+export function fieldErrorKey(field: Field): string {
+  return `field.${field.key}`;
+}
+
+export function activeFields(engine: EngineInfo, authMethod: string | null): Field[] {
+  const method = engine.authMethods.find((entry) => entry.id === authMethod);
+  return [...engine.fields, ...(method?.fields ?? [])];
+}
+
+function allFields(engine: EngineInfo): Field[] {
+  return [...engine.fields, ...engine.authMethods.flatMap((method) => method.fields)];
+}
+
+function defaultValue(field: Field): FieldDraft | undefined {
+  switch (field.kind.type) {
+    case "text":
+    case "choice":
+    case "toggle":
+      return field.kind.default;
+    case "number":
+      return field.kind.default == null ? "" : String(field.kind.default);
+    case "file":
+      return "";
+    case "secret":
+      return undefined;
+  }
+}
+
+function emptyDraft(engine: EngineInfo, projectId: string | null): ConnectionDraft {
+  const values: Record<string, FieldDraft> = {};
+  const saveSecrets: Record<string, boolean> = {};
+  for (const field of allFields(engine)) {
+    const value = defaultValue(field);
+    if (value === undefined) {
+      saveSecrets[field.key] = true;
+    } else {
+      values[field.key] = value;
+    }
+  }
   return {
     name: "",
     projectId,
     environment: null,
     host: "",
     port: "",
-    database: "",
-    username: "",
-    password: "",
-    savePassword: true,
     path: "",
+    authMethod: engine.authMethods[0]?.id ?? null,
+    values,
+    secrets: {},
+    saveSecrets,
     ssh: {
       enabled: false,
       host: "",
@@ -73,36 +115,44 @@ function emptyDraft(projectId: string | null): ConnectionDraft {
 }
 
 export function newDraft(engine: EngineInfo, projectId: string | null): ConnectionDraft {
-  const draft = emptyDraft(projectId);
+  const draft = emptyDraft(engine, projectId);
   if (engine.endpoint.kind === "file") {
     return draft;
   }
-  const { port, database, username } = engine.endpoint;
-  return { ...draft, host: "localhost", port: String(port), database, username };
+  return { ...draft, host: "localhost", port: String(engine.endpoint.defaultPort) };
 }
 
 export function draftFromConnection(
+  engine: EngineInfo,
   connection: Connection,
   projectId: string | null,
 ): ConnectionDraft {
-  const empty = emptyDraft(projectId);
+  const empty = emptyDraft(engine, projectId);
   const { config } = connection;
+  const values = { ...empty.values };
+  for (const [key, value] of Object.entries(config.values)) {
+    values[key] = typeof value === "number" ? String(value) : value;
+  }
+  const saveSecrets = Object.fromEntries(
+    Object.keys(empty.saveSecrets).map((key) => [key, config.savedSecrets.includes(key)]),
+  );
   const draft = {
     ...empty,
     name: connection.name ?? "",
     environment: connection.environment?.kind ?? null,
+    authMethod: config.authMethod ?? empty.authMethod,
+    values,
+    saveSecrets,
   };
-  if (config.kind === "file") {
-    return { ...draft, path: config.path };
+  const { endpoint } = config;
+  if (endpoint.kind === "file") {
+    return { ...draft, path: endpoint.path };
   }
-  const ssh = config.ssh ?? null;
+  const ssh = endpoint.ssh ?? null;
   return {
     ...draft,
-    host: config.host,
-    port: String(config.port),
-    database: config.database,
-    username: config.username,
-    savePassword: config.savePassword,
+    host: endpoint.host,
+    port: String(endpoint.port),
     ssh: ssh
       ? {
           ...empty.ssh,
@@ -122,6 +172,62 @@ function required(label: string): z.ZodString {
   return z.string().trim().min(1, `${label} is required.`);
 }
 
+function rangeMessage(min: number | null | undefined, max: number | null | undefined): string {
+  if (min != null && max != null) {
+    return `Use ${String(min)} to ${String(max)}.`;
+  }
+  if (min != null) {
+    return `Use ${String(min)} or more.`;
+  }
+  return max != null ? `Use ${String(max)} or less.` : "Use a whole number.";
+}
+
+function fieldSchema(field: Field): z.ZodType<FieldValue | undefined> {
+  const { kind, label } = field;
+  switch (kind.type) {
+    case "text":
+    case "file":
+      return field.required
+        ? required(label)
+        : z
+            .string()
+            .trim()
+            .transform((value) => value || undefined);
+    case "number":
+      return z
+        .string()
+        .trim()
+        .transform((value, context) => {
+          if (!value) {
+            if (field.required) {
+              context.addIssue({ code: "custom", message: `${label} is required.` });
+            }
+            return undefined;
+          }
+          const number = /^-?\d{1,9}$/.test(value) ? Number(value) : Number.NaN;
+          const fits =
+            Number.isInteger(number) &&
+            (kind.min == null || number >= kind.min) &&
+            (kind.max == null || number <= kind.max);
+          if (!fits) {
+            context.addIssue({ code: "custom", message: rangeMessage(kind.min, kind.max) });
+          }
+          return number;
+        });
+    case "choice":
+      return z
+        .string()
+        .refine(
+          (value) => kind.options.some((option) => option.value === value),
+          "Choose one of the options.",
+        );
+    case "toggle":
+      return z.boolean();
+    case "secret":
+      return z.undefined();
+  }
+}
+
 const portSchema = z
   .string()
   .trim()
@@ -129,13 +235,7 @@ const portSchema = z
   .transform(Number)
   .refine((port) => port >= 1 && port <= 65535, "Use 1 to 65535.");
 
-const serverSchema = z.object({
-  host: required("Host"),
-  port: portSchema,
-  database: z.string().trim(),
-  username: z.string().trim(),
-  savePassword: z.boolean(),
-});
+const serverSchema = z.object({ host: required("Host"), port: portSchema });
 
 const fileSchema = z.object({ path: required("File path") });
 
@@ -166,10 +266,10 @@ export function parseDraft(engine: EngineInfo, draft: ConnectionDraft): ParsedDr
     return undefined;
   }
 
-  let config: ConnectionConfig_Deserialize | undefined;
+  let endpoint: Endpoint_Deserialize | undefined;
   if (engine.endpoint.kind === "file") {
     const file = check(fileSchema, draft);
-    config = file && { kind: "file", ...file };
+    endpoint = file && { kind: "file", ...file };
   } else {
     const server = check(serverSchema, draft);
     let ssh: SshTunnel | null | undefined = null;
@@ -178,12 +278,39 @@ export function parseDraft(engine: EngineInfo, draft: ConnectionDraft): ParsedDr
       const auth = check(sshAuthSchema, draft.ssh, "ssh.");
       ssh = tunnel && auth && { ...tunnel, auth };
     }
-    config = server && ssh !== undefined ? { kind: "server", ...server, ssh } : undefined;
+    endpoint = server && ssh !== undefined ? { kind: "server", ...server, ssh } : undefined;
   }
 
-  if (!config) {
+  const fields = activeFields(engine, draft.authMethod);
+  const values: Record<string, FieldValue> = {};
+  const savedSecrets: string[] = [];
+  const fieldSecrets: Record<string, string> = {};
+  for (const field of fields) {
+    if (field.kind.type === "secret") {
+      const secret = draft.secrets[field.key] ?? "";
+      if (draft.saveSecrets[field.key]) {
+        savedSecrets.push(field.key);
+        if (secret) {
+          fieldSecrets[field.key] = secret;
+        }
+      }
+      continue;
+    }
+    const value = check(fieldSchema(field), draft.values[field.key], fieldErrorKey(field));
+    if (value !== undefined) {
+      values[field.key] = value;
+    }
+  }
+
+  if (Object.keys(errors).length > 0 || !endpoint) {
     return { success: false, errors };
   }
+  const config: ConnectionConfig = {
+    endpoint,
+    authMethod: draft.authMethod,
+    values,
+    savedSecrets,
+  };
   return {
     success: true,
     connection: {
@@ -194,7 +321,7 @@ export function parseDraft(engine: EngineInfo, draft: ConnectionDraft): ParsedDr
       config,
     },
     secrets: {
-      password: draft.password || null,
+      fields: fieldSecrets,
       sshPassword: draft.ssh.password || null,
       sshPassphrase: draft.ssh.passphrase || null,
     },
@@ -205,21 +332,25 @@ export function firstTabWithErrors(errors: DraftErrors): SettingsTab {
   return Object.keys(errors).some((key) => !key.startsWith("ssh.")) ? "main" : "ssh";
 }
 
-export type SavedSecrets = Record<keyof ConnectionSecrets, boolean>;
+export type SavedSecrets = {
+  fields: string[];
+  sshPassword: boolean;
+  sshPassphrase: boolean;
+};
 
 export const noSavedSecrets: SavedSecrets = {
-  password: false,
+  fields: [],
   sshPassword: false,
   sshPassphrase: false,
 };
 
 export function savedSecrets(config: ConnectionConfig): SavedSecrets {
-  if (config.kind === "file") {
-    return noSavedSecrets;
-  }
-  const ssh = config.ssh?.saveCredentials ? config.ssh : null;
+  const ssh =
+    config.endpoint.kind === "server" && config.endpoint.ssh?.saveCredentials
+      ? config.endpoint.ssh
+      : null;
   return {
-    password: config.savePassword,
+    fields: config.savedSecrets,
     sshPassword: ssh?.auth.method === "password",
     sshPassphrase: ssh?.auth.method === "publicKey",
   };

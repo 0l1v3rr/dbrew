@@ -145,6 +145,38 @@ file, SSH private key) have a Choose File button that opens the OS picker. The c
 only `dialog:allow-open`. The webview cannot read a picked file's path, so a plugin is needed.
 Oliver approved the dependency on 2026-12-16.
 
+**D-030: Engines declare their connection fields (refines D-020 and D-028).** Nothing is released
+yet, so the structure was set before the first stored row. Research: [research.md](research.md#connection-settings-of-50-databases-2026-12).
+
+- **Spec.** `EngineSpec` in `dbrew-core` holds the label, the endpoint (`Server { default_port }`
+  or `File`), `fields` (shown with the endpoint) and `auth_methods`, each with its own fields.
+  A `Field` has a key, label, kind (text, number with min and max, secret, choice, toggle, file),
+  default, required, placeholder and hint. Keys are camelCase and unique per engine; well-known
+  keys are `database` (it names an unnamed connection) and `user`.
+- **Shared building blocks** the app itself handles stay typed: `Endpoint::Server { host, port,
+ssh }` and `Endpoint::File { path }`, and the SSH tunnel. Later ones (connection URL, TLS,
+  more endpoints per engine) are added the same way.
+- **Stored config:** `{ endpoint, authMethod, values, savedSecrets }`. `values` is a typed map
+  (`FieldValue`: bool, number, text) of the non-secret fields of the engine and the chosen method.
+  Secret fields never enter it: their values go to the keychain under
+  `connection/<id>/<field key>` when the key is in `savedSecrets` (SSH keeps `ssh-password` and
+  `ssh-passphrase`). Rust validates the config against the spec on every save (unknown keys,
+  types, ranges, options, required, secrets in the settings), and the UI builds its Zod checks
+  from the same spec. Drivers will read the map into their own typed settings.
+- **Stored names are forever:** field keys, auth method ids and choice values are never renamed or
+  removed; D-028's rules apply to them too.
+- **UI:** `ConnectionField` renders any field, so the dialog never names an engine. The specs reach
+  the UI as `engines.gen.ts`, generated from `Engine::ALL` with the bindings, instead of the
+  `list_engines` command: the browser build, the gallery and the tests use the real specs.
+- **Later, without a storage change:** engine categories and a searchable, grouped picker; fields
+  shown only for a choice (`when`, for example Oracle SID or service name); several endpoints per
+  engine (MongoDB host or SRV URL); provider presets (Supabase, Neon) as presets of an engine,
+  not engines. Anything not stored can be added freely; anything stored must follow D-028.
+- **MCP (D-011):** `values` never holds a secret, so the MCP server can show connection settings
+  as they are, and a one-prompt connection can be validated by the same Rust code.
+
+Oliver approved the generic structure on 2026-12-16.
+
 ## Proposed
 
 **D-P06: Frontend state.** TanStack Query for anything loaded through IPC, Zustand only if shared

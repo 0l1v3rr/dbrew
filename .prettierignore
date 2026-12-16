@@ -6,7 +6,7 @@ apps/desktop/src-tauri/icons/
 assets/brand/png/
 apps/desktop/src/components/ui/
 apps/desktop/src/hooks/use-mobile.ts
-apps/desktop/src/bindings.gen.ts
+apps/desktop/src/*.gen.ts
 .agents/
 skills-lock.json
 .impeccable/hook.cache.json

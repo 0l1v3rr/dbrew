@@ -106,7 +106,11 @@ impl Store {
 
 #[cfg(test)]
 mod tests {
-    use dbrew_core::{ConnectionConfig, ConnectionInput, Engine, ServerConfig};
+    use std::collections::BTreeMap;
+
+    use dbrew_core::{
+        ConnectionConfig, ConnectionInput, Endpoint, Engine, FieldValue, ServerEndpoint,
+    };
 
     use super::*;
 
@@ -116,14 +120,19 @@ mod tests {
         (store, secrets)
     }
 
-    pub(crate) fn server_config() -> ServerConfig {
-        ServerConfig {
-            host: "localhost".to_owned(),
-            port: 54320,
-            database: "shop".to_owned(),
-            username: "dbrew".to_owned(),
-            save_password: true,
-            ssh: None,
+    pub(crate) fn server_config() -> ConnectionConfig {
+        ConnectionConfig {
+            endpoint: Endpoint::Server(ServerEndpoint {
+                host: "localhost".to_owned(),
+                port: 54320,
+                ssh: None,
+            }),
+            auth_method: Some("password".to_owned()),
+            values: BTreeMap::from([
+                ("database".to_owned(), FieldValue::Text("shop".to_owned())),
+                ("user".to_owned(), FieldValue::Text("dbrew".to_owned())),
+            ]),
+            saved_secrets: vec!["password".to_owned()],
         }
     }
 
@@ -133,7 +142,7 @@ mod tests {
             name: None,
             engine: Engine::Postgres,
             environment: None,
-            config: ConnectionConfig::Server(server_config()),
+            config: server_config(),
         }
     }
 

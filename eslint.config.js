@@ -14,7 +14,7 @@ export default tseslint.config(
       "apps/desktop/src-tauri/**",
       "apps/desktop/src/components/ui/**",
       "apps/desktop/src/hooks/use-mobile.ts",
-      "apps/desktop/src/bindings.gen.ts",
+      "apps/desktop/src/*.gen.ts",
     ],
   },
   {

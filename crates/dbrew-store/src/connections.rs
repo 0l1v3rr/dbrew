@@ -1,5 +1,5 @@
 use dbrew_core::{
-    Connection, ConnectionConfig, ConnectionGroup, ConnectionInput, ConnectionSecrets, SecretKind,
+    Connection, ConnectionConfig, ConnectionGroup, ConnectionInput, ConnectionSecrets, secret_names,
 };
 
 use crate::secrets::connection_secret_key;
@@ -189,12 +189,12 @@ impl Store {
         connection: &ConnectionInput,
         secrets: &ConnectionSecrets,
     ) -> Result<(), StoreError> {
-        let saved = connection.saved_secret_kinds();
-        for kind in SecretKind::ALL {
-            let key = connection_secret_key(id, kind);
-            if !saved.contains(&kind) {
+        let saved = connection.saved_secret_names();
+        for name in secret_names() {
+            let key = connection_secret_key(id, name);
+            if !saved.contains(&name) {
                 self.secrets.delete(&key)?;
-            } else if let Some(secret) = secrets.get(kind) {
+            } else if let Some(secret) = secrets.get(name) {
                 self.secrets.set(&key, secret)?;
             }
         }
@@ -202,8 +202,8 @@ impl Store {
     }
 
     pub(crate) fn delete_connection_secrets(&self, id: &str) -> Result<(), StoreError> {
-        for kind in SecretKind::ALL {
-            self.secrets.delete(&connection_secret_key(id, kind))?;
+        for name in secret_names() {
+            self.secrets.delete(&connection_secret_key(id, name))?;
         }
         Ok(())
     }
@@ -211,18 +211,20 @@ impl Store {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use dbrew_core::{
-        ConnectionConfig, ConnectionGroup, ConnectionSecrets, Engine, Environment, FileConfig,
-        SecretKind, SshAuth, SshTunnel,
+        ConnectionConfig, ConnectionGroup, ConnectionSecrets, Endpoint, Engine, Environment,
+        FileEndpoint, ServerEndpoint, SshAuth, SshTunnel,
     };
 
     use crate::StoreError;
     use crate::secrets::connection_secret_key;
-    use crate::tests::{new_connection, server_config, test_store};
+    use crate::tests::{new_connection, test_store};
 
     fn secrets() -> ConnectionSecrets {
         ConnectionSecrets {
-            password: Some("db-secret".to_owned()),
+            fields: [("password".to_owned(), "db-secret".to_owned())].into(),
             ssh_password: Some("ssh-secret".to_owned()),
             ssh_passphrase: None,
         }
@@ -255,18 +257,20 @@ mod tests {
     #[tokio::test]
     async fn keeps_the_ssh_tunnel_settings() {
         let (store, _) = test_store().await;
-        let mut config = server_config();
-        config.ssh = Some(SshTunnel {
-            host: "bastion.example.com".to_owned(),
-            port: 2222,
-            username: "deploy".to_owned(),
-            auth: SshAuth::PublicKey {
-                key_path: "~/.ssh/id_ed25519".to_owned(),
-            },
-            save_credentials: true,
-        });
         let mut input = new_connection(None);
-        input.config = ConnectionConfig::Server(config);
+        input.config.endpoint = Endpoint::Server(ServerEndpoint {
+            host: "localhost".to_owned(),
+            port: 5432,
+            ssh: Some(SshTunnel {
+                host: "bastion.example.com".to_owned(),
+                port: 2222,
+                username: "deploy".to_owned(),
+                auth: SshAuth::PublicKey {
+                    key_path: "~/.ssh/id_ed25519".to_owned(),
+                },
+                save_credentials: true,
+            }),
+        });
 
         store.create_connection(&input, secrets()).await.unwrap();
 
@@ -285,7 +289,7 @@ mod tests {
             .await
             .unwrap();
 
-        let key = connection_secret_key(&created.id, SecretKind::Password);
+        let key = connection_secret_key(&created.id, "password");
         assert_eq!(secrets_store.get(&key).as_deref(), Some("db-secret"));
         let configs: Vec<String> = sqlx::query_scalar("SELECT config FROM connections")
             .fetch_all(&store.pool)
@@ -313,9 +317,14 @@ mod tests {
         let (store, _) = test_store().await;
         let mut input = new_connection(None);
         input.engine = Engine::Sqlite;
-        input.config = ConnectionConfig::File(FileConfig {
-            path: "/tmp/blog.sqlite".to_owned(),
-        });
+        input.config = ConnectionConfig {
+            endpoint: Endpoint::File(FileEndpoint {
+                path: "/tmp/blog.sqlite".to_owned(),
+            }),
+            auth_method: None,
+            values: BTreeMap::new(),
+            saved_secrets: Vec::new(),
+        };
 
         let created = store.create_connection(&input, secrets()).await.unwrap();
 
@@ -358,7 +367,7 @@ mod tests {
             .await
             .unwrap();
 
-        let key = connection_secret_key(&created.id, SecretKind::Password);
+        let key = connection_secret_key(&created.id, "password");
         assert_eq!(secrets_store.get(&key).as_deref(), Some("db-secret"));
     }
 
@@ -369,17 +378,15 @@ mod tests {
             .create_connection(&new_connection(None), secrets())
             .await
             .unwrap();
-        let mut config = server_config();
-        config.save_password = false;
         let mut input = new_connection(None);
-        input.config = ConnectionConfig::Server(config);
+        input.config.saved_secrets.clear();
 
         store
             .update_connection(&created.id, &input, secrets())
             .await
             .unwrap();
 
-        let key = connection_secret_key(&created.id, SecretKind::Password);
+        let key = connection_secret_key(&created.id, "password");
         assert_eq!(secrets_store.get(&key), None);
     }
 
@@ -434,7 +441,7 @@ mod tests {
         store.delete_connection(&created.id).await.unwrap();
 
         assert!(store.list_connections().await.unwrap().is_empty());
-        let key = connection_secret_key(&created.id, SecretKind::Password);
+        let key = connection_secret_key(&created.id, "password");
         assert_eq!(secrets_store.get(&key), None);
     }
 
@@ -478,23 +485,26 @@ mod tests {
     #[tokio::test]
     async fn reads_connections_saved_in_the_first_stored_format() {
         let (store, _) = test_store().await;
-        // Rows written by DBrew 0.2. Never change this test: old rows must keep loading.
+        // Rows in the format of the first release. Never change this test: old rows must keep
+        // loading (D-028).
         sqlx::query(
             "INSERT INTO connections (id, project_id, position, name, engine, environment, config) \
              VALUES ('a', NULL, 0, 'Shop', 'postgres', 'production', ?), \
-                    ('b', NULL, 1, NULL, 'sqlite', NULL, ?)",
+                    ('b', NULL, 1, NULL, 'sqlite', NULL, ?), \
+                    ('c', NULL, 2, NULL, 'redis', NULL, ?)",
         )
         .bind(
-            r#"{"kind":"server","host":"db.shop.internal","port":5432,"database":"shop","username":"readonly","savePassword":true,"ssh":{"host":"bastion","port":22,"username":"deploy","auth":{"method":"publicKey","keyPath":"~/.ssh/id_ed25519"},"saveCredentials":false}}"#,
+            r#"{"endpoint":{"kind":"server","host":"db.shop.internal","port":5432,"ssh":{"host":"bastion","port":22,"username":"deploy","auth":{"method":"publicKey","keyPath":"~/.ssh/id_ed25519"},"saveCredentials":false}},"authMethod":"password","values":{"database":"shop","user":"readonly"},"savedSecrets":["password"]}"#,
         )
-        .bind(r#"{"kind":"file","path":"/data/blog.sqlite"}"#)
+        .bind(r#"{"endpoint":{"kind":"file","path":"/data/blog.sqlite"},"authMethod":null,"values":{},"savedSecrets":[]}"#)
+        .bind(r#"{"endpoint":{"kind":"server","host":"cache.internal","port":6379,"ssh":null},"authMethod":"password","values":{"database":2},"savedSecrets":[]}"#)
         .execute(&store.pool)
         .await
         .unwrap();
 
         let connections = store.list_connections().await.unwrap();
 
-        assert_eq!(connections.len(), 2);
+        assert_eq!(connections.len(), 3);
     }
 
     #[tokio::test]

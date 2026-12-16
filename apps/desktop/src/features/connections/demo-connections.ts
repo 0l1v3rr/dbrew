@@ -82,15 +82,12 @@ export const demoProjects: Project[] = [
   { id: "blog", name: "Blog", url: "https://blog.example.com", icon: null },
 ];
 
-function server(host: string, port: number, database: string): ConnectionConfig_Serialize {
+function server(host: string, port: number, database: string | number): ConnectionConfig_Serialize {
   return {
-    kind: "server",
-    host,
-    port,
-    database,
-    username: "dbrew",
-    savePassword: true,
-    ssh: null,
+    endpoint: { kind: "server", host, port, ssh: null },
+    authMethod: "password",
+    values: { database, user: "dbrew" },
+    savedSecrets: ["password"],
   };
 }
 
@@ -147,7 +144,7 @@ export const demoConnections: Connection[] = [
       name: "Sessions",
       engine: "redis",
       environment: "production",
-      config: server("cache.shop.internal", 6379, "0"),
+      config: server("cache.shop.internal", 6379, 0),
     },
     cacheKeys,
   ),
@@ -173,7 +170,12 @@ export const demoConnections: Connection[] = [
     {
       id: "blog-local",
       engine: "sqlite",
-      config: { kind: "file", path: "~/Projects/blog/blog.sqlite" },
+      config: {
+        endpoint: { kind: "file", path: "~/Projects/blog/blog.sqlite" },
+        authMethod: null,
+        values: {},
+        savedSecrets: [],
+      },
     },
     blogSchema,
   ),
@@ -192,7 +194,7 @@ export const demoConnections: Connection[] = [
       name: "Local Redis",
       engine: "redis",
       environment: "development",
-      config: server("localhost", 6379, "0"),
+      config: server("localhost", 6379, 0),
     },
     cacheKeys,
   ),
