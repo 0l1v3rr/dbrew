@@ -180,3 +180,8 @@ were clean: no hidden instructions, no git writes, no network calls beyond doc l
   `invoke()` instead of generated bindings, logic in `lib.rs`. `improve-codebase-architecture`
   (mattpocock/skills): needs three more skills, writes `GLOSSARY.md` and ADR files on its own, and
   its report loads CDNs. No Tauri skill on skills.sh was good enough.
+- **Added later:** `code-review-skill` (awesome-skills/code-review-skill), per-language review
+  guides for TypeScript, React, Rust and CSS. Clean, but: it pre-allows `Bash` and `WebFetch`,
+  much of it is in Chinese, `fastapi.md` tells the agent to write and run tests, and the whole repo
+  is vendored, including `.hive/` (orders for another agent tool, not linked from `SKILL.md`; ignore
+  it) and two HTML pages.

@@ -7,6 +7,13 @@
       "source": "addyosmani/agent-skills",
       "sourceType": "github"
     },
+    "code-review-skill": {
+      "commit": "4850184dfd7765ea7b3c5c4e9b6cf8e0815ee7cb",
+      "computedHash": "f2725b0f6247a5cfc876198c64c9b14a06edc733f57d1007cbfe37c6bcca5d93",
+      "skillPath": "SKILL.md",
+      "source": "awesome-skills/code-review-skill",
+      "sourceType": "github"
+    },
     "rust-best-practices": {
       "commit": "7bb6475737811c4e20d6cee177d582b091ad44e0",
       "computedHash": "7e12e68aa50152eb7ba9ea1f88ca5380c846ea0175f8ab6788bb79b7faf12ca0",
