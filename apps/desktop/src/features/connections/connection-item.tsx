@@ -6,7 +6,6 @@ import {
   FolderMinusIcon,
   TableIcon,
 } from "lucide-react";
-import { useState } from "react";
 import { EngineIcon } from "@/components/engine-icon.tsx";
 import { EnvironmentBadge } from "@/components/environment-badge.tsx";
 import type { TreeNode } from "@/components/tree-view/flatten-tree.ts";
@@ -37,7 +36,7 @@ export type ConnectionItemProps = {
   index: number;
   groupId: string;
   projects: Project[];
-  active: boolean;
+  selectedNodeId: string | null;
   expanded: boolean;
   sortable: boolean;
   onToggle: () => void;
@@ -50,14 +49,13 @@ export function ConnectionItem({
   index,
   groupId,
   projects,
-  active,
+  selectedNodeId,
   expanded,
   sortable,
   onToggle,
   onMove,
   onOpenNode,
 }: ConnectionItemProps): React.JSX.Element {
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const { ref, handleRef, isDragging } = useSortable({
     id: connection.id,
     index,
@@ -68,6 +66,12 @@ export function ConnectionItem({
   });
   const name = connectionName(connection);
 
+  function openTable(node: TreeNode): void {
+    if (node.icon === TableIcon) {
+      onOpenNode(node);
+    }
+  }
+
   return (
     <li ref={ref} className={cn("flex flex-col", isDragging && "opacity-40")}>
       <ContextMenu>
@@ -77,9 +81,8 @@ export function ConnectionItem({
               ref={handleRef}
               type="button"
               aria-expanded={expanded}
-              data-active={active || undefined}
               onClick={onToggle}
-              className="flex w-full items-center gap-2 rounded-md py-1.5 pr-2 pl-1 text-left outline-none select-none hover:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-sidebar-ring/50 data-active:bg-sidebar-accent"
+              className="flex w-full items-center gap-2 rounded-md py-1.5 pr-2 pl-1 text-left outline-none select-none hover:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-sidebar-ring/50"
             />
           }
         >
@@ -160,13 +163,8 @@ export function ConnectionItem({
           nodes={connection.schema}
           label={`${name} schema`}
           selectedId={selectedNodeId}
-          onSelect={(node) => {
-            setSelectedNodeId(node.id);
-            if (node.icon === TableIcon) {
-              onOpenNode(node);
-            }
-          }}
-          onActivate={onOpenNode}
+          onSelect={openTable}
+          onActivate={openTable}
           contextMenu={(node) => <SchemaNodeMenu node={node} onOpen={onOpenNode} />}
           className="py-0.5 pl-4"
         />

@@ -57,15 +57,17 @@ export function AppShell(): React.JSX.Element {
         >
           <ConnectionSidebar
             store={store}
-            activeConnectionId={activeConnectionId}
+            selection={activeTab ?? null}
             onActivateConnection={(next) => {
               setActiveConnectionId(next.id);
-              setActiveTabId(null);
             }}
             onOpenNode={(next, node) => {
               const id = `${next.id}:${node.id}`;
               if (!tabs.some((tab) => tab.id === id)) {
-                setTabs([...tabs, { id, title: node.label, connectionId: next.id }]);
+                setTabs([
+                  ...tabs,
+                  { id, title: node.label, connectionId: next.id, nodeId: node.id },
+                ]);
               }
               setActiveConnectionId(next.id);
               setActiveTabId(id);
@@ -79,7 +81,7 @@ export function AppShell(): React.JSX.Element {
             onCollapse={toggleSidebar}
           />
         </ResizablePanel>
-        <ResizableHandle />
+        <ResizableHandle className="transition-colors data-[separator=active]:bg-primary data-[separator=hover]:bg-primary" />
         <ResizablePanel minSize={480}>
           <MainPanel
             tabs={tabs}

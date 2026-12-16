@@ -1,5 +1,5 @@
-import iconUrl from "@repo/assets/brand/icon-dark.svg";
 import { BugIcon, ExternalLinkIcon, LayoutGridIcon, ScaleIcon } from "lucide-react";
+import { BrandMark } from "@/components/brand-mark.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { toast } from "@/components/ui/toast.tsx";
@@ -23,7 +23,7 @@ export function AboutSettings(): React.JSX.Element {
   return (
     <>
       <div className="flex items-center gap-4">
-        <img src={iconUrl} alt="" className="size-14" />
+        <BrandMark variant="tile" className="size-14" />
         <div className="flex flex-col gap-1">
           <h3 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
             DBrew

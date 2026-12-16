@@ -49,7 +49,7 @@ export function WorkspaceTab({
             onClose();
           }
         }}
-        className="flex h-full max-w-56 items-center gap-2 pr-1 pl-3 outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
+        className="flex h-full max-w-56 items-center gap-2 pr-1 pl-3 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
       >
         {Icon && <Icon className="size-3.5 shrink-0" />}
         <span className="truncate">{tab.title}</span>

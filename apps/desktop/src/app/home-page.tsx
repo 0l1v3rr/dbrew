@@ -1,4 +1,4 @@
-import logoUrl from "@repo/assets/brand/icon-dark.svg";
+import { BrandMark } from "@/components/brand-mark.tsx";
 import { EngineList } from "@/features/engines/engine-list.tsx";
 import { latestRelease } from "@/features/whats-new/changelog.ts";
 import { WhatsNew } from "@/features/whats-new/whats-new.tsx";
@@ -7,7 +7,7 @@ export function HomePage(): React.JSX.Element {
   return (
     <main className="mx-auto flex min-h-full max-w-2xl flex-col justify-center gap-8 p-8">
       <header className="flex items-center gap-4">
-        <img src={logoUrl} alt="" className="size-16" />
+        <BrandMark variant="tile" className="size-16" />
         <div>
           <h1 className="flex items-baseline gap-2 text-3xl font-semibold tracking-tight">
             DBrew

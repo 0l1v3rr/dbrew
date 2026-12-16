@@ -2,6 +2,9 @@
 
 One line per lesson: date, what happened, the rule now. Newest first.
 
+- 2026-12-16: `npx prettier --write src` run inside `apps/desktop` skipped the root
+  `.prettierignore` and reformatted the generated `components/ui/` files. Format only with
+  `pnpm format` from the repo root.
 - 2026-12-16: After `pnpm add`, a long-running shared dev server answered the new deps with
   `504 (Outdated Optimize Dep)` and the page stayed blank. Restart the dev server after adding
   dependencies (ask first if someone else started it).

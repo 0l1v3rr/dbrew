@@ -22,7 +22,12 @@ export function SettingsRow({
         {description && <span className="text-xs text-muted-foreground">{description}</span>}
       </div>
       {children && (
-        <div className={cn("flex items-center gap-2", stacked ? "w-full" : "shrink-0")}>
+        <div
+          className={cn(
+            "flex items-center gap-2 [&_[data-slot=button]]:gap-1.5 [&_svg[data-icon]]:text-muted-foreground",
+            stacked ? "w-full" : "shrink-0",
+          )}
+        >
           {children}
         </div>
       )}

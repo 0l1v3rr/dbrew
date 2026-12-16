@@ -45,7 +45,7 @@ function NavItem({
       aria-current={active ? "page" : undefined}
       onClick={onClick}
       className={cn(
-        "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-muted-foreground outline-none hover:bg-sidebar-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring/50 [&_svg]:size-4 [&_svg]:shrink-0",
+        "flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm text-muted-foreground outline-none hover:bg-sidebar-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring/50 [&_svg]:size-4 [&_svg]:shrink-0",
         active && "bg-sidebar-accent text-foreground hover:bg-sidebar-accent",
       )}
     >
@@ -128,7 +128,7 @@ export function SettingsDialog({
       <DialogContent className="flex h-[min(46rem,calc(100vh-4rem))] gap-0 overflow-hidden p-0 sm:max-w-5xl">
         <nav
           aria-label="Settings"
-          className="flex w-56 shrink-0 flex-col gap-4 border-r bg-sidebar p-3 text-sidebar-foreground"
+          className="flex w-56 shrink-0 flex-col gap-4 border-r bg-inset p-3"
         >
           <InputGroup className="h-8">
             <InputGroupAddon>

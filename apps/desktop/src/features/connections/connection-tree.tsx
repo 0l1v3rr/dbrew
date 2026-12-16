@@ -7,7 +7,12 @@ import { ConnectionItem } from "@/features/connections/connection-item.tsx";
 import { DeleteProjectDialog } from "@/features/connections/delete-project-dialog.tsx";
 import { filterConnections } from "@/features/connections/filter-connections.ts";
 import { ProjectGroup } from "@/features/connections/project-group.tsx";
-import { type Connection, type Project, UNGROUPED } from "@/features/connections/types.ts";
+import {
+  type Connection,
+  type Project,
+  type TableSelection,
+  UNGROUPED,
+} from "@/features/connections/types.ts";
 import { UngroupedConnections } from "@/features/connections/ungrouped-connections.tsx";
 import type { ConnectionStore } from "@/features/connections/use-connection-store.ts";
 
@@ -20,7 +25,7 @@ const sensors = [
 export type ConnectionTreeProps = {
   store: ConnectionStore;
   filter: string;
-  activeConnectionId: string | null;
+  selection: TableSelection | null;
   onActivateConnection: (connection: Connection) => void;
   onOpenNode: (connection: Connection, node: TreeNode) => void;
   onOpenProjectSettings: (projectId: string) => void;
@@ -29,7 +34,7 @@ export type ConnectionTreeProps = {
 export function ConnectionTree({
   store,
   filter,
-  activeConnectionId,
+  selection,
   onActivateConnection,
   onOpenNode,
   onOpenProjectSettings,
@@ -65,7 +70,7 @@ export function ConnectionTree({
             index={index}
             groupId={groupId}
             projects={projects}
-            active={id === activeConnectionId}
+            selectedNodeId={selection?.connectionId === id ? selection.nodeId : null}
             expanded={expandedIds.has(id)}
             sortable={!filtering}
             onToggle={() => {
@@ -104,7 +109,7 @@ export function ConnectionTree({
         }
       }}
     >
-      <ul aria-label="Projects" className="flex flex-col gap-1">
+      <ul aria-label="Projects" className="flex flex-col gap-2.5">
         {projects.map((project, index) => {
           const ids = visible[project.id];
           if (filtering && !ids) {
@@ -123,6 +128,13 @@ export function ConnectionTree({
               }}
               onOpenSettings={() => {
                 onOpenProjectSettings(project.id);
+              }}
+              onCollapseOthers={() => {
+                setExpandedIds((current) => {
+                  const others = new Set(projects.map((entry) => entry.id));
+                  others.delete(project.id);
+                  return new Set([...current, project.id].filter((id) => !others.has(id)));
+                });
               }}
               onDelete={() => {
                 setDeleting(project);

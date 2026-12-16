@@ -1,7 +1,6 @@
-import glyphLight from "@repo/assets/brand/glyph-on-light.svg";
-import glyphDark from "@repo/assets/brand/glyph.svg";
 import { FolderPlusIcon, PanelLeftCloseIcon, SearchIcon, SettingsIcon } from "lucide-react";
 import { useState } from "react";
+import { BrandMark } from "@/components/brand-mark.tsx";
 import { Shortcut } from "@/components/shortcut.tsx";
 import type { TreeNode } from "@/components/tree-view/flatten-tree.ts";
 import { Button } from "@/components/ui/button.tsx";
@@ -9,13 +8,13 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { ScrollArea } from "@/components/ui/scroll-area.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx";
 import { ConnectionTree } from "@/features/connections/connection-tree.tsx";
-import type { Connection } from "@/features/connections/types.ts";
+import { NewConnectionMenu } from "@/features/connections/new-connection-menu.tsx";
+import type { Connection, TableSelection } from "@/features/connections/types.ts";
 import type { ConnectionStore } from "@/features/connections/use-connection-store.ts";
-import { useDarkMode } from "@/hooks/use-dark-mode.ts";
 
 export type ConnectionSidebarProps = {
   store: ConnectionStore;
-  activeConnectionId: string | null;
+  selection: TableSelection | null;
   onActivateConnection: (connection: Connection) => void;
   onOpenNode: (connection: Connection, node: TreeNode) => void;
   onOpenSettings: () => void;
@@ -25,7 +24,7 @@ export type ConnectionSidebarProps = {
 
 export function ConnectionSidebar({
   store,
-  activeConnectionId,
+  selection,
   onActivateConnection,
   onOpenNode,
   onOpenSettings,
@@ -33,14 +32,13 @@ export function ConnectionSidebar({
   onCollapse,
 }: ConnectionSidebarProps): React.JSX.Element {
   const [filter, setFilter] = useState("");
-  const dark = useDarkMode();
 
   return (
     <aside className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <header className="flex h-12 shrink-0 items-center gap-2 px-3">
-        <img src={dark ? glyphDark : glyphLight} alt="" className="size-5" />
+        <BrandMark variant="glyph" className="size-5" />
         <span className="text-sm font-semibold tracking-tight">
-          D<span className="text-primary">B</span>rew
+          D<span className="text-brand">B</span>rew
         </span>
         <Tooltip>
           <TooltipTrigger
@@ -61,29 +59,27 @@ export function ConnectionSidebar({
           </TooltipContent>
         </Tooltip>
       </header>
-      <div className="flex shrink-0 items-center gap-1 px-3 pb-2">
+      <div className="flex shrink-0 items-center gap-1.5 px-3 pb-3">
         <InputGroup className="h-8">
           <InputGroupAddon>
             <SearchIcon />
           </InputGroupAddon>
           <InputGroupInput
-            placeholder="Search"
-            aria-label="Search connections"
+            placeholder="Name, host, project"
+            aria-label="Search connections by name, host or project"
             value={filter}
             onChange={(event) => {
               setFilter(event.target.value);
             }}
           />
         </InputGroup>
-      </div>
-      <div className="flex h-7 shrink-0 items-center justify-between pr-2 pl-4">
-        <span className="text-xs font-medium text-muted-foreground">Connections</span>
+        <NewConnectionMenu />
         <Tooltip>
           <TooltipTrigger
             render={
               <Button
-                variant="ghost"
-                size="icon-xs"
+                variant="outline"
+                size="icon-sm"
                 aria-label="New Project"
                 className="text-muted-foreground"
                 onClick={() => {
@@ -102,7 +98,7 @@ export function ConnectionSidebar({
           <ConnectionTree
             store={store}
             filter={filter}
-            activeConnectionId={activeConnectionId}
+            selection={selection}
             onActivateConnection={onActivateConnection}
             onOpenNode={onOpenNode}
             onOpenProjectSettings={onOpenProjectSettings}

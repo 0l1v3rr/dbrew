@@ -30,6 +30,9 @@ Syntax tokens `syntax-*` (plain, comment, keyword, string, number, function, ope
 variable) color SQL and JSON in Monaco: One Dark in dark mode, One Light in light mode. The editor
 background stays on the app tokens.
 
+`brand` is the wordmark blue (blue-400) for the `B` in DBrew, the same in both themes. `inset` is a
+surface a bit darker than the dialog it sits in (settings nav and cards).
+
 Status tokens added on top of the preset: `success` (connected, development) and `warning` (pending
 edits, testing), with `destructive` for errors and production. Use them as `bg-success`,
 `text-warning` and so on. Environments always use this mapping through `EnvironmentBadge`.
@@ -75,7 +78,8 @@ regardless of theme.
   Add every new shared component there with realistic database content, its states and edge cases.
 - Shared app components live in `src/components/`: `DataGrid`, `SqlEditor`, `CodeViewer`,
   `SqlDiffViewer`, `TreeView`, `WorkspaceTabs`, `EnvironmentBadge`, `EngineIcon`, `Shortcut`,
-  `PasswordInput`. `ThemeToggle` lives in `features/settings`.
+  `PasswordInput`, `BrandMark` (the glyph or tile that follows the theme). `ThemeToggle` lives in
+  `features/settings`.
 
 ## Patterns
 
@@ -98,11 +102,16 @@ regardless of theme.
 - **Empty and loading:** `Empty` with one next action; `Skeleton` shaped like the content.
 - **Errors:** an `Alert` or toast with the database message in mono.
 - **App layout:** a resizable sidebar (220 to 440 px, collapses to nothing with `Cmd/Ctrl+B` or by
-  dragging past the minimum) and the main panel. Both start with a 48 px (`h-12`) header row.
-- **Sidebar rows:** projects are folders (chevron, icon, name, count, settings on hover);
-  connections are two-line cards (engine logo, name, environment badge, host in mono). Both open
-  and close with the chevron row and can be dragged.
+  dragging past the minimum) and the main panel. Both start with a 48 px (`h-12`) header row. The
+  resize border turns `primary` on hover and while dragging.
+- **Sidebar rows:** under the search sit New Connection (engine menu) and New Project. Projects are
+  folders (chevron, icon, name, count, a three-dots menu on hover with the same items as the
+  right-click menu); the hover covers the whole row. Connections are two-line cards (engine logo,
+  name, environment badge, host in mono). Both open and close with the chevron row and can be
+  dragged.
+- **Selection:** the sidebar highlights only the table of the active tab. Clicks do not leave
+  other rows highlighted. Only tables open a tab; columns and folders are information.
 - **Settings:** one dialog with a searchable nav on the left (pages, then projects, About at the
-  bottom) and a breadcrumb header. Pages are `SettingsSection` cards of `SettingsRow`s: title and
+  bottom) and a breadcrumb header. Nav and cards use `bg-inset`; icons in row buttons are muted. Pages are `SettingsSection` cards of `SettingsRow`s: title and
   description on the left, the control on the right. Add a searchable setting to
   `settings-items.tsx`.

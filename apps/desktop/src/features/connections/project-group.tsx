@@ -1,29 +1,32 @@
 import { CollisionPriority } from "@dnd-kit/abstract";
 import { useSortable } from "@dnd-kit/react/sortable";
-import { ChevronRightIcon, SettingsIcon, Trash2Icon } from "lucide-react";
+import { ChevronRightIcon, EllipsisIcon } from "lucide-react";
 import { Button } from "@/components/ui/button.tsx";
 import {
   ContextMenu,
   ContextMenuContent,
-  ContextMenuGroup,
-  ContextMenuItem,
-  ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu.tsx";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu.tsx";
 import { ProjectIcon } from "@/features/connections/project-icon.tsx";
+import {
+  ProjectMenuItems,
+  type ProjectMenuItemsProps,
+} from "@/features/connections/project-menu-items.tsx";
 import type { Project } from "@/features/connections/types.ts";
 import { cn } from "@/lib/utils.ts";
 
-export type ProjectGroupProps = {
+export type ProjectGroupProps = ProjectMenuItemsProps & {
   project: Project;
   index: number;
   count: number;
   expanded: boolean;
   sortable: boolean;
   onToggle: () => void;
-  onOpenSettings: () => void;
-  onDelete: () => void;
   children: React.ReactNode;
 };
 
@@ -34,9 +37,8 @@ export function ProjectGroup({
   expanded,
   sortable,
   onToggle,
-  onOpenSettings,
-  onDelete,
   children,
+  ...menu
 }: ProjectGroupProps): React.JSX.Element {
   const { ref, handleRef, isDragging, isDropTarget } = useSortable({
     id: project.id,
@@ -62,7 +64,7 @@ export function ProjectGroup({
           render={
             <div
               ref={handleRef}
-              className="group/project flex h-8 items-center gap-1 select-none"
+              className="group/project flex h-8 items-center gap-1 rounded-md pr-1 select-none hover:bg-sidebar-accent/60 has-data-popup-open:bg-sidebar-accent/60"
             />
           }
         >
@@ -70,7 +72,7 @@ export function ProjectGroup({
             type="button"
             aria-expanded={expanded}
             onClick={onToggle}
-            className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-md pr-1 pl-1 text-left text-sm outline-none hover:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-sidebar-ring/50"
+            className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-md pl-1 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring/50"
           >
             <ChevronRightIcon
               aria-hidden
@@ -83,41 +85,30 @@ export function ProjectGroup({
             <span className="truncate font-medium">{project.name}</span>
             <span className="ml-auto text-xs text-muted-foreground tabular-nums">{count}</span>
           </button>
-          <Tooltip>
-            <TooltipTrigger
+          <DropdownMenu>
+            <DropdownMenuTrigger
               render={
                 <Button
                   variant="ghost"
                   size="icon-xs"
-                  aria-label="Project Settings"
-                  className="opacity-0 group-hover/project:opacity-100 focus-visible:opacity-100"
-                  onClick={onOpenSettings}
+                  aria-label="Project Actions"
+                  className="text-muted-foreground opacity-0 group-hover/project:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100"
                 />
               }
             >
-              <SettingsIcon />
-            </TooltipTrigger>
-            <TooltipContent>Project Settings</TooltipContent>
-          </Tooltip>
+              <EllipsisIcon />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-48">
+              <ProjectMenuItems {...menu} />
+            </DropdownMenuContent>
+          </DropdownMenu>
         </ContextMenuTrigger>
         <ContextMenuContent className="min-w-48">
-          <ContextMenuGroup>
-            <ContextMenuItem onClick={onOpenSettings}>
-              <SettingsIcon />
-              Project Settings
-            </ContextMenuItem>
-          </ContextMenuGroup>
-          <ContextMenuSeparator />
-          <ContextMenuGroup>
-            <ContextMenuItem variant="destructive" onClick={onDelete}>
-              <Trash2Icon />
-              Delete Project
-            </ContextMenuItem>
-          </ContextMenuGroup>
+          <ProjectMenuItems {...menu} />
         </ContextMenuContent>
       </ContextMenu>
       {expanded && (
-        <ul className="ml-3 flex flex-col gap-px border-l border-sidebar-border pl-1.5">
+        <ul className="mt-0.5 ml-3 flex flex-col gap-px border-l border-sidebar-border pl-1.5">
           {children}
           {count === 0 && (
             <li className="px-2 py-1.5 text-xs text-muted-foreground">Drag connections here</li>

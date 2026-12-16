@@ -26,6 +26,11 @@ export type Project = {
   icon?: string;
 };
 
+export type TableSelection = {
+  connectionId: string;
+  nodeId: string;
+};
+
 export type ConnectionLayout = Record<string, string[]>;
 
 export function connectionName(connection: Connection): string {

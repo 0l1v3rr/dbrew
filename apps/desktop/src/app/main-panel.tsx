@@ -19,6 +19,7 @@ export type TableTab = {
   id: string;
   title: string;
   connectionId: string;
+  nodeId: string;
 };
 
 export type MainPanelProps = {
