@@ -110,8 +110,9 @@ realistic database content, so the design system can be reviewed in the real app
 hash check in `App`, not a router library (fits D-P06).
 
 **D-025: Engine logos are the one engine-specific UI code.** `components/engine-icon.tsx` maps each
-`Engine` to its Simple Icons logo (CC0) in an exhaustive `Record<Engine, ...>`, so a new engine
-fails the typecheck until it has a logo. Everything else about engines still comes from
+`Engine` to its full-color logo in an exhaustive `Record<Engine, ...>`, so a new engine fails the
+typecheck until it has a logo. The SVGs are the devicon "original" logos (MIT), vendored in
+`apps/desktop/src/assets/engines/` with their license. Everything else about engines still comes from
 `EngineSpec` (D-020). Logos are trademarks of their owners and only identify the engine. Oliver
 asked for colorful engine icons on 2026-12-16.
 

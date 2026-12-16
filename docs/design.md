@@ -83,8 +83,9 @@ regardless of theme.
 - **Right-click:** every item you can act on has a context menu with the same actions as its
   dropdown or toolbar (`ContextMenu`). `TreeView` and `WorkspaceTabs` take a `contextMenu` prop; the
   data grid has its own. Right-click also selects the item.
-- **Engine logos:** `EngineIcon` shows the brand logo (Simple Icons) in white on a tile of the brand
-  color, the only place raw brand colors are allowed.
+- **Engine logos:** `EngineIcon` shows the full-color brand logo, no tile. A logo that is too dark
+  on the dark theme gets a lighter `-dark.svg` variant (today only MySQL). Logos are the only place
+  raw brand colors are allowed.
 - **Toolbars:** `size="sm"` buttons, `ghost` or `outline`, one `default` action (Run, Save). Icon-only
   buttons get an `aria-label` and a tooltip with the shortcut.
 - **Shortcuts:** show them with `Shortcut keys={["mod", "enter"]}`. `mod` renders Command on macOS

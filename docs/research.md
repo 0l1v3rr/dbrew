@@ -42,10 +42,13 @@ The prototype (D-015) is `components/data-grid/`, shown in the gallery with 100k
 
 ## Engine Logos (2026-12-16)
 
-[Simple Icons](https://simpleicons.org) (`simple-icons` on npm, CC0): one-color SVG paths plus the
-brand hex for PostgreSQL, MySQL, SQLite and Redis. Imported by name, so only those four are
-bundled. SQLite's brand color is a dark navy, so logos sit in white on a brand-colored tile to
-work in both themes.
+- The full-color logos come from [devicon](https://devicon.dev) 2.18.0 (`icons/<name>/<name>-original.svg`,
+  MIT). The four SVGs and devicon's license are copied into `apps/desktop/src/assets/engines/`; no
+  npm dependency.
+- Simple Icons (CC0) was tried first: one-color only, which looked flat.
+- The MySQL dolphin (`#00618A`) almost disappears on the dark theme, so `mysql-dark.svg` uses
+  `#4FA3D1`. The others read well on both themes.
+- Vite inlines small SVG imports as data URLs, so tests cannot match on file names.
 
 ## SQL Editor (2026-12-16)
 
