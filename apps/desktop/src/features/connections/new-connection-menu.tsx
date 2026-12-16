@@ -65,7 +65,7 @@ export function NewConnectionMenu(): React.JSX.Element {
         <DropdownMenuGroup>
           {engines.length > 0 ? (
             engines.map((engine) => (
-              <DropdownMenuItem key={engine.id}>
+              <DropdownMenuItem key={engine.id} className="text-[13px]">
                 <EngineIcon engine={engine.id} size="sm" />
                 {engine.label}
               </DropdownMenuItem>
@@ -78,11 +78,14 @@ export function NewConnectionMenu(): React.JSX.Element {
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuItem className="whitespace-nowrap">
+          <DropdownMenuItem className="text-[13px] whitespace-nowrap">
             <PlugPlusIcon />
             New Connection...
             <DropdownMenuShortcut>
-              <Shortcut keys={["mod", "shift", "n"]} />
+              <Shortcut
+                keys={["mod", "shift", "n"]}
+                className="*:h-4 *:min-w-4 *:px-0.5 *:text-[10px] [&_svg]:size-2.5"
+              />
             </DropdownMenuShortcut>
           </DropdownMenuItem>
         </DropdownMenuGroup>

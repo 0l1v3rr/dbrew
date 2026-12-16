@@ -106,6 +106,8 @@ regardless of theme.
 - **App layout:** a resizable sidebar (220 to 440 px, collapses to nothing with `Cmd/Ctrl+B` or by
   dragging past the minimum) and the main panel. Both start with a 48 px (`h-12`) header row. The
   resize border turns `primary` on hover and while dragging.
+- **Search fields** in side panels use `SearchInput` (ghost, background on hover and focus); opening
+  a dialog never focuses its search.
 - **Sidebar rows:** a ghost search field, then New Project and New Connection (plug icon, a menu
   of the engines with "New Connection..." at the bottom), all ghost. Projects are
   folders (chevron, icon, name, count, a three-dots menu on hover with the same items as the

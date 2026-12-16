@@ -1,10 +1,10 @@
-import { FolderPlusIcon, PanelLeftCloseIcon, SearchIcon, SettingsIcon } from "lucide-react";
+import { FolderPlusIcon, PanelLeftCloseIcon, SettingsIcon } from "lucide-react";
 import { useState } from "react";
 import { BrandMark } from "@/components/brand-mark.tsx";
+import { SearchInput } from "@/components/search-input.tsx";
 import { Shortcut } from "@/components/shortcut.tsx";
 import type { TreeNode } from "@/components/tree-view/flatten-tree.ts";
 import { Button } from "@/components/ui/button.tsx";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group.tsx";
 import { ScrollArea } from "@/components/ui/scroll-area.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx";
 import { ConnectionTree } from "@/features/connections/connection-tree.tsx";
@@ -60,19 +60,12 @@ export function ConnectionSidebar({
         </Tooltip>
       </header>
       <div className="flex shrink-0 items-center gap-0.5 px-2 pb-2">
-        <InputGroup className="h-8 border-transparent shadow-none hover:bg-sidebar-accent/60 has-[input:focus-visible]:bg-sidebar-accent/60 dark:bg-transparent dark:hover:bg-sidebar-accent/60">
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            placeholder="Name, host, project"
-            aria-label="Search connections by name, host or project"
-            value={filter}
-            onChange={(event) => {
-              setFilter(event.target.value);
-            }}
-          />
-        </InputGroup>
+        <SearchInput
+          value={filter}
+          onValueChange={setFilter}
+          placeholder="Name, host, project"
+          label="Search connections by name, host or project"
+        />
         <Tooltip>
           <TooltipTrigger
             render={
@@ -105,20 +98,20 @@ export function ConnectionSidebar({
           />
         </div>
       </ScrollArea>
-      <footer className="flex h-11 shrink-0 items-center border-t border-sidebar-border px-2">
+      <footer className="flex h-11 shrink-0 items-center px-2">
         <Tooltip>
           <TooltipTrigger
             render={
               <Button
                 variant="ghost"
-                size="sm"
+                size="icon-sm"
+                aria-label="Settings"
                 className="text-muted-foreground"
                 onClick={onOpenSettings}
               />
             }
           >
-            <SettingsIcon data-icon="inline-start" />
-            Settings
+            <SettingsIcon />
           </TooltipTrigger>
           <TooltipContent>
             Settings <Shortcut keys={["mod", ","]} />

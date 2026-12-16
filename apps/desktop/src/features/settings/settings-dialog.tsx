@@ -1,5 +1,5 @@
-import { SearchIcon, SearchXIcon, XIcon } from "lucide-react";
-import { useState } from "react";
+import { SearchXIcon, XIcon } from "lucide-react";
+import { useRef, useState } from "react";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -7,6 +7,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb.tsx";
+import { SearchInput } from "@/components/search-input.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog.tsx";
 import {
@@ -16,7 +17,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty.tsx";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group.tsx";
 import { ScrollArea } from "@/components/ui/scroll-area.tsx";
 import { ProjectIcon } from "@/features/connections/project-icon.tsx";
 import { ProjectSettings } from "@/features/connections/project-settings.tsx";
@@ -67,6 +67,7 @@ export function SettingsDialog({
   onPageChange,
 }: SettingsDialogProps): React.JSX.Element {
   const [query, setQuery] = useState("");
+  const closeRef = useRef<HTMLButtonElement>(null);
   const current = page ?? "general";
   const project = current.startsWith("project:")
     ? store.projects.find((entry) => `project:${entry.id}` === current)
@@ -128,25 +129,19 @@ export function SettingsDialog({
     >
       <DialogContent
         showCloseButton={false}
+        initialFocus={closeRef}
         className="flex h-[min(46rem,calc(100vh-4rem))] gap-0 overflow-hidden p-0 sm:max-w-5xl"
       >
         <nav
           aria-label="Settings"
           className="flex w-56 shrink-0 flex-col gap-4 border-r bg-inset p-3"
         >
-          <InputGroup className="h-8">
-            <InputGroupAddon>
-              <SearchIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              placeholder="Search"
-              aria-label="Search settings"
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-              }}
-            />
-          </InputGroup>
+          <SearchInput
+            value={query}
+            onValueChange={setQuery}
+            placeholder="Search"
+            label="Search settings"
+          />
           <div className="flex flex-col gap-px">
             {settingsPages
               .filter((entry) => entry.id !== "about")
@@ -218,6 +213,7 @@ export function SettingsDialog({
               </BreadcrumbList>
             </Breadcrumb>
             <DialogClose
+              ref={closeRef}
               render={
                 <Button
                   variant="ghost"
