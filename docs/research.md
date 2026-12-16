@@ -25,6 +25,47 @@ and MCP as a first-class feature.
 - **Glide Data Grid:** MIT, canvas-based, editing and copy and paste. Candidate to prototype (D-015).
 - Others worth a look if Glide fails: RevoGrid, TanStack Table (headless, more work).
 
+### Glide Data Grid Notes (2026-12-16)
+
+The prototype (D-015) is `components/data-grid/`, shown in the gallery with 100k rows.
+
+- 6.0.3 lists React up to 18 as a peer, so pnpm warns; it works with React 19. The 6.0.4 alphas
+  declare React 19 but need marked 16.
+- 6.0.3 has no `portalElementRef`; the overlay editor needs a `div#portal`, which `DataGrid` adds
+  to `body` once.
+- Glide cannot parse `oklch()`. The theme hook paints each token into a 1x1 canvas to get `rgb()`,
+  and blends see-through tokens (the dark border) onto the background first.
+- Text is drawn on canvas, so the grid redraws once Inter and JetBrains Mono have loaded.
+- `--font-mono` lives in `@theme inline`, so it is not a runtime CSS variable; `grid-theme.ts`
+  names the fonts directly.
+- Cmd+F search is off by default: `keybindings={{ search: true }}`.
+
+## Engine Logos (2026-12-16)
+
+[Simple Icons](https://simpleicons.org) (`simple-icons` on npm, CC0): one-color SVG paths plus the
+brand hex for PostgreSQL, MySQL, SQLite and Redis. Imported by name, so only those four are
+bundled. SQLite's brand color is a dark navy, so logos sit in white on a brand-colored tile to
+work in both themes.
+
+## SQL Editor (2026-12-16)
+
+Monaco via `@monaco-editor/react` (D-023).
+
+- `@monaco-editor/loader` defaults to the jsdelivr CDN. `components/sql-editor/monaco.ts` calls
+  `loader.config({ monaco })` on import, so always import Monaco through that folder, never
+  `@monaco-editor/react` directly.
+- Since monaco-editor 0.56 the ESM entry points are `monaco-editor/editor`,
+  `monaco-editor/features/register.all` and `monaco-editor/languages/...`; the old
+  `esm/vs/editor/editor.api` paths are gone. The `Monaco` type from `@monaco-editor/react` resolves
+  to `any`; use the namespace exported from `monaco.ts`.
+- Workers come from Vite `?worker` imports; no Vite config change was needed.
+- Size: about 4 MB main chunk (1 MB gzip), editor worker 341 KB, JSON worker 470 KB, 190 KB CSS.
+- The built-in `vs` and `vs-dark` themes have explicit rules such as `string.sql` and
+  `predefined.sql`, which beat a plain `string` rule. Our theme adds every syntax rule for the bare
+  token and the `.sql` and `.redis` postfixes.
+- Monaco has one global theme, built from the CSS tokens (hex via canvas), so all editors switch
+  together.
+
 ## Name (2026-12-15)
 
 Rejected first: Burrow (did not say "database"), TableTalk and other generic names. From a list

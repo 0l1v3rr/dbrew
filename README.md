@@ -65,6 +65,7 @@ pnpm db:up      # optional: seeded PostgreSQL, MySQL and Redis in Docker
 ```text
 apps/desktop/        Tauri app: React UI (src/) and the Rust shell (src-tauri/)
 crates/dbrew-core/   Engine-agnostic domain logic in Rust, no Tauri dependency
+crates/dbrew-store/  Local SQLite store for app data
 assets/brand/        Logo, app icon and brand pack
 docker/seed/         Seed data for the test databases in compose.yaml
 docs/                Architecture, design, decisions, ideas and dev guides

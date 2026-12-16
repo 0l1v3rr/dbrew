@@ -26,6 +26,14 @@ The UI uses the shadcn/ui preset `b1Z6BvK9Q`: Zinc base, Blue theme. Tokens are 
 `apps/desktop/src/styles/globals.css`; always use the token classes (`bg-primary`,
 `text-muted-foreground`), never raw colors.
 
+Syntax tokens `syntax-*` (plain, comment, keyword, string, number, function, operator, type,
+variable) color SQL and JSON in Monaco: One Dark in dark mode, One Light in light mode. The editor
+background stays on the app tokens.
+
+Status tokens added on top of the preset: `success` (connected, development) and `warning` (pending
+edits, testing), with `destructive` for errors and production. Use them as `bg-success`,
+`text-warning` and so on. Environments always use this mapping through `EnvironmentBadge`.
+
 Brand colors used in the logo (Tailwind palette):
 
 | Name     | Hex       | Use                          |
@@ -42,13 +50,19 @@ Brand colors used in the logo (Tailwind palette):
 
 ## Typography
 
-Inter Variable (bundled with `@fontsource-variable/inter`). Monospace for SQL and data cells will be
-decided with the grid.
+Inter Variable for the interface, JetBrains Mono Variable (`font-mono`) for SQL, data cells, column
+types and database messages. Both are bundled with `@fontsource-variable/*`, no web fonts.
+
+- Data and SQL use `font-mono text-[13px]`; hints and the status bar `text-xs text-muted-foreground`.
+- `NULL` is shown in muted italics, never as an empty cell.
 
 ## Theming
 
-Dark is the default for now (`class="dark"` on `<html>`). Planned: follow the system setting, plus
-user themes that override the same CSS variables. Production connections get a red accent
+Light, dark and system, picked with `ThemeToggle` and saved in the local SQLite store
+(`features/settings`, D-014). `main.tsx` loads it before the first render, so there is no flash.
+Outside the desktop app (`pnpm dev:web`) it is not saved. Dark is the default. The theme toggles the `dark` class on `<html>`;
+the data grid and Monaco read the CSS tokens and follow that class, so they never hard-code colors.
+Planned: user themes that override the same CSS variables. Production connections get a red accent
 regardless of theme.
 
 ## Components
@@ -56,3 +70,28 @@ regardless of theme.
 - Base: shadcn/ui on Base UI, style `base-vega`, icons from `lucide-react`.
 - Add components with `pnpm dlx shadcn@latest add <name>` in `apps/desktop`.
 - Generated files in `src/components/ui/` are not edited by hand; wrap them instead.
+- Review new components in the gallery at `#/components` (Components button on the home screen).
+  Add every new shared component there with realistic database content, its states and edge cases.
+- Shared app components live in `src/components/`: `DataGrid`, `SqlEditor`, `CodeViewer`,
+  `SqlDiffViewer`, `TreeView`, `WorkspaceTabs`, `EnvironmentBadge`, `EngineIcon`, `Shortcut`,
+  `PasswordInput`. `ThemeToggle` lives in `features/settings`.
+
+## Patterns
+
+- **Cursor:** everything clickable (buttons, links, tabs, menu items, tree rows, toggles) shows the
+  pointer cursor. One unlayered rule in `globals.css` does this; do not add `cursor-pointer` by hand.
+- **Right-click:** every item you can act on has a context menu with the same actions as its
+  dropdown or toolbar (`ContextMenu`). `TreeView` and `WorkspaceTabs` take a `contextMenu` prop; the
+  data grid has its own. Right-click also selects the item.
+- **Engine logos:** `EngineIcon` shows the brand logo (Simple Icons) in white on a tile of the brand
+  color, the only place raw brand colors are allowed.
+- **Toolbars:** `size="sm"` buttons, `ghost` or `outline`, one `default` action (Run, Save). Icon-only
+  buttons get an `aria-label` and a tooltip with the shortcut.
+- **Shortcuts:** show them with `Shortcut keys={["mod", "enter"]}`. `mod` renders Command on macOS
+  and Ctrl elsewhere; keys are icons or text, never typed symbols.
+- **Forms:** `FieldGroup` and `Field`, labels on top, hint below, the error under the field.
+  Passwords use `PasswordInput` and say they go to the keychain.
+- **Dangerous actions:** an `AlertDialog` that shows the SQL; dropping something asks to type its
+  name.
+- **Empty and loading:** `Empty` with one next action; `Skeleton` shaped like the content.
+- **Errors:** an `Alert` or toast with the database message in mono.

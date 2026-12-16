@@ -7,6 +7,8 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 /** Commands */
 export const commands = {
 	listEngines: (options?: InvokeOptions) => __TAURI_INVOKE<EngineInfo[]>("list_engines", undefined, options),
+	getTheme: (options?: InvokeOptions) => __TAURI_INVOKE<Theme>("get_theme", undefined, options),
+	setTheme: (theme: Theme, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_theme", { theme }, options),
 };
 
 /** Built-in Tauri events */
@@ -46,12 +48,18 @@ export const tauriEvents = {
 };
 
 /* Types */
+export type CommandError = {
+	message: string,
+};
+
 export type Engine = "postgres" | "mysql" | "sqlite" | "redis";
 
 export type EngineInfo = {
 	id: Engine,
 	label: string,
 };
+
+export type Theme = "light" | "dark" | "system";
 
 /* Tauri Specta runtime */
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;

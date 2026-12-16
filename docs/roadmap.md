@@ -13,7 +13,7 @@ Rough order, not dates. Each milestone should end with a usable app.
 - Projects and environments in a sidebar, with names, icons and colors.
 - `dbrew-drivers` crate with the `Driver` trait (D-020), PostgreSQL as the first driver.
 - Add, edit and test a PostgreSQL connection. Secrets in the keychain.
-- Local SQLite store (D-014).
+- Local SQLite store (D-014). Started: `dbrew-store` with the settings table; connections next.
 
 ## 0.3: Browse
 

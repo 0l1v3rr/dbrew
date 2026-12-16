@@ -5,6 +5,7 @@ apps/desktop/src-tauri/gen/
 apps/desktop/src-tauri/icons/
 assets/brand/png/
 apps/desktop/src/components/ui/
+apps/desktop/src/hooks/use-mobile.ts
 apps/desktop/src/bindings.gen.ts
 .agents/
 skills-lock.json

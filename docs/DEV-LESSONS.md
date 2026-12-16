@@ -2,6 +2,18 @@
 
 One line per lesson: date, what happened, the rule now. Newest first.
 
+- 2026-12-16: Monaco ignored our `string` and `keyword` colors for SQL because the base theme has
+  more specific `string.sql` rules. Theme rules must also cover the language postfix (`.sql`); check
+  with `monaco.editor.tokenize` and `colorize`.
+- 2026-12-16: The generated shadcn `scroll-area.tsx` had an unused `React` import that broke
+  `tsc -b`, and `hooks/use-mobile.ts` (added with `sidebar`) fails our ESLint rules. Generated
+  files are fixed minimally or ignored in ESLint and Prettier like `components/ui/`; recheck after
+  every `shadcn add`.
+- 2026-12-16: react-resizable-panels 4 reads number sizes as pixels and strings as percent, so
+  `defaultSize={40}` is 40 px. Pass `defaultSize="40"` for 40%.
+- 2026-12-16: Two agents started Vite at the same time and Vite 8 refused the second
+  (`vite:command-lock`). Share one dev server instead of starting another.
+
 - 2026-12-15: A dark-mode SVG swap in `dbrew.icon` (`image-name-specializations`) was silently
   ignored, so dark mode showed the light grid. Recolor per appearance with a layer
   `fill-specializations`, and check every rendition with `ictool` before building.

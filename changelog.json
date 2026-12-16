@@ -4,7 +4,13 @@
       "type": "added",
       "text": "Liquid Glass app icon on macOS 26 that follows the light, dark, clear and tinted appearances."
     },
-    { "type": "changed", "text": "The app is now called DBrew." }
+    { "type": "changed", "text": "The app is now called DBrew." },
+    {
+      "type": "added",
+      "text": "Component gallery (Components on the home screen) with the design system, the data grid and the SQL editor."
+    },
+    { "type": "added", "text": "Light, dark and system themes, saved in the local database." },
+    { "type": "added", "text": "Engine logos next to PostgreSQL, MySQL, SQLite and Redis." }
   ],
   "releases": [
     {

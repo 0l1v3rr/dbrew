@@ -98,6 +98,23 @@ tinted looks from the layers. Windows, Linux and older macOS use the dark tile (
 `engine-list.tsx` exports `EngineList`. Matches the shadcn/ui files and avoids case-only renames on
 case-insensitive file systems. Confirmed by Oliver on 2026-12-15.
 
+**D-023: SQL editor on Monaco, bundled locally.** `SqlEditor`, `CodeViewer` and `SqlDiffViewer` use
+`monaco-editor` through `@monaco-editor/react`, with `loader.config({ monaco })` so nothing loads
+from a CDN (D-013). Only the core editor, the SQL, PostgreSQL, MySQL and Redis grammars and JSON
+are registered. Monaco is about 4 MB, so screens that use it are loaded with `React.lazy`.
+CodeMirror 6 would be smaller; Monaco was chosen for its VS Code feel (completions, multi-cursor,
+diff view). Oliver asked for Monaco on 2026-12-16.
+
+**D-024: Component gallery at `#/components`.** Every shared component is shown there with
+realistic database content, so the design system can be reviewed in the real app. Routing is a
+hash check in `App`, not a router library (fits D-P06).
+
+**D-025: Engine logos are the one engine-specific UI code.** `components/engine-icon.tsx` maps each
+`Engine` to its Simple Icons logo (CC0) in an exhaustive `Record<Engine, ...>`, so a new engine
+fails the typecheck until it has a logo. Everything else about engines still comes from
+`EngineSpec` (D-020). Logos are trademarks of their owners and only identify the engine. Oliver
+asked for colorful engine icons on 2026-12-16.
+
 ## Proposed
 
 **D-P06: Frontend state.** TanStack Query for anything loaded through IPC, Zustand only if shared
