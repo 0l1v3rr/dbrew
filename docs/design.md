@@ -58,11 +58,12 @@ types and database messages. Both are bundled with `@fontsource-variable/*`, no 
 
 ## Theming
 
-Light, dark and system, picked with `ThemeToggle` and saved in the local SQLite store
+Light, dark and system, picked in Settings > Appearance (`ColorSchemePicker`) or with `ThemeToggle`, and saved in the local SQLite store
 (`features/settings`, D-014). `main.tsx` loads it before the first render, so there is no flash.
 Outside the desktop app (`pnpm dev:web`) it is not saved. Dark is the default. The theme toggles the `dark` class on `<html>`;
 the data grid and Monaco read the CSS tokens and follow that class, so they never hard-code colors.
-Planned: user themes that override the same CSS variables. Production connections get a red accent
+A `light` or `dark` class on any element scopes the tokens to that theme inside it (the color scheme
+previews use this). Planned: user themes that override the same CSS variables. Production connections get a red accent
 regardless of theme.
 
 ## Components
@@ -70,7 +71,7 @@ regardless of theme.
 - Base: shadcn/ui on Base UI, style `base-vega`, icons from `lucide-react`.
 - Add components with `pnpm dlx shadcn@latest add <name>` in `apps/desktop`.
 - Generated files in `src/components/ui/` are not edited by hand; wrap them instead.
-- Review new components in the gallery at `#/components` (Components button on the home screen).
+- Review new components in the gallery at `#/components` (dev builds only: Settings > About > Open Gallery).
   Add every new shared component there with realistic database content, its states and edge cases.
 - Shared app components live in `src/components/`: `DataGrid`, `SqlEditor`, `CodeViewer`,
   `SqlDiffViewer`, `TreeView`, `WorkspaceTabs`, `EnvironmentBadge`, `EngineIcon`, `Shortcut`,
@@ -96,3 +97,12 @@ regardless of theme.
   name.
 - **Empty and loading:** `Empty` with one next action; `Skeleton` shaped like the content.
 - **Errors:** an `Alert` or toast with the database message in mono.
+- **App layout:** a resizable sidebar (220 to 440 px, collapses to nothing with `Cmd/Ctrl+B` or by
+  dragging past the minimum) and the main panel. Both start with a 48 px (`h-12`) header row.
+- **Sidebar rows:** projects are folders (chevron, icon, name, count, settings on hover);
+  connections are two-line cards (engine logo, name, environment badge, host in mono). Both open
+  and close with the chevron row and can be dragged.
+- **Settings:** one dialog with a searchable nav on the left (pages, then projects, About at the
+  bottom) and a breadcrumb header. Pages are `SettingsSection` cards of `SettingsRow`s: title and
+  description on the left, the control on the right. Add a searchable setting to
+  `settings-items.tsx`.

@@ -37,8 +37,12 @@ use AI coding tools such as Claude Code.
 
 - Engines: PostgreSQL, MySQL, SQLite and Redis. Drivers are built in, no driver downloads (D-016).
 - Save connections, including SSH tunnel settings. The tunnel opens automatically on connect.
-- Sidebar grouped by **project**, each with a name and icon, and **environments** inside it, for
-  example "XYZ" with dev, test and prod connections.
+- Sidebar grouped by **project**, each with a name, website and icon (a local image, or the site's
+  favicon on request, D-027), and **environments** inside it, for example "XYZ" with dev, test and
+  prod connections. A project is optional: connections can also sit outside any project.
+- Connections and projects are reordered and moved between projects with drag and drop (D-026).
+- A connection shows its name (default: the database name), engine logo, environment badge and
+  host. Opening it shows its schema tree right in the sidebar.
 - Production connections get a red accent everywhere.
 
 ### Browse

@@ -1,12 +1,4 @@
-import type { Change, Release } from "@/features/whats-new/changelog.ts";
-
-const changeLabels: Record<Change["type"], string> = {
-  added: "Added",
-  changed: "Changed",
-  fixed: "Fixed",
-  removed: "Removed",
-  security: "Security",
-};
+import { changeLabels, type Release } from "@/features/whats-new/changelog.ts";
 
 export type WhatsNewProps = {
   release: Release;

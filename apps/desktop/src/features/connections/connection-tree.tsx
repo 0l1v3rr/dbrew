@@ -1,0 +1,151 @@
+import { PointerActivationConstraints, PointerSensor } from "@dnd-kit/dom";
+import { move } from "@dnd-kit/helpers";
+import { DragDropProvider } from "@dnd-kit/react";
+import { useMemo, useRef, useState } from "react";
+import type { TreeNode } from "@/components/tree-view/flatten-tree.ts";
+import { ConnectionItem } from "@/features/connections/connection-item.tsx";
+import { DeleteProjectDialog } from "@/features/connections/delete-project-dialog.tsx";
+import { filterConnections } from "@/features/connections/filter-connections.ts";
+import { ProjectGroup } from "@/features/connections/project-group.tsx";
+import { type Connection, type Project, UNGROUPED } from "@/features/connections/types.ts";
+import { UngroupedConnections } from "@/features/connections/ungrouped-connections.tsx";
+import type { ConnectionStore } from "@/features/connections/use-connection-store.ts";
+
+const sensors = [
+  PointerSensor.configure({
+    activationConstraints: [new PointerActivationConstraints.Distance({ value: 5 })],
+  }),
+];
+
+export type ConnectionTreeProps = {
+  store: ConnectionStore;
+  filter: string;
+  activeConnectionId: string | null;
+  onActivateConnection: (connection: Connection) => void;
+  onOpenNode: (connection: Connection, node: TreeNode) => void;
+  onOpenProjectSettings: (projectId: string) => void;
+};
+
+export function ConnectionTree({
+  store,
+  filter,
+  activeConnectionId,
+  onActivateConnection,
+  onOpenNode,
+  onOpenProjectSettings,
+}: ConnectionTreeProps): React.JSX.Element {
+  const { projects, connections, layout, setProjects, setLayout } = store;
+  const [expandedIds, setExpandedIds] = useState(() => new Set(["shop", "shop-dev"]));
+  const [deleting, setDeleting] = useState<Project | null>(null);
+  const snapshot = useRef({ projects, layout });
+  const filtering = filter.trim() !== "";
+  const visible = useMemo(
+    () => filterConnections(layout, projects, connections, filter),
+    [layout, projects, connections, filter],
+  );
+
+  function toggle(id: string): void {
+    setExpandedIds((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) {
+        next.add(id);
+      }
+      return next;
+    });
+  }
+
+  function renderConnections(groupId: string): React.ReactNode {
+    return (visible[groupId] ?? []).map((id, index) => {
+      const connection = connections.get(id);
+      return (
+        connection && (
+          <ConnectionItem
+            key={id}
+            connection={connection}
+            index={index}
+            groupId={groupId}
+            projects={projects}
+            active={id === activeConnectionId}
+            expanded={expandedIds.has(id)}
+            sortable={!filtering}
+            onToggle={() => {
+              toggle(id);
+              onActivateConnection(connection);
+            }}
+            onMove={(target) => {
+              store.moveConnection(id, target);
+            }}
+            onOpenNode={(node) => {
+              onOpenNode(connection, node);
+            }}
+          />
+        )
+      );
+    });
+  }
+
+  return (
+    <DragDropProvider
+      sensors={sensors}
+      onDragStart={() => {
+        snapshot.current = { projects, layout };
+      }}
+      onDragOver={(event) => {
+        if (event.operation.source?.type === "connection") {
+          setLayout((current) => move(current, event));
+        }
+      }}
+      onDragEnd={(event) => {
+        if (event.canceled) {
+          setProjects(snapshot.current.projects);
+          setLayout(snapshot.current.layout);
+        } else if (event.operation.source?.type === "project") {
+          setProjects((current) => move(current, event));
+        }
+      }}
+    >
+      <ul aria-label="Projects" className="flex flex-col gap-1">
+        {projects.map((project, index) => {
+          const ids = visible[project.id];
+          if (filtering && !ids) {
+            return null;
+          }
+          return (
+            <ProjectGroup
+              key={project.id}
+              project={project}
+              index={index}
+              count={ids?.length ?? 0}
+              expanded={filtering || expandedIds.has(project.id)}
+              sortable={!filtering}
+              onToggle={() => {
+                toggle(project.id);
+              }}
+              onOpenSettings={() => {
+                onOpenProjectSettings(project.id);
+              }}
+              onDelete={() => {
+                setDeleting(project);
+              }}
+            >
+              {renderConnections(project.id)}
+            </ProjectGroup>
+          );
+        })}
+      </ul>
+      <UngroupedConnections empty={(visible[UNGROUPED] ?? []).length === 0}>
+        {renderConnections(UNGROUPED)}
+      </UngroupedConnections>
+      <DeleteProjectDialog
+        project={deleting}
+        onCancel={() => {
+          setDeleting(null);
+        }}
+        onConfirm={(project) => {
+          store.deleteProject(project.id);
+          setDeleting(null);
+        }}
+      />
+    </DragDropProvider>
+  );
+}

@@ -10,7 +10,8 @@ Rough order, not dates. Each milestone should end with a usable app.
 
 ## 0.2: Connections
 
-- Projects and environments in a sidebar, with names, icons and colors.
+- Projects and environments in a sidebar, with names, icons and colors. Started: the sidebar,
+  drag and drop, project settings and the settings dialog run on demo data.
 - `dbrew-drivers` crate with the `Driver` trait (D-020), PostgreSQL as the first driver.
 - Add, edit and test a PostgreSQL connection. Secrets in the keychain.
 - Local SQLite store (D-014). Started: `dbrew-store` with the settings table; connections next.

@@ -2,6 +2,9 @@
 
 One line per lesson: date, what happened, the rule now. Newest first.
 
+- 2026-12-16: After `pnpm add`, a long-running shared dev server answered the new deps with
+  `504 (Outdated Optimize Dep)` and the page stayed blank. Restart the dev server after adding
+  dependencies (ask first if someone else started it).
 - 2026-12-16: Monaco ignored our `string` and `keyword` colors for SQL because the base theme has
   more specific `string.sql` rules. Theme rules must also cover the language postfix (`.sql`); check
   with `monaco.editor.tokenize` and `colorize`.

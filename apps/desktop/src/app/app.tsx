@@ -1,12 +1,14 @@
 import { lazy, Suspense } from "react";
-import { HomePage } from "@/app/home-page.tsx";
+import { AppShell } from "@/app/app-shell.tsx";
 import { Toaster } from "@/components/ui/toast.tsx";
 import { TooltipProvider } from "@/components/ui/tooltip.tsx";
 import { useLocationHash } from "@/hooks/use-location-hash.ts";
 
-const GalleryPage = lazy(async () => ({
-  default: (await import("@/features/gallery/gallery-page.tsx")).GalleryPage,
-}));
+const GalleryPage = import.meta.env.DEV
+  ? lazy(async () => ({
+      default: (await import("@/features/gallery/gallery-page.tsx")).GalleryPage,
+    }))
+  : null;
 
 export function App(): React.JSX.Element {
   const hash = useLocationHash();
@@ -14,12 +16,12 @@ export function App(): React.JSX.Element {
   return (
     <TooltipProvider>
       <Toaster>
-        {hash.startsWith("#/components") ? (
+        {GalleryPage && hash.startsWith("#/components") ? (
           <Suspense>
             <GalleryPage />
           </Suspense>
         ) : (
-          <HomePage />
+          <AppShell />
         )}
       </Toaster>
     </TooltipProvider>

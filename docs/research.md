@@ -50,6 +50,17 @@ The prototype (D-015) is `components/data-grid/`, shown in the gallery with 100k
   `#4FA3D1`. The others read well on both themes.
 - Vite inlines small SVG imports as data URLs, so tests cannot match on file names.
 
+## Drag and Drop (2026-12-16)
+
+- Tauri 2 intercepts OS file drops while `dragDropEnabled` is on (the default), and then HTML5
+  drag and drop does not work in the webview on Windows. Turning it off would lose file drops (for
+  example SQLite files), so the sidebar uses a pointer-based library instead.
+- `@dnd-kit/react` 0.5 (with `@dnd-kit/helpers`, `@dnd-kit/dom`, `@dnd-kit/abstract`): `useSortable`
+  with `group` sorts across lists, `move()` from the helpers updates a `Record<group, id[]>` in
+  `onDragOver`. Save a snapshot in `onDragStart` and restore it when the drag is canceled.
+- The default pointer sensor starts a drag on press when a handle is set, which eats clicks. The
+  sidebar configures a 5 px distance constraint so a click still opens the connection.
+
 ## SQL Editor (2026-12-16)
 
 Monaco via `@monaco-editor/react` (D-023).

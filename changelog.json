@@ -7,10 +7,19 @@
     { "type": "changed", "text": "The app is now called DBrew." },
     {
       "type": "added",
-      "text": "Component gallery (Components on the home screen) with the design system, the data grid and the SQL editor."
+      "text": "Component gallery (development builds, Settings > About) with the design system, the data grid and the SQL editor."
     },
     { "type": "added", "text": "Light, dark and system themes, saved in the local database." },
-    { "type": "added", "text": "Engine logos next to PostgreSQL, MySQL, SQLite and Redis." }
+    { "type": "added", "text": "Engine logos next to PostgreSQL, MySQL, SQLite and Redis." },
+    {
+      "type": "added",
+      "text": "Sidebar with projects and connections: search, environment badges, schema tree, drag and drop, resizable and collapsible (Cmd/Ctrl+B)."
+    },
+    {
+      "type": "added",
+      "text": "Settings dialog (Cmd/Ctrl+,) with search, General, Appearance, About with the changelog, and a settings page per project."
+    },
+    { "type": "added", "text": "Projects can have a website and an icon from your computer." }
   ],
   "releases": [
     {

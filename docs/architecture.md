@@ -75,15 +75,16 @@ To add an engine:
 ```text
 src/
   main.tsx                 Entry point
-  app/                     App shell, layout, providers, hash routing
+  app/                     App shell (resizable sidebar + main panel), providers, hash routing
   features/<feature>/      api.ts, components, hooks, tests for one feature
-  features/gallery/        Component gallery (#/components) to review the design system
+  features/gallery/        Component gallery (#/components, dev builds only) for the design system
   components/ui/           shadcn/ui (generated)
   components/data-grid/    DataGrid on Glide Data Grid, pending changes, cell inspector
   components/sql-editor/   SqlEditor, CodeViewer, SqlDiffViewer on Monaco (bundled locally)
   components/tree-view/    Keyboard-navigable TreeView for schemas
   components/*.tsx         Other shared app components (WorkspaceTabs, Shortcut, ...)
-  features/settings/       App settings (theme) saved in the local store through IPC
+  features/connections/    Sidebar: projects, connections, drag and drop, project settings
+  features/settings/       Settings dialog; the theme is saved in the local store through IPC
   hooks/                   Shared hooks (use-hotkey, use-location-hash)
   lib/                     Small shared helpers (cn)
   styles/globals.css       Tailwind and theme tokens
@@ -108,8 +109,13 @@ release; a Vitest test enforces it.
   (`crates/dbrew-store/migrations`). Today it holds one `settings` table (the theme). The Tauri
   shell manages the `Store` as state; commands get it with `State<'_, Store>`.
 - Test databases for driver work: `compose.yaml` (see [development.md](development.md)).
-- The desktop app shows a welcome screen: supported engines (via the `list_engines` command) and the
-  latest release from `changelog.json`.
-- `#/components` opens the component gallery: every shadcn/ui component, the shared app components,
+- The desktop app opens on the app shell: a resizable, collapsible sidebar (`Cmd/Ctrl+B`) with
+  projects and connections, and a main panel with table tabs. With no tab open the main panel shows
+  the welcome screen (engines via `list_engines`, latest release). Projects and connections are
+  hardcoded demo data in `features/connections/demo-connections.ts` and live in React state
+  (`useConnectionStore`) until the connection store lands in 0.2.
+- `Cmd/Ctrl+,` opens the settings dialog (General, Appearance, About, one page per project). Only
+  the theme is saved; the other controls are placeholders.
+- `#/components` opens the component gallery (dev builds only, linked from Settings > About): every shadcn/ui component, the shared app components,
   the data grid, the SQL editor and a workbench mockup with demo data. Load the grid and editor
   lazily (`React.lazy`): Monaco alone is about 4 MB.

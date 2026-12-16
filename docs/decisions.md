@@ -105,7 +105,8 @@ are registered. Monaco is about 4 MB, so screens that use it are loaded with `Re
 CodeMirror 6 would be smaller; Monaco was chosen for its VS Code feel (completions, multi-cursor,
 diff view). Oliver asked for Monaco on 2026-12-16.
 
-**D-024: Component gallery at `#/components`.** Every shared component is shown there with
+**D-024: Component gallery at `#/components`.** Development builds only (`import.meta.env.DEV`),
+linked from Settings > About; release builds leave it out. Every shared component is shown there with
 realistic database content, so the design system can be reviewed in the real app. Routing is a
 hash check in `App`, not a router library (fits D-P06).
 
@@ -115,6 +116,16 @@ typecheck until it has a logo. The SVGs are the devicon "original" logos (MIT), 
 `apps/desktop/src/assets/engines/` with their license. Everything else about engines still comes from
 `EngineSpec` (D-020). Logos are trademarks of their owners and only identify the engine. Oliver
 asked for colorful engine icons on 2026-12-16.
+
+**D-026: Drag and drop with dnd-kit.** Connections and projects in the sidebar are reordered and
+regrouped with `@dnd-kit/react`, which uses pointer events. HTML5 drag and drop would need
+`dragDropEnabled: false` on Windows and lose OS file drops (see
+[research.md](research.md#drag-and-drop-2026-12-16)). Oliver approved the dependency on 2026-12-16.
+
+**D-027: Project icons from a website only on request (refines D-013).** A project can have a
+website URL and an icon. The icon is a local image file or, when the user clicks "From Website",
+the site's favicon fetched once from that site. Nothing is fetched automatically. Oliver chose the
+opt-in button on 2026-12-16; today the button is UI only.
 
 ## Proposed
 

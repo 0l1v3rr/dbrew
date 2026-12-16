@@ -23,6 +23,14 @@ export type Release = z.infer<typeof releaseSchema>;
 
 export const changelog = changelogSchema.parse(rawChangelog);
 
+export const changeLabels: Record<Change["type"], string> = {
+  added: "Added",
+  changed: "Changed",
+  fixed: "Fixed",
+  removed: "Removed",
+  security: "Security",
+};
+
 export function latestRelease(): Release {
   const [latest] = changelog.releases;
 
