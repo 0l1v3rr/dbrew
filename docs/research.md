@@ -62,3 +62,21 @@ of 100, Oliver liked dbeam, dbrew, dbnest and dbolt (dbloom was already taken).
   so put appearance-dependent colors on their own layer and give it a fill.
 - `ictool` (inside Icon Composer.app) renders any appearance to PNG, see
   [assets/brand/README.md](../assets/brand/README.md).
+
+## Agent Skills (2026-12-16)
+
+Picked from [skills.sh](https://skills.sh) by install count and source, then read in full. All
+were clean: no hidden instructions, no git writes, no network calls beyond doc links.
+
+- **Installed:** `vercel-react-best-practices` and `vercel-composition-patterns`
+  (vercel-labs/agent-skills), `shadcn` (shadcn-ui/ui, official), `rust-best-practices`
+  (apollographql/skills), `vitest` (antfu/skills), `code-review-and-quality`
+  (addyosmani/agent-skills).
+- **Caveats:** about 30% of the React rules are Next.js or server-only. The `shadcn` skill runs
+  `npx shadcn@latest info` when it loads and auto-allows shadcn CLI commands. `rust-best-practices`
+  asks for `///` docs on every public item, which our no-comments rule overrides. Some examples in
+  all of them use `any`, `as`, `!` or `unwrap()`.
+- **Skipped:** `tauri-v2` (nodnarbnitram/claude-code-extensions): Tauri 1 config leftovers, raw
+  `invoke()` instead of generated bindings, logic in `lib.rs`. `improve-codebase-architecture`
+  (mattpocock/skills): needs three more skills, writes `GLOSSARY.md` and ADR files on its own, and
+  its report loads CDNs. No Tauri skill on skills.sh was good enough.

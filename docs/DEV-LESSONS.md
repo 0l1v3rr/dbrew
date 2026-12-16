@@ -18,3 +18,6 @@ One line per lesson: date, what happened, the rule now. Newest first.
 - 2026-12-15: typescript-eslint rejects TypeScript 7, so the repo stays on TypeScript 6.0 (D-009).
 - 2026-12-15: pnpm 12 holds back packages released less than a day ago; widen the version range
   instead of adding `minimumReleaseAgeExclude`.
+- 2026-12-16: The kebab-case rename left `App.tsx` capitalized in git, which broke `tsc -b`. With
+  `core.ignorecase=true` git does not see a case-only rename done with `mv`; record it with
+  `git mv -f Old.tsx old.tsx`.

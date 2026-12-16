@@ -73,6 +73,22 @@ Seeds live in `docker/seed/`. `pnpm db:down` deletes everything; the next `db:up
 - **New crate:** `crates/<name>` with `version.workspace = true` and `[lints] workspace = true`.
 - **App icons:** edit `assets/brand/app-icon.svg`, then `pnpm icons`.
 
+## Agent Skills
+
+Third-party skills live in `.agents/skills/` (Codex reads them there), with symlinks in
+`.claude/skills/` for Claude Code. The `skills` CLI records each source and hash in
+`skills-lock.json`. The files are vendored as-is, so Prettier and ESLint ignore them.
+
+```bash
+export DISABLE_TELEMETRY=1
+npx skills add <owner/repo> -s <skill> -a claude-code codex -p -y   # add one
+npx skills update -p                                                # update all
+npx skills install                                                  # restore from the lock file
+```
+
+Read every file of a new or updated skill before it lands, and add it to the table in `AGENTS.md`.
+Why each skill was picked or skipped is in [research.md](research.md#agent-skills-2026-12-16).
+
 ## Editor
 
 VS Code with the recommended extensions in `.vscode/extensions.json`: Tauri, rust-analyzer, ESLint,

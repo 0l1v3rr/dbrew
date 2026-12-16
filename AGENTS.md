@@ -49,8 +49,32 @@ assets/brand/                Brand pack (SVGs, PNGs, Liquid Glass .icon)
 docker/seed/                 Seed data for the test databases (compose.yaml)
 docs/                        Knowledge base
 .github/workflows/           release.yml: builds installers when a vX.Y.Z tag is pushed
+.agents/skills/              Third-party agent skills (vendored, do not edit), see Skills
+.claude/skills/              Project skills and symlinks to .agents/skills/
 changelog.json               Release notes, shown in the app
+skills-lock.json             Sources and hashes of the third-party skills
 ```
+
+## Skills
+
+Use these skills when developing. Load the matching one before you write or review that kind of
+code. They are generic: when a skill disagrees with this file or `docs/decisions.md`, the project
+rules win (for example: no comments by default, no `any`/`as`/`!`, IPC only through
+`bindings.gen.ts`, `components/ui/` is generated).
+
+| Skill                         | Use when                                                         |
+| ----------------------------- | ---------------------------------------------------------------- |
+| `vercel-react-best-practices` | Writing or reviewing React code. Skip Next.js, RSC, server rules |
+| `vercel-composition-patterns` | Designing component APIs, boolean prop creep, compound parts     |
+| `shadcn`                      | Adding, composing or styling shadcn/ui components                |
+| `rust-best-practices`         | Writing or reviewing Rust (ownership, errors, clippy, tests)     |
+| `vitest`                      | Writing frontend tests, mocks, coverage                          |
+| `code-review-and-quality`     | Reviewing a change before handing it over                        |
+| `release`                     | Cutting a version (project skill)                                |
+
+Third-party skills are installed with the `skills` CLI and pinned in `skills-lock.json`; see
+[development.md](docs/development.md#agent-skills). Read every file of a new or updated skill before
+it lands: skills run with full agent permissions.
 
 ## Hard Rules
 

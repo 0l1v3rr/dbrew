@@ -10,6 +10,7 @@ export default tseslint.config(
       "**/dist/**",
       "**/node_modules/**",
       "target/**",
+      ".agents/**",
       "apps/desktop/src-tauri/**",
       "apps/desktop/src/components/ui/**",
       "apps/desktop/src/bindings.gen.ts",
