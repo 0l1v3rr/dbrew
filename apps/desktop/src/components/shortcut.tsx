@@ -7,10 +7,9 @@ import {
   OptionIcon,
 } from "lucide-react";
 import { Kbd, KbdGroup } from "@/components/ui/kbd.tsx";
+import { isMac } from "@/lib/platform.ts";
 
 export type ShortcutKey = "mod" | "shift" | "alt" | "enter" | "up" | "down" | (string & {});
-
-const isMac = navigator.userAgent.includes("Mac");
 
 function KeyLabel({ shortcutKey }: { shortcutKey: ShortcutKey }): React.ReactNode {
   switch (shortcutKey) {

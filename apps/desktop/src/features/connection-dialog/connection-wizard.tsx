@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, ArrowRightIcon, ExternalLinkIcon, PlugZapIcon, XIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon, PlugZapIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import type { Engine, EngineInfo } from "@/bindings.gen.ts";
 import { EngineIcon } from "@/components/engine-icon.tsx";
@@ -25,9 +25,8 @@ import {
 } from "@/features/connection-dialog/connection-draft.ts";
 import { ConnectionSettings } from "@/features/connection-dialog/connection-settings.tsx";
 import { EnginePicker } from "@/features/connection-dialog/engine-picker.tsx";
-import { openExternal } from "@/features/settings/api.ts";
+import { EngineRequest } from "@/features/connection-dialog/engine-request.tsx";
 import { errorMessage } from "@/lib/error-message.ts";
-import { requestEngineUrl } from "@/lib/links.ts";
 
 type Step = "engine" | "settings";
 
@@ -180,22 +179,9 @@ export function ConnectionWizard({
             onValueChange={setEngineId}
             onConfirm={next}
           />
-          <p className="mt-auto flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
-            Missing a database?
-            <Button
-              type="button"
-              variant="link"
-              className="h-auto p-0"
-              onClick={() => {
-                openExternal(requestEngineUrl).catch(() => {
-                  toast.add({ title: "Could not open the link", type: "error" });
-                });
-              }}
-            >
-              Request it on GitHub
-              <ExternalLinkIcon data-icon="inline-end" />
-            </Button>
-          </p>
+          <div className="mt-auto">
+            <EngineRequest />
+          </div>
         </div>
       )}
       {saveError && (

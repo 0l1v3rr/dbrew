@@ -1,7 +1,9 @@
+import { ChoiceCard } from "@/components/choice-cards/choice-card.tsx";
+import { ChoiceCardGroup } from "@/components/choice-cards/choice-card-group.tsx";
 import type { Theme } from "@/bindings.gen.ts";
 import { ThemePreview } from "@/features/settings/theme-preview.tsx";
+import { themeSchema } from "@/features/settings/theme-store.ts";
 import { useTheme } from "@/features/settings/use-theme.ts";
-import { cn } from "@/lib/utils.ts";
 
 const options: { value: Theme; label: string }[] = [
   { value: "system", label: "System" },
@@ -13,25 +15,23 @@ export function ColorSchemePicker(): React.JSX.Element {
   const [theme, setTheme] = useTheme();
 
   return (
-    <div role="radiogroup" aria-label="Color scheme" className="grid w-full grid-cols-3 gap-3">
+    <ChoiceCardGroup
+      label="Color scheme"
+      value={theme}
+      onValueChange={(value) => {
+        const parsed = themeSchema.safeParse(value);
+        if (parsed.success) {
+          setTheme(parsed.data);
+        }
+      }}
+      className="grid-cols-3"
+    >
       {options.map(({ value, label }) => (
-        <button
-          key={value}
-          type="button"
-          role="radio"
-          aria-checked={theme === value}
-          onClick={() => {
-            setTheme(value);
-          }}
-          className={cn(
-            "flex flex-col gap-2 rounded-lg border p-2 text-xs text-muted-foreground outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring/50",
-            theme === value && "border-primary text-foreground ring-1 ring-primary",
-          )}
-        >
+        <ChoiceCard key={value} value={value} label={label}>
           <ThemePreview theme={value} />
           {label}
-        </button>
+        </ChoiceCard>
       ))}
-    </div>
+    </ChoiceCardGroup>
   );
 }

@@ -1,6 +1,6 @@
-import { Radio } from "@base-ui/react/radio";
-import { RadioGroup } from "@base-ui/react/radio-group";
 import type { Engine, EngineInfo } from "@/bindings.gen.ts";
+import { ChoiceCard } from "@/components/choice-cards/choice-card.tsx";
+import { ChoiceCardGroup } from "@/components/choice-cards/choice-card-group.tsx";
 import { EngineIcon } from "@/components/engine-icon.tsx";
 
 export type EnginePickerProps = {
@@ -21,8 +21,8 @@ export function EnginePicker({
   }
 
   return (
-    <RadioGroup
-      aria-label="Engine"
+    <ChoiceCardGroup
+      label="Engine"
       value={value}
       onValueChange={(next) => {
         const engine = engines.find((entry) => entry.id === next);
@@ -30,27 +30,27 @@ export function EnginePicker({
           onValueChange(engine.id);
         }
       }}
-      className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+      className="grid-cols-2 sm:grid-cols-4"
     >
       {engines.map((engine) => (
-        <Radio.Root
+        <ChoiceCard
           key={engine.id}
           value={engine.id}
-          aria-label={engine.label}
+          label={engine.label}
           onDoubleClick={onConfirm}
-          className="flex flex-col items-center gap-3 rounded-xl border bg-card px-3 py-5 text-card-foreground outline-none hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring/50 data-checked:border-primary data-checked:bg-primary/10"
+          className="gap-3 px-3 py-5"
         >
           <EngineIcon engine={engine.id} className="size-12" />
           <span className="flex flex-col items-center gap-0.5">
-            <span className="text-sm font-medium">{engine.label}</span>
-            <span className="text-xs text-muted-foreground">
+            <span className="text-sm font-medium text-foreground">{engine.label}</span>
+            <span>
               {engine.endpoint.kind === "server"
                 ? `Server, port ${String(engine.endpoint.port)}`
                 : "Local file"}
             </span>
           </span>
-        </Radio.Root>
+        </ChoiceCard>
       ))}
-    </RadioGroup>
+    </ChoiceCardGroup>
   );
 }

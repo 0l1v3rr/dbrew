@@ -81,6 +81,11 @@ it lands: skills run with full agent permissions.
 
 ## Hard Rules
 
+- **Reuse first.** Before writing UI, look for a shared component in `components/`, the gallery
+  (`#/components`) and the list in [design.md](docs/design.md#components), and use it. When the
+  same markup or styling would appear a second time, extract it into `components/` (one component
+  per file), use it in both places, add it to the gallery and to design.md. Never copy and restyle
+  an existing pattern: copies drift apart.
 - English everywhere. Only keyboard characters: no em or en dashes, no curly quotes, no ellipsis
   character.
 - **Local only.** No cloud services, accounts, analytics or telemetry. Network access only to the
@@ -134,6 +139,7 @@ and follow current practice for the tools we use. Before you finish, check:
 
 - `pnpm check` passes locally (there is no CI). Say so explicitly if you could not run something.
 - New logic has tests that follow [docs/testing.md](docs/testing.md).
+- No duplicated UI: every repeated pattern uses one shared component (see Reuse first).
 - Rust changes to commands come with the regenerated `bindings.gen.ts`.
 - UI changes were looked at in the running app.
 - Docs and `changelog.json` are updated as listed above, and anything worth keeping is written

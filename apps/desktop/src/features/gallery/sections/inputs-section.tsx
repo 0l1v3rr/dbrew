@@ -28,7 +28,7 @@ import { Input } from "@/components/ui/input.tsx";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group.tsx";
 import { Slider } from "@/components/ui/slider.tsx";
 import { Textarea } from "@/components/ui/textarea.tsx";
-import { ConnectionForm } from "@/features/gallery/blocks/connection-form.tsx";
+import { FormComponentsDemo } from "@/features/gallery/blocks/form-components-demo.tsx";
 import { GalleryExample } from "@/features/gallery/gallery-example.tsx";
 import { GallerySection } from "@/features/gallery/gallery-section.tsx";
 
@@ -60,12 +60,10 @@ export function InputsSection(): React.JSX.Element {
       description="Forms use FieldGroup and Field. Errors sit under the field, in plain words."
     >
       <GalleryExample
-        title="Connection Form"
-        description="The typical form: labels on top, hints below, inline validation."
+        title="Form Components"
+        description="ChoiceCardGroup, then a FormSection card with TextField, FormField and PasswordInput. Errors sit under the field."
       >
-        <div className="max-w-2xl">
-          <ConnectionForm />
-        </div>
+        <FormComponentsDemo />
       </GalleryExample>
       <div className="grid gap-6 md:grid-cols-2">
         <GalleryExample

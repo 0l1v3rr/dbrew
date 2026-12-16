@@ -3,6 +3,7 @@ import { useState } from "react";
 import { BrandMark } from "@/components/brand-mark.tsx";
 import { SearchInput } from "@/components/search-input.tsx";
 import { Shortcut } from "@/components/shortcut.tsx";
+import { WindowHeader } from "@/components/window-header.tsx";
 import type { TreeNode } from "@/components/tree-view/flatten-tree.ts";
 import { Button } from "@/components/ui/button.tsx";
 import { ScrollArea } from "@/components/ui/scroll-area.tsx";
@@ -45,10 +46,12 @@ export function ConnectionSidebar({
 
   return (
     <aside className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
-      <header className="flex h-12 shrink-0 items-center gap-2 px-3">
-        <BrandMark variant="glyph" className="size-5" />
-        <span className="text-sm font-semibold tracking-tight">
-          D<span className="text-brand">B</span>rew
+      <WindowHeader windowControls>
+        <span data-drag-through className="flex items-center gap-2">
+          <BrandMark variant="glyph" className="size-5" />
+          <span className="text-sm font-semibold tracking-tight">
+            D<span className="text-brand">B</span>rew
+          </span>
         </span>
         <Tooltip>
           <TooltipTrigger
@@ -68,7 +71,7 @@ export function ConnectionSidebar({
             Toggle sidebar <Shortcut keys={["mod", "b"]} />
           </TooltipContent>
         </Tooltip>
-      </header>
+      </WindowHeader>
       <div className="flex shrink-0 items-center gap-0.5 px-2 pb-2">
         <SearchInput
           value={filter}

@@ -4,6 +4,7 @@ import { HomePage } from "@/app/home-page.tsx";
 import { EngineIcon } from "@/components/engine-icon.tsx";
 import { EnvironmentBadge } from "@/components/environment-badge.tsx";
 import { Shortcut } from "@/components/shortcut.tsx";
+import { WindowHeader } from "@/components/window-header.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx";
 import { WorkspaceTabs } from "@/components/workspace-tabs/workspace-tabs.tsx";
@@ -48,7 +49,7 @@ export function MainPanel({
 
   return (
     <main className="flex h-full min-w-0 flex-col bg-background">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
+      <WindowHeader windowControls={sidebarCollapsed} className="border-b">
         {sidebarCollapsed && (
           <Tooltip>
             <TooltipTrigger
@@ -70,7 +71,7 @@ export function MainPanel({
           </Tooltip>
         )}
         {connection && (
-          <div className="flex min-w-0 items-center gap-2 text-sm">
+          <div data-drag-through className="flex min-w-0 items-center gap-2 text-sm">
             {project && (
               <>
                 <ProjectIcon project={project} />
@@ -91,7 +92,7 @@ export function MainPanel({
             </span>
           </div>
         )}
-      </header>
+      </WindowHeader>
       {production && (
         <div className="flex h-7 shrink-0 items-center justify-center bg-destructive/10 px-2 text-xs font-medium text-destructive">
           <span className="truncate">Production: changes affect real data</span>

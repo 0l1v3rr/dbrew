@@ -2,6 +2,9 @@
 
 One line per lesson: date, what happened, the rule now. Newest first.
 
+- 2026-12-16: The engine picker copied the color scheme picker's radio cards instead of reusing
+  them, and the copies drifted (thinner border, hover lost the selected color). Extract a shared
+  component the second time a pattern appears (now `ChoiceCard`, see "Reuse first" in AGENTS.md).
 - 2026-12-16: `npx prettier --write src` run inside `apps/desktop` skipped the root
   `.prettierignore` and reformatted the generated `components/ui/` files. Format only with
   `pnpm format` from the repo root.

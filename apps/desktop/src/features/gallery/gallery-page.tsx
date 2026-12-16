@@ -3,6 +3,7 @@ import { ArrowLeftIcon } from "lucide-react";
 import { lazy, Suspense } from "react";
 import { ThemeToggle } from "@/features/settings/theme-toggle.tsx";
 import { Button } from "@/components/ui/button.tsx";
+import { WindowHeader } from "@/components/window-header.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
 import { ActionsSection } from "@/features/gallery/sections/actions-section.tsx";
 import { DataDisplaySection } from "@/features/gallery/sections/data-display-section.tsx";
@@ -38,7 +39,10 @@ const sections = [
 export function GalleryPage(): React.JSX.Element {
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b bg-background/80 px-4 backdrop-blur md:px-6">
+      <WindowHeader
+        windowControls
+        className="sticky top-0 z-20 h-14 gap-3 border-b bg-background/80 px-4 backdrop-blur md:px-6"
+      >
         <Button
           variant="ghost"
           size="icon-sm"
@@ -53,7 +57,7 @@ export function GalleryPage(): React.JSX.Element {
         <div className="ml-auto">
           <ThemeToggle />
         </div>
-      </header>
+      </WindowHeader>
       <div className="mx-auto flex max-w-7xl gap-10 px-4 md:px-6">
         <nav
           aria-label="Sections"

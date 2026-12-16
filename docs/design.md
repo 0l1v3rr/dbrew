@@ -80,7 +80,9 @@ regardless of theme.
 - Shared app components live in `src/components/`: `DataGrid`, `SqlEditor`, `CodeViewer`,
   `SqlDiffViewer`, `TreeView`, `WorkspaceTabs`, `EnvironmentBadge`, `EngineIcon`, `Shortcut`,
   `PasswordInput`, `FormField` (label, control, then error or hint), `TextField` (a `FormField`
-  with an `Input`), `FormSection` (a title over a `bg-inset` card; each child is a row with a divider, like `SettingsSection`), `ConfirmDeleteDialog`, `BrandMark` (the glyph or tile that follows the theme). `ThemeToggle` lives in
+  with an `Input`), `FormSection` (a title over a `bg-inset` card; each child is a row with a divider, like `SettingsSection`), `ConfirmDeleteDialog`, `BrandMark` (the glyph or tile that follows the theme), `ChoiceCardGroup`
+  and `ChoiceCard` (big selectable cards: color scheme, engine picker), `WindowHeader` (the 48 px
+  top row that drags the window and leaves room for the macOS window buttons). `ThemeToggle` lives in
   `features/settings`.
 
 ## Patterns
@@ -118,8 +120,12 @@ regardless of theme.
 - **Empty and loading:** `Empty` with one next action; `Skeleton` shaped like the content.
 - **Errors:** an `Alert` or toast with the database message in mono.
 - **App layout:** a resizable sidebar (220 to 440 px, collapses to nothing with `Cmd/Ctrl+B` or by
-  dragging past the minimum) and the main panel. Both start with a 48 px (`h-12`) header row. The
+  dragging past the minimum) and the main panel. Both start with a 48 px (`h-12`) `WindowHeader`. The
   resize border turns `primary` on hover and while dragging.
+- **Window chrome:** no system title bar. On macOS the window buttons float over the top left of the
+  sidebar (`titleBarStyle: Overlay`, `trafficLightPosition` 18, 24), centered on the 48 px header;
+  `WindowHeader windowControls` leaves room for them, on the main panel only while the sidebar is
+  collapsed. Empty header space drags the window; mark text inside it `data-drag-through`.
 - **Search fields** in side panels use `SearchInput` (ghost, background on hover and focus); opening
   a dialog never focuses its search.
 - **Sidebar rows:** a ghost search field, then New Project and New Connection (plug icon, a menu

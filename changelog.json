@@ -27,6 +27,10 @@
     {
       "type": "added",
       "text": "Edit or delete a connection from its right-click menu. Choose the SQLite file or SSH key with the system file picker."
+    },
+    {
+      "type": "changed",
+      "text": "On macOS the window has no title bar: the window buttons sit in the sidebar header, and the headers drag the window."
     }
   ],
   "releases": [
