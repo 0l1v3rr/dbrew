@@ -95,7 +95,7 @@ describe("ConnectionDialog", () => {
           savedSecrets: ["password"],
         },
       },
-      { fields: { password: "hunter2" }, sshPassword: null, sshPassphrase: null },
+      { password: "hunter2" },
     );
   });
 
@@ -201,7 +201,7 @@ describe("ConnectionDialog", () => {
             endpoint: { kind: "server", host: "db.shop.internal", port: 6432, ssh: null },
           },
         },
-        { fields: {}, sshPassword: null, sshPassphrase: null },
+        {},
       );
     });
     expect(screen.getByRole("heading", { name: "Edit Shop" })).toBeInTheDocument();

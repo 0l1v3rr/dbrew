@@ -19,6 +19,12 @@ pub enum Environment {
 pub struct UnknownEnvironment(pub String);
 
 impl Environment {
+    pub const ALL: [Environment; 3] = [
+        Environment::Development,
+        Environment::Testing,
+        Environment::Production,
+    ];
+
     pub const fn as_str(self) -> &'static str {
         match self {
             Environment::Development => "development",
@@ -32,12 +38,10 @@ impl FromStr for Environment {
     type Err = UnknownEnvironment;
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
-        match value {
-            "development" => Ok(Environment::Development),
-            "testing" => Ok(Environment::Testing),
-            "production" => Ok(Environment::Production),
-            other => Err(UnknownEnvironment(other.to_owned())),
-        }
+        Environment::ALL
+            .into_iter()
+            .find(|environment| environment.as_str() == value)
+            .ok_or_else(|| UnknownEnvironment(value.to_owned()))
     }
 }
 
@@ -47,7 +51,7 @@ pub struct ConnectionConfig {
     pub endpoint: Endpoint,
     pub auth_method: Option<String>,
     pub values: BTreeMap<String, FieldValue>,
-    pub saved_secrets: Vec<String>,
+    pub saved_secrets: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -86,7 +90,6 @@ pub struct SshTunnel {
     pub port: u16,
     pub username: String,
     pub auth: SshAuth,
-    pub save_credentials: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -123,26 +126,11 @@ pub struct ConnectionInput {
 
 // No Debug on purpose: it holds passwords.
 #[derive(Clone, Default, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct ConnectionSecrets {
-    pub fields: BTreeMap<String, String>,
-    pub ssh_password: Option<String>,
-    pub ssh_passphrase: Option<String>,
-}
+#[serde(transparent)]
+pub struct ConnectionSecrets(pub BTreeMap<String, String>);
 
 pub const SSH_PASSWORD: &str = "ssh-password";
 pub const SSH_PASSPHRASE: &str = "ssh-passphrase";
-
-/// Every name a connection secret can have: the secret fields of all engines and the SSH secrets.
-pub fn secret_names() -> BTreeSet<&'static str> {
-    Engine::ALL
-        .iter()
-        .flat_map(|engine| engine.spec().all_fields())
-        .filter(|field| field.kind == FieldKind::Secret)
-        .map(|field| field.key)
-        .chain([SSH_PASSWORD, SSH_PASSPHRASE])
-        .collect()
-}
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum InvalidConnection {
@@ -170,6 +158,8 @@ pub enum InvalidConnection {
     UnknownOption(&'static str),
     #[error("{0} is a secret and cannot be stored in the settings")]
     SecretInSettings(&'static str),
+    #[error("{engine} has no secret {name:?} to save")]
+    UnknownSecret { engine: &'static str, name: String },
 }
 
 impl ConnectionInput {
@@ -195,35 +185,23 @@ impl ConnectionInput {
                 return Err(unknown(key));
             }
         }
-        for key in &self.config.saved_secrets {
-            let secret = fields
-                .iter()
-                .any(|field| field.key == key && field.kind == FieldKind::Secret);
+        let ssh_secret = match &self.config.endpoint {
+            Endpoint::Server(ServerEndpoint { ssh: Some(ssh), .. }) => ssh.auth.secret_name(),
+            _ => None,
+        };
+        for name in &self.config.saved_secrets {
+            let secret = ssh_secret == Some(name.as_str())
+                || fields
+                    .iter()
+                    .any(|field| field.key == name && field.kind == FieldKind::Secret);
             if !secret {
-                return Err(unknown(key));
+                return Err(InvalidConnection::UnknownSecret {
+                    engine: spec.label,
+                    name: name.clone(),
+                });
             }
         }
         Ok(())
-    }
-
-    /// The names of the secrets this connection keeps in the keychain.
-    pub fn saved_secret_names(&self) -> Vec<&str> {
-        let mut names: Vec<&str> = self
-            .config
-            .saved_secrets
-            .iter()
-            .map(String::as_str)
-            .collect();
-        if let Endpoint::Server(ServerEndpoint { ssh: Some(ssh), .. }) = &self.config.endpoint
-            && ssh.save_credentials
-        {
-            match ssh.auth {
-                SshAuth::Password => names.push(SSH_PASSWORD),
-                SshAuth::PublicKey { .. } => names.push(SSH_PASSPHRASE),
-                SshAuth::Agent => {}
-            }
-        }
-        names
     }
 
     fn active_fields(&self) -> Result<Vec<&'static Field>, InvalidConnection> {
@@ -247,15 +225,22 @@ impl ConnectionInput {
     }
 }
 
+impl SshAuth {
+    const fn secret_name(&self) -> Option<&'static str> {
+        match self {
+            SshAuth::Password => Some(SSH_PASSWORD),
+            SshAuth::PublicKey { .. } => Some(SSH_PASSPHRASE),
+            SshAuth::Agent => None,
+        }
+    }
+}
+
 impl ConnectionSecrets {
-    /// The secret with this name, if one was given and it is not empty.
     pub fn get(&self, name: &str) -> Option<&str> {
-        let secret = match name {
-            SSH_PASSWORD => self.ssh_password.as_ref(),
-            SSH_PASSPHRASE => self.ssh_passphrase.as_ref(),
-            field => self.fields.get(field),
-        };
-        secret.map(String::as_str).filter(|value| !value.is_empty())
+        self.0
+            .get(name)
+            .map(String::as_str)
+            .filter(|value| !value.is_empty())
     }
 }
 
@@ -286,7 +271,7 @@ fn check_value(field: &Field, value: Option<&FieldValue>) -> Result<(), InvalidC
     let label = field.label;
     match (field.kind, value) {
         (FieldKind::Secret, Some(_)) => Err(InvalidConnection::SecretInSettings(label)),
-        (FieldKind::Secret, None) => Ok(()),
+        (FieldKind::Secret, None) | (FieldKind::Toggle { .. }, Some(FieldValue::Bool(_))) => Ok(()),
         (_, None) if field.required => Err(InvalidConnection::Missing(label)),
         (_, None) => Ok(()),
         (FieldKind::Text { .. } | FieldKind::File, Some(FieldValue::Text(text))) => {
@@ -310,7 +295,6 @@ fn check_value(field: &Field, value: Option<&FieldValue>) -> Result<(), InvalidC
                 Err(InvalidConnection::OutOfRange(label))
             }
         }
-        (FieldKind::Toggle { .. }, Some(FieldValue::Bool(_))) => Ok(()),
         (_, Some(_)) => Err(InvalidConnection::WrongType(label)),
     }
 }
@@ -346,7 +330,7 @@ mod tests {
                 ("database".to_owned(), FieldValue::Text("shop".to_owned())),
                 ("user".to_owned(), FieldValue::Text("dbrew".to_owned())),
             ]),
-            saved_secrets: vec!["password".to_owned()],
+            saved_secrets: BTreeSet::from(["password".to_owned()]),
         }
     }
 
@@ -356,7 +340,6 @@ mod tests {
             port: 22,
             username: "deploy".to_owned(),
             auth,
-            save_credentials: true,
         }
     }
 
@@ -380,14 +363,25 @@ mod tests {
         config
     }
 
+    fn saving(config: ConnectionConfig, names: &[&str]) -> ConnectionConfig {
+        ConnectionConfig {
+            saved_secrets: names.iter().map(|&name| name.to_owned()).collect(),
+            ..config
+        }
+    }
+
     #[test]
     fn round_trips_every_environment_through_its_name() {
-        for environment in [
-            Environment::Development,
-            Environment::Testing,
-            Environment::Production,
-        ] {
+        for environment in Environment::ALL {
             assert_eq!(environment.as_str().parse(), Ok(environment));
+        }
+    }
+
+    #[test]
+    fn serializes_every_environment_as_its_name() {
+        for environment in Environment::ALL {
+            let json = serde_json::to_string(&environment).unwrap();
+            assert_eq!(json, format!("\"{}\"", environment.as_str()));
         }
     }
 
@@ -462,7 +456,7 @@ mod tests {
             }),
             auth_method: None,
             values: BTreeMap::new(),
-            saved_secrets: Vec::new(),
+            saved_secrets: BTreeSet::new(),
         };
 
         assert_eq!(connection(Engine::Sqlite, config).validate(), Ok(()));
@@ -512,13 +506,58 @@ mod tests {
 
     #[test]
     fn rejects_saving_a_field_that_is_not_a_secret() {
-        let mut config = server(None);
-        config.saved_secrets = vec!["user".to_owned()];
+        let config = saving(server(None), &["user"]);
 
         assert!(matches!(
             postgres(config).validate(),
-            Err(InvalidConnection::UnknownField { key, .. }) if key == "user"
+            Err(InvalidConnection::UnknownSecret { name, .. }) if name == "user"
         ));
+    }
+
+    #[test]
+    fn saves_the_ssh_secret_of_the_chosen_ssh_method() {
+        let password = saving(
+            server(Some(tunnel(SshAuth::Password))),
+            &["password", SSH_PASSWORD],
+        );
+        let key = saving(
+            server(Some(tunnel(SshAuth::PublicKey {
+                key_path: "~/.ssh/id_ed25519".to_owned(),
+            }))),
+            &[SSH_PASSPHRASE],
+        );
+
+        assert_eq!(
+            (postgres(password).validate(), postgres(key).validate()),
+            (Ok(()), Ok(()))
+        );
+    }
+
+    #[test]
+    fn rejects_saving_an_ssh_secret_the_tunnel_does_not_use() {
+        let cases = [
+            (None, SSH_PASSWORD),
+            (Some(tunnel(SshAuth::Agent)), SSH_PASSWORD),
+            (Some(tunnel(SshAuth::Password)), SSH_PASSPHRASE),
+            (
+                Some(tunnel(SshAuth::PublicKey {
+                    key_path: "~/.ssh/id_ed25519".to_owned(),
+                })),
+                SSH_PASSWORD,
+            ),
+        ];
+
+        for (ssh, name) in cases {
+            let config = saving(server(ssh), &[name]);
+
+            assert!(
+                matches!(
+                    postgres(config).validate(),
+                    Err(InvalidConnection::UnknownSecret { name: rejected, .. }) if rejected == name
+                ),
+                "{name}"
+            );
+        }
     }
 
     #[test]
@@ -603,42 +642,11 @@ mod tests {
     }
 
     #[test]
-    fn saves_the_secrets_the_config_uses() {
-        let connection = postgres(server(Some(tunnel(SshAuth::Password))));
-
-        assert_eq!(connection.saved_secret_names(), ["password", SSH_PASSWORD]);
-    }
-
-    #[test]
-    fn saves_no_secrets_the_user_did_not_want_saved() {
-        let mut config = server(Some(SshTunnel {
-            save_credentials: false,
-            ..tunnel(SshAuth::Password)
-        }));
-        config.saved_secrets.clear();
-
-        assert!(postgres(config).saved_secret_names().is_empty());
-    }
-
-    #[test]
-    fn saves_the_key_passphrase_for_public_key_tunnels() {
-        let connection = postgres(server(Some(tunnel(SshAuth::PublicKey {
-            key_path: "~/.ssh/id_ed25519".to_owned(),
-        }))));
-
-        assert_eq!(
-            connection.saved_secret_names(),
-            ["password", SSH_PASSPHRASE]
-        );
-    }
-
-    #[test]
     fn treats_an_empty_secret_as_none() {
-        let secrets = ConnectionSecrets {
-            fields: BTreeMap::from([("password".to_owned(), String::new())]),
-            ssh_password: Some("ssh-secret".to_owned()),
-            ..ConnectionSecrets::default()
-        };
+        let secrets = ConnectionSecrets(BTreeMap::from([
+            ("password".to_owned(), String::new()),
+            (SSH_PASSWORD.to_owned(), "ssh-secret".to_owned()),
+        ]));
 
         assert_eq!(
             (secrets.get("password"), secrets.get(SSH_PASSWORD)),
@@ -647,18 +655,13 @@ mod tests {
     }
 
     #[test]
-    fn knows_every_secret_name_once() {
-        assert_eq!(
-            secret_names(),
-            BTreeSet::from(["password", SSH_PASSWORD, SSH_PASSPHRASE])
-        );
-    }
-
-    #[test]
     fn serializes_the_config_with_tags_and_camel_case_keys() {
-        let mut config = server(Some(tunnel(SshAuth::PublicKey {
-            key_path: "~/.ssh/id_ed25519".to_owned(),
-        })));
+        let mut config = saving(
+            server(Some(tunnel(SshAuth::PublicKey {
+                key_path: "~/.ssh/id_ed25519".to_owned(),
+            }))),
+            &[SSH_PASSPHRASE, "password"],
+        );
         config
             .values
             .insert("index".to_owned(), FieldValue::Number(3));
@@ -676,13 +679,12 @@ mod tests {
                         "host": "bastion.example.com",
                         "port": 22,
                         "username": "deploy",
-                        "auth": { "method": "publicKey", "keyPath": "~/.ssh/id_ed25519" },
-                        "saveCredentials": true
+                        "auth": { "method": "publicKey", "keyPath": "~/.ssh/id_ed25519" }
                     }
                 },
                 "authMethod": "password",
                 "values": { "database": "shop", "index": 3, "user": "dbrew" },
-                "savedSecrets": ["password"]
+                "savedSecrets": ["password", "ssh-passphrase"]
             })
         );
     }

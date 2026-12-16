@@ -5,12 +5,9 @@ import {
   FolderInputIcon,
   FolderMinusIcon,
   PencilIcon,
-  TableIcon,
   Trash2Icon,
 } from "lucide-react";
-import { EngineIcon } from "@/components/engine-icon.tsx";
-import { EnvironmentBadge } from "@/components/environment-badge.tsx";
-import type { TreeNode } from "@/components/tree-view/flatten-tree.ts";
+import { ConnectionSummary } from "@/components/connection-summary.tsx";
 import { TreeView } from "@/components/tree-view/tree-view.tsx";
 import {
   ContextMenu,
@@ -24,13 +21,15 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu.tsx";
 import { ProjectIcon } from "@/features/connections/project-icon.tsx";
-import { SchemaNodeMenu } from "@/features/gallery/blocks/schema-node-menu.tsx";
+import { SchemaNodeMenu } from "@/features/connections/schema-node-menu.tsx";
 import {
   type Connection,
   connectionName,
   type Project,
+  type SchemaNode,
   UNGROUPED,
 } from "@/features/connections/types.ts";
+import { copyText } from "@/lib/copy-text.ts";
 import { cn } from "@/lib/utils.ts";
 
 export type ConnectionItemProps = {
@@ -43,7 +42,7 @@ export type ConnectionItemProps = {
   sortable: boolean;
   onToggle: () => void;
   onMove: (groupId: string) => void;
-  onOpenNode: (node: TreeNode) => void;
+  onOpenNode: (node: SchemaNode) => void;
   onEdit: () => void;
   onDelete: () => void;
 };
@@ -73,8 +72,8 @@ export function ConnectionItem({
   const name = connectionName(connection);
   const otherProjects = projects.filter((project) => project.id !== groupId);
 
-  function openTable(node: TreeNode): void {
-    if (node.icon === TableIcon) {
+  function openTable(node: SchemaNode): void {
+    if (node.kind === "table") {
       onOpenNode(node);
     }
   }
@@ -100,22 +99,12 @@ export function ConnectionItem({
               expanded && "rotate-90",
             )}
           />
-          <EngineIcon engine={connection.engine} />
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="truncate text-sm font-medium">{name}</span>
-              {connection.environment && (
-                <EnvironmentBadge
-                  kind={connection.environment.kind}
-                  label={connection.environment.label}
-                  className="ml-auto h-4.5 shrink-0 px-1.5 text-[11px]"
-                />
-              )}
-            </span>
-            <span className="truncate font-mono text-[11px] text-muted-foreground">
-              {connection.host}
-            </span>
-          </span>
+          <ConnectionSummary
+            engine={connection.engine}
+            name={name}
+            host={connection.host}
+            environment={connection.environment}
+          />
         </ContextMenuTrigger>
         <ContextMenuContent className="min-w-48">
           <ContextMenuGroup>
@@ -125,7 +114,7 @@ export function ConnectionItem({
             </ContextMenuItem>
             <ContextMenuItem
               onClick={() => {
-                void navigator.clipboard.writeText(connection.host);
+                void copyText(connection.host);
               }}
             >
               <CopyIcon />

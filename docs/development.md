@@ -75,9 +75,10 @@ Seeds live in `docker/seed/`. `pnpm db:down` deletes everything; the next `db:up
 
 ## Agent Skills
 
-Third-party skills live in `.agents/skills/` (Codex reads them there), with symlinks in
-`.claude/skills/` for Claude Code. The `skills` CLI records each source and hash in
-`skills-lock.json`. The files are vendored as-is, so Prettier and ESLint ignore them.
+All skills live in `.agents/skills/` (Codex reads them there). `.claude/skills` is one symlink to
+that folder, so Claude Code sees the same skills without per-skill links. Our own `release` skill
+sits next to the third-party ones. The `skills` CLI records each third-party source and hash in
+`skills-lock.json`. The files are vendored as-is, so Prettier and ESLint ignore the folder.
 
 ```bash
 export DISABLE_TELEMETRY=1

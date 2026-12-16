@@ -1,5 +1,5 @@
 import type { Connection as StoredConnection } from "@/bindings.gen.ts";
-import { type Connection, environmentLabels } from "@/features/connections/types.ts";
+import type { Connection } from "@/features/connections/types.ts";
 
 export function fileName(path: string): string {
   return path.split(/[\\/]/).at(-1) ?? path;
@@ -22,9 +22,7 @@ export function toConnection(stored: StoredConnection): Connection {
       server ? endpoint.host : fileName(endpoint.path),
       config.values.database,
     ),
-    environment: stored.environment
-      ? { kind: stored.environment, label: environmentLabels[stored.environment] }
-      : undefined,
+    environment: stored.environment ?? undefined,
     config,
     schema: [],
   };

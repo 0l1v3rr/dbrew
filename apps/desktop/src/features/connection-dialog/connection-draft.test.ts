@@ -8,7 +8,9 @@ import {
   firstTabWithErrors,
   newDraft,
   parseDraft,
-  savedSecrets,
+  SSH_PASSPHRASE,
+  SSH_PASSWORD,
+  type SshDraft,
 } from "@/features/connection-dialog/connection-draft.ts";
 
 function engine(id: Engine): EngineInfo {
@@ -169,7 +171,7 @@ describe("parseDraft", () => {
 
     expect(result).toMatchObject({
       connection: { config: { values: { database: "postgres", user: "postgres" } } },
-      secrets: { fields: { password: "hunter2" } },
+      secrets: { password: "hunter2" },
     });
   });
 
@@ -179,10 +181,8 @@ describe("parseDraft", () => {
       draft({ secrets: { password: "hunter2" }, saveSecrets: { password: false } }),
     );
 
-    expect(result).toMatchObject({
-      connection: { config: { savedSecrets: [] } },
-      secrets: { fields: {} },
-    });
+    expect(result).toMatchObject({ connection: { config: { savedSecrets: [] } } });
+    expect(result).toHaveProperty("secrets", {});
   });
 
   it.each([
@@ -269,7 +269,7 @@ describe("parseDraft", () => {
           savedSecrets: ["token"],
         },
       },
-      secrets: { fields: { token: "t0ken" } },
+      secrets: { token: "t0ken" },
     });
   });
 
@@ -288,12 +288,36 @@ describe("parseDraft", () => {
               port: 22,
               username: "deploy",
               auth: { method: "publicKey", keyPath: "~/.ssh/key" },
-              saveCredentials: true,
             },
           },
+          savedSecrets: ["password", SSH_PASSPHRASE],
         },
       },
     });
+  });
+
+  it("saves the SSH password with the other secrets", () => {
+    const result = parseDraft(
+      postgres,
+      withSsh({ host: "bastion", username: "deploy", password: "ssh-secret" }),
+    );
+
+    expect(result).toMatchObject({
+      connection: { config: { savedSecrets: ["password", SSH_PASSWORD] } },
+      secrets: { [SSH_PASSWORD]: "ssh-secret" },
+    });
+  });
+
+  it.each<[string, Partial<SshDraft>]>([
+    ["Save is off", { saveCredentials: false }],
+    ["the agent holds the key", { method: "agent" }],
+  ])("saves no SSH secret when %s", (_, changes) => {
+    const result = parseDraft(
+      postgres,
+      withSsh({ host: "bastion", username: "deploy", ...changes }),
+    );
+
+    expect(result).toMatchObject({ connection: { config: { savedSecrets: ["password"] } } });
   });
 
   it("reports every missing tunnel field under ssh", () => {
@@ -344,12 +368,11 @@ describe("draftFromConnection", () => {
             port: 2222,
             username: "deploy",
             auth: { method: "publicKey", keyPath: "~/.ssh/key" },
-            saveCredentials: true,
           },
         },
         authMethod: "password",
         values: { database: "shop", user: "readonly" },
-        savedSecrets: [],
+        savedSecrets: ["password", SSH_PASSPHRASE],
       },
     });
 
@@ -386,28 +409,29 @@ describe("draftFromConnection", () => {
       saveSecrets: { password: true },
     });
   });
-});
 
-describe("savedSecrets", () => {
-  it("lists only the secrets the config keeps in the keychain", () => {
-    expect(
-      savedSecrets({
+  it("turns Save off for an SSH secret the connection does not keep", () => {
+    const connection = toConnection({
+      id: "c1",
+      projectId: null,
+      name: null,
+      engine: "postgres",
+      environment: null,
+      config: {
         endpoint: {
           kind: "server",
           host: "db",
           port: 5432,
-          ssh: {
-            host: "bastion",
-            port: 22,
-            username: "deploy",
-            auth: { method: "publicKey", keyPath: "~/.ssh/key" },
-            saveCredentials: true,
-          },
+          ssh: { host: "bastion", port: 22, username: "deploy", auth: { method: "password" } },
         },
         authMethod: "password",
         values: {},
-        savedSecrets: [],
-      }),
-    ).toEqual({ fields: [], sshPassword: false, sshPassphrase: true });
+        savedSecrets: ["password"],
+      },
+    });
+
+    expect(draftFromConnection(postgres, connection, null).ssh).toMatchObject({
+      saveCredentials: false,
+    });
   });
 });

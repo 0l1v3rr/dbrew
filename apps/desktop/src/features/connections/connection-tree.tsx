@@ -3,7 +3,6 @@ import { move } from "@dnd-kit/helpers";
 import { DragDropProvider } from "@dnd-kit/react";
 import { useMemo, useRef, useState } from "react";
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog.tsx";
-import type { TreeNode } from "@/components/tree-view/flatten-tree.ts";
 import { ConnectionItem } from "@/features/connections/connection-item.tsx";
 import { DeleteProjectDialog } from "@/features/connections/delete-project-dialog.tsx";
 import { filterConnections } from "@/features/connections/filter-connections.ts";
@@ -13,6 +12,7 @@ import {
   connectionName,
   type NewConnectionRequest,
   type Project,
+  type SchemaNode,
   type TableSelection,
   UNGROUPED,
 } from "@/features/connections/types.ts";
@@ -30,7 +30,7 @@ export type ConnectionTreeProps = {
   filter: string;
   selection: TableSelection | null;
   onActivateConnection: (connection: Connection) => void;
-  onOpenNode: (connection: Connection, node: TreeNode) => void;
+  onOpenNode: (connection: Connection, node: SchemaNode) => void;
   onOpenProjectSettings: (projectId: string) => void;
   onNewConnection: (request: NewConnectionRequest) => void;
   onEditConnection: (connection: Connection, projectId: string | null) => void;

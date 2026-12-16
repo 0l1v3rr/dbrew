@@ -4,6 +4,7 @@ import { ChoiceCardGroup } from "@/components/choice-cards/choice-card-group.tsx
 import { FormField } from "@/components/form-field.tsx";
 import { FormSection } from "@/components/form-section.tsx";
 import { PasswordInput } from "@/components/password-input.tsx";
+import { SwitchField } from "@/components/switch-field.tsx";
 import { TextField } from "@/components/text-field.tsx";
 
 const formats = [
@@ -16,6 +17,7 @@ export function FormComponentsDemo(): React.JSX.Element {
   const [format, setFormat] = useState("csv");
   const [host, setHost] = useState("db.shop.internal");
   const [port, setPort] = useState("54320a");
+  const [readOnly, setReadOnly] = useState(true);
 
   return (
     <div className="flex max-w-2xl flex-col gap-8">
@@ -46,6 +48,12 @@ export function FormComponentsDemo(): React.JSX.Element {
         <FormField id="demo-password" label="Password" description="Stored in the system keychain.">
           <PasswordInput id="demo-password" defaultValue="hunter2" />
         </FormField>
+        <SwitchField
+          label="Read Only"
+          description="Refuse writes on this connection."
+          checked={readOnly}
+          onCheckedChange={setReadOnly}
+        />
       </FormSection>
     </div>
   );

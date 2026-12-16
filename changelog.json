@@ -1,6 +1,10 @@
 {
   "unreleased": [
     {
+      "type": "added",
+      "text": "Right-click a table tab to close it, close the others, close all or duplicate it."
+    },
+    {
       "type": "changed",
       "text": "Each engine now asks only for what it needs: Redis takes a database index and an optional ACL user, MySQL an optional database."
     },

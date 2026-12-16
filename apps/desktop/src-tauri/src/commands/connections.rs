@@ -15,7 +15,7 @@ pub async fn create_connection(
     connection: ConnectionInput,
     secrets: ConnectionSecrets,
 ) -> Result<Connection, CommandError> {
-    Ok(store.create_connection(&connection, secrets).await?)
+    Ok(store.create_connection(&connection, &secrets).await?)
 }
 
 #[tauri::command]
@@ -25,7 +25,7 @@ pub async fn update_connection(
     connection: ConnectionInput,
     secrets: ConnectionSecrets,
 ) -> Result<Connection, CommandError> {
-    Ok(store.update_connection(&id, &connection, secrets).await?)
+    Ok(store.update_connection(&id, &connection, &secrets).await?)
 }
 
 #[tauri::command]

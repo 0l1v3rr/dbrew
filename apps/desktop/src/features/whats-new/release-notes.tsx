@@ -1,30 +1,6 @@
 import { Badge } from "@/components/ui/badge.tsx";
-import { type Change, changeLabels, type Release } from "@/features/whats-new/changelog.ts";
-import { cn } from "@/lib/utils.ts";
-
-const dotColors: Record<Change["type"], string> = {
-  added: "bg-success",
-  changed: "bg-primary",
-  fixed: "bg-warning",
-  removed: "bg-destructive",
-  security: "bg-destructive",
-};
-
-function ChangeList({ changes }: { changes: Change[] }): React.JSX.Element {
-  return (
-    <ul className="flex flex-col gap-1.5 text-sm">
-      {changes.map((change) => (
-        <li key={change.text} className="flex items-baseline gap-3">
-          <span className="flex w-20 shrink-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <span aria-hidden className={cn("size-1.5 rounded-full", dotColors[change.type])} />
-            {changeLabels[change.type]}
-          </span>
-          <span>{change.text}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
+import { ChangeList } from "@/features/whats-new/change-list.tsx";
+import type { Change, Release } from "@/features/whats-new/changelog.ts";
 
 export type ReleaseNotesProps = {
   releases: Release[];

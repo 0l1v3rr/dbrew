@@ -1,16 +1,16 @@
 import { DatabaseIcon, RefreshCwIcon, SearchIcon } from "lucide-react";
 import { useState } from "react";
-import type { TreeNode } from "@/components/tree-view/flatten-tree.ts";
 import { TreeView } from "@/components/tree-view/tree-view.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group.tsx";
 import { ScrollArea } from "@/components/ui/scroll-area.tsx";
-import { SchemaNodeMenu } from "@/features/gallery/blocks/schema-node-menu.tsx";
-import { demoSchema } from "@/features/gallery/demo-schema.ts";
+import { SchemaNodeMenu } from "@/features/connections/schema-node-menu.tsx";
+import type { SchemaNode } from "@/features/connections/types.ts";
+import { demoSchema } from "@/features/demo/demo-schema.ts";
 import { cn } from "@/lib/utils.ts";
 
 export type SchemaBrowserProps = {
-  onOpenTable?: (node: TreeNode) => void;
+  onOpenTable?: (node: SchemaNode) => void;
   className?: string;
 };
 
@@ -50,7 +50,11 @@ export function SchemaBrowser({ onOpenTable, className }: SchemaBrowserProps): R
           onSelect={(node) => {
             setSelectedId(node.id);
           }}
-          onActivate={onOpenTable}
+          onActivate={(node) => {
+            if (node.kind === "table") {
+              onOpenTable?.(node);
+            }
+          }}
           contextMenu={(node) => <SchemaNodeMenu node={node} onOpen={onOpenTable} />}
         />
       </ScrollArea>

@@ -36,7 +36,8 @@ surface a bit darker than the dialog it sits in (settings nav and cards).
 Status tokens added on top of the preset: `success` (connected, development) and `warning` (pending
 edits, testing), with `destructive` for errors and production. Use them as `bg-success`,
 `text-warning` and so on. Environments always use this mapping: `EnvironmentBadge`, and the
-environment picker (a dot in each option, the chosen one tinted with its color).
+environment picker (a dot in each option, the chosen one tinted with its color). The list, labels
+(`Development`, short `dev`) and colors live in one place, `components/environment.ts`.
 
 Brand colors used in the logo (Tailwind palette):
 
@@ -65,7 +66,8 @@ types and database messages. Both are bundled with `@fontsource-variable/*`, no 
 Light, dark and system, picked in Settings > Appearance (`ColorSchemePicker`) or with `ThemeToggle`, and saved in the local SQLite store
 (`features/settings`, D-014). `main.tsx` loads it before the first render, so there is no flash.
 Outside the desktop app (`pnpm dev:web`) it is not saved. Dark is the default. The theme toggles the `dark` class on `<html>`;
-the data grid and Monaco read the CSS tokens and follow that class, so they never hard-code colors.
+the data grid and Monaco read the CSS tokens and follow that class through `lib/theme-tokens.ts`
+(`readTokenColor`, `subscribeTheme`), so they never hard-code colors.
 A `light` or `dark` class on any element scopes the tokens to that theme inside it (the color scheme
 previews use this). Planned: user themes that override the same CSS variables. Production connections get a red accent
 regardless of theme.
@@ -80,11 +82,16 @@ regardless of theme.
 - Shared app components live in `src/components/`: `DataGrid`, `SqlEditor`, `CodeViewer`,
   `SqlDiffViewer`, `TreeView`, `WorkspaceTabs`, `EnvironmentBadge`, `EngineIcon`, `Shortcut`,
   `PasswordInput`, `FormField` (label, control, then error or hint), `TextField` (a `FormField`
-  with an `Input`), `SelectField` (a `FormField` with a `Select`), `SecretField` (a
-  `PasswordInput` with its Save checkbox), `FormSection` (a title over a `bg-inset` card; each child is a row with a divider, like `SettingsSection`), `ConfirmDeleteDialog`, `BrandMark` (the glyph or tile that follows the theme), `ChoiceCardGroup`
+  with an `Input`), `SelectField` (a `FormField` with a `Select`), `SwitchField` (label and hint
+  left, `Switch` right), `SecretField` (a `PasswordInput` with its Save checkbox), `FormSection` (a title over a `bg-inset` card; each child is a row with a divider, like `SettingsSection`), `ConfirmDeleteDialog`, `BrandMark` (the glyph or tile that follows the theme), `ChoiceCardGroup`
   and `ChoiceCard` (big selectable cards: color scheme, engine picker), `WindowHeader` (the 48 px
-  top row that drags the window and leaves room for the macOS window buttons). `ThemeToggle` lives in
-  `features/settings`.
+  top row that drags the window and leaves room for the macOS window buttons), `ConnectionSummary`
+  (engine logo, name, environment badge, host in mono), `TooltipIconButton` (an icon button whose
+  one `label` is its tooltip and `aria-label`, with an optional shortcut), `ProductionBanner`,
+  `StatusBar` (the `h-7` footer of a table or query view), `OptionalContextMenu` (wraps a trigger in
+  a `ContextMenu` only when there is a menu) and `WorkspaceTabMenu` (Close, Close Others, Close All,
+  Duplicate, on the pure helpers in `tab-actions.ts`). `ThemeToggle` lives in `features/settings`,
+  `ChangeList` (a release's changes with colored type dots) in `features/whats-new`.
 
 ## Patterns
 
@@ -92,12 +99,15 @@ regardless of theme.
   pointer cursor. One unlayered rule in `globals.css` does this; do not add `cursor-pointer` by hand.
 - **Right-click:** every item you can act on has a context menu with the same actions as its
   dropdown or toolbar (`ContextMenu`). `TreeView` and `WorkspaceTabs` take a `contextMenu` prop; the
-  data grid has its own. Right-click also selects the item.
+  data grid has its own. Workspace tabs use `WorkspaceTabMenu`. Right-click also selects the item.
 - **Engine logos:** `EngineIcon` shows the full-color brand logo, no tile. A logo that is too dark
   on the dark theme gets a lighter `-dark.svg` variant (today only MySQL). Logos are the only place
   raw brand colors are allowed.
 - **Toolbars:** `size="sm"` buttons, `ghost` or `outline`, one `default` action (Run, Save). Icon-only
-  buttons get an `aria-label` and a tooltip with the shortcut.
+  buttons are a `TooltipIconButton`: the same Title Case label for the tooltip and the `aria-label`,
+  plus the shortcut.
+- **Copy:** every copy action calls `copyText` (`lib/copy-text.ts`): a success toast only after the
+  clipboard accepted the text, an error toast when it did not.
 - **Shortcuts:** show them with `Shortcut keys={["mod", "enter"]}`. `mod` renders Command on macOS
   and Ctrl elsewhere; keys are icons or text, never typed symbols.
 - **Forms:** `FieldGroup` and `Field`, labels on top, hint below, the error under the field.
@@ -140,7 +150,9 @@ regardless of theme.
   name, environment badge, host in mono). Both open and close with the chevron row and can be
   dragged.
 - **Selection:** the sidebar highlights only the table of the active tab. Clicks do not leave
-  other rows highlighted. Only tables open a tab; columns and folders are information.
+  other rows highlighted. Only tables open a tab; columns and folders are information. Schema nodes
+  carry a `kind` (folder, table, view, function, column, key) and menus branch on it, never on the
+  icon.
 - **Settings:** one dialog with a searchable nav on the left (pages, then projects, About at the
   bottom) and a breadcrumb header. Nav and cards use `bg-inset`; icons in row buttons are muted, except on destructive buttons. Pages are `SettingsSection` cards of `SettingsRow`s: title and
   description on the left, the control on the right. Add a searchable setting to

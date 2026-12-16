@@ -1,11 +1,14 @@
 import {
   CircleAlertIcon,
+  CircleIcon,
   DatabaseIcon,
   InfoIcon,
   PlusIcon,
   SearchXIcon,
   TriangleAlertIcon,
 } from "lucide-react";
+import { ProductionBanner } from "@/components/production-banner.tsx";
+import { StatusBar } from "@/components/status-bar.tsx";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import {
@@ -175,6 +178,22 @@ export function FeedbackSection(): React.JSX.Element {
           </Empty>
         </GalleryExample>
       </div>
+      <GalleryExample
+        title="Production Banner and Status Bar"
+        description="The banner sits under the header of a production connection; the status bar closes a table or query view."
+        className="overflow-hidden p-0"
+      >
+        <ProductionBanner />
+        <div className="h-24" />
+        <StatusBar>
+          <span className="flex items-center gap-1.5">
+            <CircleIcon className="size-2 fill-success text-success" />
+            Connected
+          </span>
+          <span className="ml-auto">12,408 rows</span>
+          <span className="text-warning">3 pending</span>
+        </StatusBar>
+      </GalleryExample>
     </GallerySection>
   );
 }

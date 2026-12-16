@@ -62,14 +62,14 @@ export function CommandPaletteDemo(): React.JSX.Element {
                 <EngineIcon engine="postgres" size="sm" />
                 Shop
                 <CommandShortcut>
-                  <EnvironmentBadge kind="development" label="dev" />
+                  <EnvironmentBadge environment="development" />
                 </CommandShortcut>
               </CommandItem>
               <CommandItem onSelect={close}>
                 <EngineIcon engine="postgres" size="sm" />
                 Shop
                 <CommandShortcut>
-                  <EnvironmentBadge kind="production" label="prod" />
+                  <EnvironmentBadge environment="production" />
                 </CommandShortcut>
               </CommandItem>
             </CommandGroup>

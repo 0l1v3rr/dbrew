@@ -1,22 +1,12 @@
-import { z } from "zod";
-import type { Environment } from "@/bindings.gen.ts";
 import { FormField } from "@/components/form-field.tsx";
 import { TextField } from "@/components/text-field.tsx";
-import { environmentDotColors } from "@/components/environment-colors.ts";
+import { environmentDetails, environments } from "@/components/environment.ts";
 import { FormSection } from "@/components/form-section.tsx";
 import { SelectField } from "@/components/select-field.tsx";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx";
 import type { Project } from "@/features/connections/types.ts";
 import type { ConnectionDraft } from "@/features/connection-dialog/connection-draft.ts";
 import { cn } from "@/lib/utils.ts";
-
-const environments: { value: Environment; label: string; pressed: string }[] = [
-  { value: "development", label: "Development", pressed: "aria-pressed:bg-success/15" },
-  { value: "testing", label: "Testing", pressed: "aria-pressed:bg-warning/15" },
-  { value: "production", label: "Production", pressed: "aria-pressed:bg-destructive/15" },
-];
-
-const environmentSchema = z.enum(["development", "testing", "production"]);
 
 export type GeneralFieldsProps = {
   draft: ConnectionDraft;
@@ -71,23 +61,24 @@ export function GeneralFields({
           spacing={0}
           value={draft.environment ? [draft.environment] : []}
           onValueChange={(value) => {
-            const parsed = environmentSchema.safeParse(value[0]);
-            onChange({ environment: parsed.success ? parsed.data : null });
+            onChange({
+              environment: environments.find((environment) => environment === value[0]) ?? null,
+            });
           }}
         >
-          {environments.map((environment) => (
-            <ToggleGroupItem
-              key={environment.value}
-              value={environment.value}
-              className={cn("gap-2", environment.pressed)}
-            >
-              <span
-                aria-hidden
-                className={cn("size-2 rounded-full", environmentDotColors[environment.value])}
-              />
-              {environment.label}
-            </ToggleGroupItem>
-          ))}
+          {environments.map((environment) => {
+            const details = environmentDetails[environment];
+            return (
+              <ToggleGroupItem
+                key={environment}
+                value={environment}
+                className={cn("gap-2", details.pressed)}
+              >
+                <span aria-hidden className={cn("size-2 rounded-full", details.dot)} />
+                {details.label}
+              </ToggleGroupItem>
+            );
+          })}
         </ToggleGroup>
       </FormField>
     </FormSection>

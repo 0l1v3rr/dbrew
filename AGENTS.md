@@ -53,8 +53,8 @@ assets/brand/                Brand pack (SVGs, PNGs, Liquid Glass .icon)
 docker/seed/                 Seed data for the test databases (compose.yaml)
 docs/                        Knowledge base
 .github/workflows/           release.yml: builds installers when a vX.Y.Z tag is pushed
-.agents/skills/              Third-party agent skills (vendored, do not edit), see Skills
-.claude/skills/              Project skills and symlinks to .agents/skills/
+.agents/skills/              Agent skills: `release` plus vendored third-party ones (do not edit)
+.claude/skills               Symlink to .agents/skills for Claude Code
 changelog.json               Release notes, shown in the app
 skills-lock.json             Sources and hashes of the third-party skills
 ```
@@ -74,6 +74,7 @@ rules win (for example: no comments by default, no `any`/`as`/`!`, IPC only thro
 | `rust-best-practices`         | Writing or reviewing Rust (ownership, errors, clippy, tests)     |
 | `vitest`                      | Writing frontend tests, mocks, coverage                          |
 | `code-review-and-quality`     | Reviewing a change before handing it over                        |
+| `code-review-skill`           | Per-language review checklists (TypeScript, React, Rust, CSS)    |
 | `release`                     | Cutting a version (project skill)                                |
 
 Third-party skills are installed with the `skills` CLI and pinned in `skills-lock.json`; see

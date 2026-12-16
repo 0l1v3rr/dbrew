@@ -11,7 +11,7 @@ import {
   ToggleLeftIcon,
   BracesIcon,
 } from "lucide-react";
-import type { TreeNode } from "@/components/tree-view/flatten-tree.ts";
+import type { SchemaNode } from "@/features/connections/types.ts";
 
 type DemoColumn = [
   name: string,
@@ -29,24 +29,27 @@ const columnIcons = {
   json: BracesIcon,
 };
 
-function table(schema: string, name: string, columns: DemoColumn[]): TreeNode {
+function table(schema: string, name: string, columns: DemoColumn[]): SchemaNode {
   return {
     id: `${schema}.${name}`,
     label: name,
+    kind: "table",
     icon: TableIcon,
     children: columns.map(([column, type, kind]) => ({
       id: `${schema}.${name}.${column}`,
       label: column,
+      kind: "column",
       detail: type,
       icon: columnIcons[kind],
     })),
   };
 }
 
-export const demoSchema: TreeNode[] = [
+export const demoSchema: SchemaNode[] = [
   {
     id: "public",
     label: "public",
+    kind: "folder",
     icon: FolderIcon,
     children: [
       table("public", "customers", [
@@ -82,17 +85,22 @@ export const demoSchema: TreeNode[] = [
       {
         id: "public.views",
         label: "Views",
+        kind: "folder",
         icon: FolderIcon,
-        children: [{ id: "public.revenue_by_day", label: "revenue_by_day", icon: EyeIcon }],
+        children: [
+          { id: "public.revenue_by_day", label: "revenue_by_day", kind: "view", icon: EyeIcon },
+        ],
       },
       {
         id: "public.functions",
         label: "Functions",
+        kind: "folder",
         icon: FolderIcon,
         children: [
           {
             id: "public.order_total",
             label: "order_total",
+            kind: "function",
             detail: "numeric",
             icon: FunctionSquareIcon,
           },
@@ -103,6 +111,7 @@ export const demoSchema: TreeNode[] = [
   {
     id: "audit",
     label: "audit",
+    kind: "folder",
     icon: FolderIcon,
     children: [
       table("audit", "events", [

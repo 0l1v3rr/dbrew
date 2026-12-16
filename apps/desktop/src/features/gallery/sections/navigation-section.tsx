@@ -10,30 +10,26 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx";
+import { closeTabs, type TabsState } from "@/components/workspace-tabs/tab-actions.ts";
 import type { WorkspaceTabData } from "@/components/workspace-tabs/workspace-tab.tsx";
 import { WorkspaceTabs } from "@/components/workspace-tabs/workspace-tabs.tsx";
-import { WorkspaceTabMenu } from "@/features/gallery/blocks/workspace-tab-menu.tsx";
+import { WorkspaceTabMenu } from "@/components/workspace-tabs/workspace-tab-menu.tsx";
 import { SchemaBrowser } from "@/features/gallery/blocks/schema-browser.tsx";
 import { GalleryExample } from "@/features/gallery/gallery-example.tsx";
 import { GallerySection } from "@/features/gallery/gallery-section.tsx";
 
-const initialTabs: WorkspaceTabData[] = [
-  { id: "orders", title: "orders", icon: TableIcon },
-  { id: "q1", title: "Failed orders yesterday", icon: FileCodeIcon, dirty: true },
-  { id: "customers", title: "customers", icon: TableIcon },
-  { id: "q2", title: "Revenue by country", icon: FileCodeIcon },
-];
+const initialTabs: TabsState<WorkspaceTabData> = {
+  tabs: [
+    { id: "orders", title: "orders", icon: TableIcon },
+    { id: "q1", title: "Failed orders yesterday", icon: FileCodeIcon, dirty: true },
+    { id: "customers", title: "customers", icon: TableIcon },
+    { id: "q2", title: "Revenue by country", icon: FileCodeIcon },
+  ],
+  activeId: "q1",
+};
 
 export function NavigationSection(): React.JSX.Element {
   const [tabs, setTabs] = useState(initialTabs);
-  const [activeId, setActiveId] = useState<string | null>("q1");
-
-  function keepTabs(next: WorkspaceTabData[]): void {
-    setTabs(next);
-    if (!next.some((tab) => tab.id === activeId)) {
-      setActiveId(next.at(-1)?.id ?? null);
-    }
-  }
 
   return (
     <GallerySection
@@ -47,39 +43,26 @@ export function NavigationSection(): React.JSX.Element {
         className="p-0"
       >
         <WorkspaceTabs
-          tabs={tabs}
-          activeId={activeId}
-          onActivate={setActiveId}
+          tabs={tabs.tabs}
+          activeId={tabs.activeId}
+          onActivate={(id) => {
+            setTabs({ ...tabs, activeId: id });
+          }}
           onClose={(id) => {
-            keepTabs(tabs.filter((tab) => tab.id !== id));
+            setTabs(closeTabs(tabs, (tab) => tab.id !== id));
           }}
           onNew={() => {
             const id = `q${String(Date.now())}`;
-            setTabs([...tabs, { id, title: "New Query", icon: FileCodeIcon }]);
-            setActiveId(id);
+            setTabs({
+              tabs: [...tabs.tabs, { id, title: "New Query", icon: FileCodeIcon }],
+              activeId: id,
+            });
           }}
-          contextMenu={(tab) => (
-            <WorkspaceTabMenu
-              onClose={() => {
-                keepTabs(tabs.filter((other) => other.id !== tab.id));
-              }}
-              onCloseOthers={() => {
-                keepTabs([tab]);
-              }}
-              onCloseAll={() => {
-                keepTabs([]);
-              }}
-              onDuplicate={() => {
-                const id = `${tab.id}-${String(Date.now())}`;
-                setTabs([...tabs, { ...tab, id, title: `${tab.title} (copy)` }]);
-                setActiveId(id);
-              }}
-            />
-          )}
+          contextMenu={(tab) => <WorkspaceTabMenu tab={tab} state={tabs} onChange={setTabs} />}
           className="rounded-t-xl"
         />
         <p className="p-5 text-sm text-muted-foreground">
-          {tabs.find((tab) => tab.id === activeId)?.title ?? "No open tabs"}
+          {tabs.tabs.find((tab) => tab.id === tabs.activeId)?.title ?? "No open tabs"}
         </p>
       </GalleryExample>
       <div className="grid gap-6 md:grid-cols-[18rem_1fr]">
@@ -112,7 +95,7 @@ export function NavigationSection(): React.JSX.Element {
                   </BreadcrumbItem>
                 </BreadcrumbList>
               </Breadcrumb>
-              <EnvironmentBadge kind="production" label="prod" />
+              <EnvironmentBadge environment="production" />
             </div>
           </GalleryExample>
           <GalleryExample title="View Tabs" description="Switch between views of one table.">

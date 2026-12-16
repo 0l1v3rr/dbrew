@@ -14,6 +14,7 @@ import {
   WrapTextIcon,
 } from "lucide-react";
 import { EnvironmentBadge } from "@/components/environment-badge.tsx";
+import { environments } from "@/components/environment.ts";
 import { Shortcut } from "@/components/shortcut.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { ButtonGroup, ButtonGroupText } from "@/components/ui/button-group.tsx";
@@ -29,7 +30,7 @@ import {
 import { Spinner } from "@/components/ui/spinner.tsx";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx";
 import { Toggle } from "@/components/ui/toggle.tsx";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx";
+import { TooltipIconButton } from "@/components/tooltip-icon-button.tsx";
 import { GalleryExample } from "@/features/gallery/gallery-example.tsx";
 import { GallerySection } from "@/features/gallery/gallery-section.tsx";
 
@@ -74,7 +75,10 @@ export function ActionsSection(): React.JSX.Element {
             <Button size="lg">Large</Button>
           </div>
         </GalleryExample>
-        <GalleryExample title="With Icons and Loading">
+        <GalleryExample
+          title="With Icons and Loading"
+          description="Icon-only buttons are a TooltipIconButton: one label for the tooltip and the aria-label."
+        >
           <div className="flex flex-wrap items-center gap-3">
             <Button size="sm">
               <PlayIcon data-icon="inline-start" />
@@ -88,24 +92,12 @@ export function ActionsSection(): React.JSX.Element {
               <Spinner data-icon="inline-start" />
               Running
             </Button>
-            <Tooltip>
-              <TooltipTrigger
-                render={<Button size="icon-sm" variant="ghost" aria-label="Refresh" />}
-              >
-                <RefreshCwIcon />
-              </TooltipTrigger>
-              <TooltipContent>
-                Refresh <Shortcut keys={["mod", "r"]} />
-              </TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger
-                render={<Button size="icon-sm" variant="ghost" aria-label="Delete Rows" />}
-              >
-                <Trash2Icon />
-              </TooltipTrigger>
-              <TooltipContent>Delete Rows</TooltipContent>
-            </Tooltip>
+            <TooltipIconButton label="Refresh" shortcut={["mod", "r"]}>
+              <RefreshCwIcon />
+            </TooltipIconButton>
+            <TooltipIconButton label="Delete Rows">
+              <Trash2Icon />
+            </TooltipIconButton>
           </div>
         </GalleryExample>
       </div>
@@ -187,9 +179,9 @@ export function ActionsSection(): React.JSX.Element {
           description="Environments use the status colors; production is always red."
         >
           <div className="flex flex-wrap items-center gap-2">
-            <EnvironmentBadge kind="development" label="dev" />
-            <EnvironmentBadge kind="testing" label="test" />
-            <EnvironmentBadge kind="production" label="prod" />
+            {environments.map((environment) => (
+              <EnvironmentBadge key={environment} environment={environment} />
+            ))}
             <Badge variant="secondary">PostgreSQL 17</Badge>
             <Badge variant="outline" className="font-mono">
               int8

@@ -12,8 +12,8 @@ export const commands = {
 	reorderProjects: (ids: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("reorder_projects", { ids }, options),
 	deleteProject: (id: string, withConnections: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_project", { id, withConnections }, options),
 	listConnections: (options?: InvokeOptions) => __TAURI_INVOKE<Connection_Serialize[]>("list_connections", undefined, options),
-	createConnection: (connection: ConnectionInput_Deserialize, secrets: ConnectionSecrets_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Connection_Serialize>("create_connection", { connection, secrets }, options),
-	updateConnection: (id: string, connection: ConnectionInput_Deserialize, secrets: ConnectionSecrets_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Connection_Serialize>("update_connection", { id, connection, secrets }, options),
+	createConnection: (connection: ConnectionInput_Deserialize, secrets: ConnectionSecrets, options?: InvokeOptions) => __TAURI_INVOKE<Connection_Serialize>("create_connection", { connection, secrets }, options),
+	updateConnection: (id: string, connection: ConnectionInput_Deserialize, secrets: ConnectionSecrets, options?: InvokeOptions) => __TAURI_INVOKE<Connection_Serialize>("update_connection", { id, connection, secrets }, options),
 	deleteConnection: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_connection", { id }, options),
 	arrangeConnections: (groups: ConnectionGroup_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<null>("arrange_connections", { groups }, options),
 	getTheme: (options?: InvokeOptions) => __TAURI_INVOKE<Theme>("get_theme", undefined, options),
@@ -128,19 +128,7 @@ export type ConnectionInput_Serialize = {
 	config: ConnectionConfig_Serialize,
 };
 
-export type ConnectionSecrets = ConnectionSecrets_Serialize | ConnectionSecrets_Deserialize;
-
-export type ConnectionSecrets_Deserialize = {
-	fields: { [key in string]: string },
-	sshPassword?: string | null,
-	sshPassphrase?: string | null,
-};
-
-export type ConnectionSecrets_Serialize = {
-	fields: { [key in string]: string },
-	sshPassword: string | null,
-	sshPassphrase: string | null,
-};
+export type ConnectionSecrets = { [key in string]: string };
 
 export type Connection_Deserialize = {
 	id: string,
@@ -275,7 +263,6 @@ export type SshTunnel = {
 	port: number,
 	username: string,
 	auth: SshAuth,
-	saveCredentials: boolean,
 };
 
 export type Theme = "light" | "dark" | "system";

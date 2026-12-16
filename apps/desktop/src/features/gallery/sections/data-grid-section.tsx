@@ -2,7 +2,7 @@ import { DataGrid } from "@/components/data-grid/data-grid.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { GalleryExample } from "@/features/gallery/gallery-example.tsx";
 import { GallerySection } from "@/features/gallery/gallery-section.tsx";
-import { orderColumns } from "@/features/gallery/sections/orders-data.ts";
+import { orderColumns } from "@/features/demo/demo-orders.ts";
 import { OrdersTable } from "@/features/gallery/sections/orders-table.tsx";
 
 export function DataGridSection(): React.JSX.Element {

@@ -18,9 +18,7 @@ import {
   draftFromConnection,
   firstTabWithErrors,
   newDraft,
-  noSavedSecrets,
   parseDraft,
-  savedSecrets,
   type SettingsTab,
 } from "@/features/connection-dialog/connection-draft.ts";
 import { ConnectionSettings } from "@/features/connection-dialog/connection-settings.tsx";
@@ -164,7 +162,7 @@ export function ConnectionWizard({
         <ConnectionSettings
           engine={engine}
           draft={settings.values}
-          saved={editing ? savedSecrets(editing.config) : noSavedSecrets}
+          saved={editing?.config.savedSecrets ?? []}
           errors={errors}
           projects={projects}
           tab={tab}

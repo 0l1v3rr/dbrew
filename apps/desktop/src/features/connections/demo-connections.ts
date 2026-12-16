@@ -6,31 +6,37 @@ import {
   TableIcon,
   TypeIcon,
 } from "lucide-react";
-import type { TreeNode } from "@/components/tree-view/flatten-tree.ts";
 import type {
   ConnectionConfig_Serialize,
   Environment,
   Connection as StoredConnection,
 } from "@/bindings.gen.ts";
 import { toConnection } from "@/features/connections/to-connection.ts";
-import type { Connection, ConnectionLayout, Project } from "@/features/connections/types.ts";
-import { demoSchema } from "@/features/gallery/demo-schema.ts";
+import type {
+  Connection,
+  ConnectionLayout,
+  Project,
+  SchemaNode,
+} from "@/features/connections/types.ts";
+import { demoSchema } from "@/features/demo/demo-schema.ts";
 
-function table(name: string, columns: [name: string, type: string][]): TreeNode {
+function table(name: string, columns: [name: string, type: string][]): SchemaNode {
   return {
     id: name,
     label: name,
+    kind: "table",
     icon: TableIcon,
     children: columns.map(([column, type], index) => ({
       id: `${name}.${column}`,
       label: column,
+      kind: "column",
       detail: type,
       icon: index === 0 ? KeyRoundIcon : type.startsWith("int") ? HashIcon : TypeIcon,
     })),
   };
 }
 
-const analyticsSchema: TreeNode[] = [
+const analyticsSchema: SchemaNode[] = [
   table("events", [
     ["id", "bigint"],
     ["name", "varchar(64)"],
@@ -44,7 +50,7 @@ const analyticsSchema: TreeNode[] = [
   ]),
 ];
 
-const blogSchema: TreeNode[] = [
+const blogSchema: SchemaNode[] = [
   table("posts", [
     ["id", "integer"],
     ["title", "text"],
@@ -56,22 +62,42 @@ const blogSchema: TreeNode[] = [
   ]),
 ];
 
-const cacheKeys: TreeNode[] = [
+const cacheKeys: SchemaNode[] = [
   {
     id: "db0",
     label: "db0",
+    kind: "folder",
     icon: DatabaseIcon,
     children: [
       {
         id: "db0.session",
         label: "session:*",
+        kind: "folder",
         icon: FolderIcon,
         children: [
-          { id: "db0.session.1", label: "session:7f3a", detail: "hash", icon: KeyRoundIcon },
-          { id: "db0.session.2", label: "session:91bc", detail: "hash", icon: KeyRoundIcon },
+          {
+            id: "db0.session.1",
+            label: "session:7f3a",
+            kind: "key",
+            detail: "hash",
+            icon: KeyRoundIcon,
+          },
+          {
+            id: "db0.session.2",
+            label: "session:91bc",
+            kind: "key",
+            detail: "hash",
+            icon: KeyRoundIcon,
+          },
         ],
       },
-      { id: "db0.rate", label: "rate_limit:api", detail: "string", icon: KeyRoundIcon },
+      {
+        id: "db0.rate",
+        label: "rate_limit:api",
+        kind: "key",
+        detail: "string",
+        icon: KeyRoundIcon,
+      },
     ],
   },
 ];
@@ -96,7 +122,7 @@ function demo(
     name?: string;
     environment?: Environment;
   },
-  schema: TreeNode[],
+  schema: SchemaNode[],
 ): Connection {
   return {
     ...toConnection({

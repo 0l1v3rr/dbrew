@@ -1,5 +1,5 @@
 import { PlusIcon } from "lucide-react";
-import { Button } from "@/components/ui/button.tsx";
+import { TooltipIconButton } from "@/components/tooltip-icon-button.tsx";
 import { WorkspaceTab, type WorkspaceTabData } from "@/components/workspace-tabs/workspace-tab.tsx";
 import { cn } from "@/lib/utils.ts";
 
@@ -41,15 +41,9 @@ export function WorkspaceTabs({
         ))}
       </div>
       {onNew && (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="New Query"
-          onClick={onNew}
-          className="m-0.5 self-center"
-        >
+        <TooltipIconButton label="New Query" onClick={onNew} className="m-0.5 self-center">
           <PlusIcon />
-        </Button>
+        </TooltipIconButton>
       )}
     </div>
   );

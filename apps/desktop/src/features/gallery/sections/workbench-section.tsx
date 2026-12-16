@@ -6,7 +6,7 @@ export function WorkbenchSection(): React.JSX.Element {
     <GallerySection
       id="workbench"
       title="Workbench"
-      description="Everything together: projects, environments, schema tree, tabs, editor and results. Pick prod to see the production marking."
+      description="Everything together: connections, schema tree, tabs, editor and results. Pick Shop Production to see the production marking."
     >
       <Workbench />
     </GallerySection>

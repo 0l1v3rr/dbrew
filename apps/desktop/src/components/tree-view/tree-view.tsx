@@ -1,21 +1,25 @@
 import { useMemo, useRef, useState } from "react";
-import { flattenTree, type TreeNode } from "@/components/tree-view/flatten-tree.ts";
+import {
+  flattenTree,
+  type TreeNode,
+  type TreeNodeOf,
+} from "@/components/tree-view/flatten-tree.ts";
 import { TreeViewItem } from "@/components/tree-view/tree-view-item.tsx";
 import { cn } from "@/lib/utils.ts";
 
-export type TreeViewProps = {
-  nodes: TreeNode[];
+export type TreeViewProps<T extends TreeNodeOf<T> = TreeNode> = {
+  nodes: T[];
   label: string;
   selectedId?: string | null;
-  onSelect?: (node: TreeNode) => void;
-  onActivate?: (node: TreeNode) => void;
+  onSelect?: (node: T) => void;
+  onActivate?: (node: T) => void;
   defaultExpandedIds?: string[];
   filter?: string;
-  contextMenu?: (node: TreeNode) => React.ReactNode;
+  contextMenu?: (node: T) => React.ReactNode;
   className?: string;
 };
 
-export function TreeView({
+export function TreeView<T extends TreeNodeOf<T> = TreeNode>({
   nodes,
   label,
   selectedId = null,
@@ -25,7 +29,7 @@ export function TreeView({
   filter = "",
   contextMenu,
   className,
-}: TreeViewProps): React.JSX.Element {
+}: TreeViewProps<T>): React.JSX.Element {
   const [expandedIds, setExpandedIds] = useState(() => new Set(defaultExpandedIds));
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const itemRefs = useRef(new Map<string, HTMLLIElement>());

@@ -12,10 +12,13 @@ pub enum Theme {
     System,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+#[error("unknown theme {0:?}")]
 pub struct UnknownTheme(pub String);
 
 impl Theme {
+    pub const ALL: [Theme; 3] = [Theme::Light, Theme::Dark, Theme::System];
+
     pub const fn as_str(self) -> &'static str {
         match self {
             Theme::Light => "light",
@@ -29,12 +32,10 @@ impl FromStr for Theme {
     type Err = UnknownTheme;
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
-        match value {
-            "light" => Ok(Theme::Light),
-            "dark" => Ok(Theme::Dark),
-            "system" => Ok(Theme::System),
-            other => Err(UnknownTheme(other.to_owned())),
-        }
+        Theme::ALL
+            .into_iter()
+            .find(|theme| theme.as_str() == value)
+            .ok_or_else(|| UnknownTheme(value.to_owned()))
     }
 }
 
@@ -44,7 +45,7 @@ mod tests {
 
     #[test]
     fn round_trips_every_theme_through_its_name() {
-        for theme in [Theme::Light, Theme::Dark, Theme::System] {
+        for theme in Theme::ALL {
             assert_eq!(theme.as_str().parse(), Ok(theme));
         }
     }
@@ -58,7 +59,10 @@ mod tests {
     }
 
     #[test]
-    fn serializes_like_its_name() {
-        assert_eq!(serde_json::to_string(&Theme::System).unwrap(), "\"system\"");
+    fn serializes_every_theme_as_its_name() {
+        for theme in Theme::ALL {
+            let json = serde_json::to_string(&theme).unwrap();
+            assert_eq!(json, format!("\"{}\"", theme.as_str()));
+        }
     }
 }

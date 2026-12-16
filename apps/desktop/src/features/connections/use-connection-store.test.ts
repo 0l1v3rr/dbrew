@@ -91,7 +91,7 @@ describe("useConnectionStore", () => {
     expect(result.current.connections.get("c1")).toMatchObject({
       host: "localhost:54320",
       database: "shop",
-      environment: { kind: "development", label: "dev" },
+      environment: "development",
     });
   });
 
@@ -103,7 +103,7 @@ describe("useConnectionStore", () => {
       create_connection: createConnection,
     });
     const result = await renderStore();
-    const secrets = { fields: { password: "secret" }, sshPassword: null, sshPassphrase: null };
+    const secrets = { password: "secret" };
 
     await act(async () => {
       await result.current.createConnection(input, secrets);
@@ -144,7 +144,7 @@ describe("useConnectionStore", () => {
       update_connection: updateConnection,
     });
     const result = await renderStore();
-    const secrets = { fields: {}, sshPassword: null, sshPassphrase: null };
+    const secrets = {};
     const edited = { ...input, name: "Renamed" };
 
     await act(async () => {

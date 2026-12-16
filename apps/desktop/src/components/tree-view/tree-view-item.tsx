@@ -1,10 +1,6 @@
 import { ChevronRightIcon } from "lucide-react";
 import type { VisibleTreeNode } from "@/components/tree-view/flatten-tree.ts";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu.tsx";
+import { OptionalContextMenu } from "@/components/optional-context-menu.tsx";
 import { cn } from "@/lib/utils.ts";
 
 export type TreeViewItemProps = {
@@ -74,14 +70,5 @@ export function TreeViewItem({
     </li>
   );
 
-  if (!contextMenu) {
-    return row;
-  }
-
-  return (
-    <ContextMenu>
-      <ContextMenuTrigger render={row} />
-      <ContextMenuContent className="min-w-48">{contextMenu}</ContextMenuContent>
-    </ContextMenu>
-  );
+  return <OptionalContextMenu trigger={row} menu={contextMenu} />;
 }

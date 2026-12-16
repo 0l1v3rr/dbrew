@@ -1,18 +1,13 @@
-import type { ConnectionConfig, Engine, Project_Serialize } from "@/bindings.gen.ts";
-import type { EnvironmentKind } from "@/components/environment-badge.tsx";
+import type { ConnectionConfig, Engine, Environment, Project_Serialize } from "@/bindings.gen.ts";
 import type { TreeNode } from "@/components/tree-view/flatten-tree.ts";
 
 export const UNGROUPED = "ungrouped";
 
-export type Environment = {
-  kind: EnvironmentKind;
-  label: string;
-};
+export type SchemaNodeKind = "folder" | "table" | "view" | "function" | "column" | "key";
 
-export const environmentLabels: Record<EnvironmentKind, string> = {
-  development: "dev",
-  testing: "test",
-  production: "prod",
+export type SchemaNode = Omit<TreeNode, "children"> & {
+  kind: SchemaNodeKind;
+  children?: SchemaNode[];
 };
 
 export type Connection = {
@@ -23,7 +18,7 @@ export type Connection = {
   database: string;
   environment?: Environment;
   config: ConnectionConfig;
-  schema: TreeNode[];
+  schema: SchemaNode[];
 };
 
 export type Project = Project_Serialize;

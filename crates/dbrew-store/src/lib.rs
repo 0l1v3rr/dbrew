@@ -2,9 +2,15 @@ use std::path::Path;
 use std::str::FromStr;
 use std::sync::Arc;
 
-use dbrew_core::{InvalidConnection, Theme};
+use dbrew_core::{EmptyProjectName, InvalidConnection, Theme};
 use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
+
+macro_rules! next_position {
+    ($rows:literal) => {
+        concat!("(SELECT COALESCE(MAX(position), -1) + 1 FROM ", $rows, ")")
+    };
+}
 
 mod connections;
 mod projects;
@@ -24,16 +30,26 @@ pub enum StoreError {
     Migration(#[from] sqlx::migrate::MigrateError),
     #[error("stored setting {key} has an unknown value {value:?}")]
     InvalidSetting { key: &'static str, value: String },
-    #[error("{0}")]
+    #[error(transparent)]
     InvalidConnection(#[from] InvalidConnection),
+    #[error(transparent)]
+    InvalidProject(#[from] EmptyProjectName),
     #[error("connection {0} does not exist")]
     ConnectionNotFound(String),
-    #[error("stored connection {id} cannot be read: {message}")]
-    CorruptConnection { id: String, message: String },
+    #[error("project {0} does not exist")]
+    ProjectNotFound(String),
+    #[error("stored connection {id} cannot be read: {source}")]
+    CorruptConnection {
+        id: String,
+        #[source]
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
     #[error("could not serialize the connection: {0}")]
-    Serialize(String),
+    Serialize(#[source] serde_json::Error),
     #[error(transparent)]
     Secret(#[from] SecretError),
+    #[error("the keychain task failed: {0}")]
+    SecretTask(#[from] tokio::task::JoinError),
 }
 
 #[derive(Clone)]
@@ -120,6 +136,12 @@ mod tests {
         (store, secrets)
     }
 
+    pub(crate) async fn locked_store() -> Store {
+        Store::in_memory(Arc::new(secrets::tests::LockedKeychain))
+            .await
+            .unwrap()
+    }
+
     pub(crate) fn server_config() -> ConnectionConfig {
         ConnectionConfig {
             endpoint: Endpoint::Server(ServerEndpoint {
@@ -132,7 +154,7 @@ mod tests {
                 ("database".to_owned(), FieldValue::Text("shop".to_owned())),
                 ("user".to_owned(), FieldValue::Text("dbrew".to_owned())),
             ]),
-            saved_secrets: vec!["password".to_owned()],
+            saved_secrets: ["password".to_owned()].into(),
         }
     }
 
