@@ -1,7 +1,7 @@
 import { isTauri } from "@tauri-apps/api/core";
 import {
   commands,
-  type ConnectionSecrets_Deserialize,
+  type ConnectionSecrets,
   type ConnectionInput_Deserialize,
 } from "@/bindings.gen.ts";
 import {
@@ -18,7 +18,7 @@ import {
 } from "@/features/connections/types.ts";
 
 export type ConnectionInput = ConnectionInput_Deserialize;
-export type ConnectionSecrets = ConnectionSecrets_Deserialize;
+export type { ConnectionSecrets };
 
 export type Workspace = {
   projects: Project[];

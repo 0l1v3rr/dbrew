@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { usePanelRef } from "react-resizable-panels";
 import { MainPanel, type TableTab } from "@/app/main-panel.tsx";
+import type { TabsState } from "@/components/workspace-tabs/tab-actions.ts";
 import {
   ResizableHandle,
   ResizablePanel,
@@ -23,10 +24,9 @@ export function AppShell(): React.JSX.Element {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [settingsPage, setSettingsPage] = useState<SettingsPageId | null>(null);
   const [activeConnectionId, setActiveConnectionId] = useState<string | null>("shop-dev");
-  const [tabs, setTabs] = useState<TableTab[]>([]);
-  const [activeTabId, setActiveTabId] = useState<string | null>(null);
+  const [tabs, setTabs] = useState<TabsState<TableTab>>({ tabs: [], activeId: null });
 
-  const activeTab = tabs.find((tab) => tab.id === activeTabId);
+  const activeTab = tabs.tabs.find((tab) => tab.id === tabs.activeId);
   const connectionId = activeTab?.connectionId ?? activeConnectionId;
   const connection = connectionId ? store.connections.get(connectionId) : undefined;
   const project = store.projects.find((entry) =>
@@ -71,14 +71,16 @@ export function AppShell(): React.JSX.Element {
             }}
             onOpenNode={(next, node) => {
               const id = `${next.id}:${node.id}`;
-              if (!tabs.some((tab) => tab.id === id)) {
-                setTabs([
-                  ...tabs,
-                  { id, title: node.label, connectionId: next.id, nodeId: node.id },
-                ]);
-              }
+              setTabs((current) => ({
+                tabs: current.tabs.some((tab) => tab.id === id)
+                  ? current.tabs
+                  : [
+                      ...current.tabs,
+                      { id, title: node.label, connectionId: next.id, nodeId: node.id },
+                    ],
+                activeId: id,
+              }));
               setActiveConnectionId(next.id);
-              setActiveTabId(id);
             }}
             onOpenSettings={() => {
               setSettingsPage("general");
@@ -99,19 +101,11 @@ export function AppShell(): React.JSX.Element {
         <ResizablePanel minSize={480}>
           <MainPanel
             tabs={tabs}
-            activeTabId={activeTabId}
             connection={connection}
             project={project}
             sidebarCollapsed={sidebarCollapsed}
             onExpandSidebar={toggleSidebar}
-            onActivateTab={setActiveTabId}
-            onCloseTab={(id) => {
-              const next = tabs.filter((tab) => tab.id !== id);
-              setTabs(next);
-              if (id === activeTabId) {
-                setActiveTabId(next.at(-1)?.id ?? null);
-              }
-            }}
+            onTabsChange={setTabs}
           />
         </ResizablePanel>
       </ResizablePanelGroup>

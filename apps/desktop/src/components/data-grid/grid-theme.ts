@@ -1,7 +1,6 @@
 import type { Theme } from "@glideapps/glide-data-grid";
 import type { CellStyles } from "@/components/data-grid/grid-cell.ts";
-
-export type Rgba = readonly [number, number, number, number];
+import type { Rgba } from "@/lib/theme-tokens.ts";
 
 export type GridTheme = {
   theme: Partial<Theme>;

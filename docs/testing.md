@@ -27,7 +27,8 @@ does, not how it does it.
   small factory.
 - **Mock only the boundary.** In the UI, mock Tauri commands with `mockCommands()` from
   `src/test/tauri.ts`, never our own modules. In Rust, test the core directly; use real test
-  databases for driver code instead of mocks.
+  databases for driver code instead of mocks. The keychain is the store's boundary: store tests use
+  `MemorySecrets`, or `LockedKeychain` (every call fails) to check what happens when it fails.
 - **Bugs get a failing test first,** then the fix.
 - **Table-driven** where several inputs share one rule (Rust: loop over cases; Vitest: `it.each`).
 - **Fast.** Unit and component tests take seconds. Slow tests get their own command.

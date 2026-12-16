@@ -1,25 +1,8 @@
-import {
-  BracesIcon,
-  CalendarIcon,
-  FingerprintIcon,
-  HashIcon,
-  KeyRoundIcon,
-  ToggleLeftIcon,
-  TypeIcon,
-} from "lucide-react";
-import type { ColumnType, DataGridColumn } from "@/components/data-grid/types.ts";
+import { columnIcon } from "@/components/data-grid/column-icons.ts";
+import type { DataGridColumn } from "@/components/data-grid/types.ts";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
 import { Spinner } from "@/components/ui/spinner.tsx";
 import { cn } from "@/lib/utils.ts";
-
-const typeIcons: Record<ColumnType, React.ComponentType<{ className?: string }>> = {
-  text: TypeIcon,
-  number: HashIcon,
-  boolean: ToggleLeftIcon,
-  json: BracesIcon,
-  datetime: CalendarIcon,
-  uuid: FingerprintIcon,
-};
 
 const barWidths = [72, 48, 86, 60, 38, 66, 54, 80];
 
@@ -43,7 +26,7 @@ export function DataGridLoading({
       <div className="flex h-8 border-b bg-muted/40">
         <div className="w-11 shrink-0 border-r" />
         {columns.map((column) => {
-          const Icon = column.primaryKey ? KeyRoundIcon : typeIcons[column.type];
+          const Icon = columnIcon(column);
           return (
             <div
               key={column.id}

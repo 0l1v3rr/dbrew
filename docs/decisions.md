@@ -132,8 +132,13 @@ opt-in button on 2026-12-16; today the button is UI only.
 name, engine, environment) is a column; everything about how to reach the database (host, port,
 database, user, SSH tunnel, later SSL) is the `config` JSON column, serialized from
 `ConnectionConfig` in `dbrew-core`. Passwords, SSH passwords and key passphrases go to the OS
-keychain under `app.dbrew.desktop`, key `connection/<id>/<kind>`, and only when the user ticks
-Save. When editing, an empty secret keeps the saved one and unticking Save deletes it. Rules that
+keychain under `app.dbrew.desktop`, key `connection/<id>/<name>`, and only when the user ticks
+Save. When editing, an empty secret keeps the saved one and unticking Save deletes it. The store
+touches only the names a connection saves (D-030) and calls the keychain off the async runtime
+(`spawn_blocking`), never inside an open SQLite write transaction. Order on failure: create and
+edit write the secrets first and the row after (a failed row write removes the secrets it added);
+deletes commit the rows first and remove their secrets after, so a failure leaves at most an
+orphan keychain entry, never a row that claims a secret the keychain lacks. Rules that
 keep old data loading in new versions: new config fields are `Option` or have
 `#[serde(default)]`; fields and enum variants are never renamed or removed; a change that cannot
 follow these rules ships a SQL migration that rewrites the old rows. A test reads rows in the
@@ -159,10 +164,11 @@ ssh }` and `Endpoint::File { path }`, and the SSH tunnel. Later ones (connection
 - **Stored config:** `{ endpoint, authMethod, values, savedSecrets }`. `values` is a typed map
   (`FieldValue`: bool, number, text) of the non-secret fields of the engine and the chosen method.
   Secret fields never enter it: their values go to the keychain under
-  `connection/<id>/<field key>` when the key is in `savedSecrets` (SSH keeps `ssh-password` and
-  `ssh-passphrase`). Rust validates the config against the spec on every save (unknown keys,
-  types, ranges, options, required, secrets in the settings), and the UI builds its Zod checks
-  from the same spec. Drivers will read the map into their own typed settings.
+  `connection/<id>/<name>` when the name is in `savedSecrets`, a set that is the one way to say
+  "save this secret": secret field keys of the engine and the chosen method, plus `ssh-password`
+  or `ssh-passphrase` for the chosen SSH method. Rust validates the config against the spec on
+  every save (unknown keys, types, ranges, options, required, secrets in the settings, saved
+  names), and the UI builds its Zod checks from the same spec. Drivers will read the map into their own typed settings.
 - **Stored names are forever:** field keys, auth method ids and choice values are never renamed or
   removed; D-028's rules apply to them too.
 - **UI:** `ConnectionField` renders any field, so the dialog never names an engine. The specs reach

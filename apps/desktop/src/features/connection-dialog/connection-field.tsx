@@ -1,14 +1,8 @@
 import type { Field } from "@/bindings.gen.ts";
 import { SecretField } from "@/components/secret-field.tsx";
 import { SelectField } from "@/components/select-field.tsx";
+import { SwitchField } from "@/components/switch-field.tsx";
 import { TextField } from "@/components/text-field.tsx";
-import {
-  FieldContent,
-  FieldDescription,
-  FieldLabel,
-  Field as FieldRow,
-} from "@/components/ui/field.tsx";
-import { Switch } from "@/components/ui/switch.tsx";
 import { type FieldDraft, secretHint } from "@/features/connection-dialog/connection-draft.ts";
 import { PathField } from "@/features/connection-dialog/path-field.tsx";
 
@@ -64,13 +58,12 @@ export function ConnectionField({
       return <SelectField {...common} items={kind.options} triggerClassName="sm:w-56" />;
     case "toggle":
       return (
-        <FieldRow orientation="horizontal">
-          <FieldContent>
-            <FieldLabel htmlFor={id}>{field.label}</FieldLabel>
-            {field.hint && <FieldDescription>{field.hint}</FieldDescription>}
-          </FieldContent>
-          <Switch id={id} checked={value === true} onCheckedChange={onValueChange} />
-        </FieldRow>
+        <SwitchField
+          label={field.label}
+          description={field.hint ?? undefined}
+          checked={value === true}
+          onCheckedChange={onValueChange}
+        />
       );
     case "secret": {
       const save = secret?.save ?? true;

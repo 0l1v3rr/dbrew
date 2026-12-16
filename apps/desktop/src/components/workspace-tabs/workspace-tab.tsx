@@ -1,9 +1,5 @@
 import { XIcon } from "lucide-react";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu.tsx";
+import { OptionalContextMenu } from "@/components/optional-context-menu.tsx";
 import { cn } from "@/lib/utils.ts";
 
 export type WorkspaceTabData = {
@@ -74,14 +70,5 @@ export function WorkspaceTab({
     </div>
   );
 
-  if (!contextMenu) {
-    return tabElement;
-  }
-
-  return (
-    <ContextMenu>
-      <ContextMenuTrigger render={tabElement} />
-      <ContextMenuContent className="min-w-48">{contextMenu}</ContextMenuContent>
-    </ContextMenu>
-  );
+  return <OptionalContextMenu trigger={tabElement} menu={contextMenu} />;
 }

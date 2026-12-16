@@ -2,7 +2,7 @@ import { PlugIcon, PlusIcon } from "lucide-react";
 import type { Engine } from "@/bindings.gen.ts";
 import { EngineIcon } from "@/components/engine-icon.tsx";
 import { Shortcut } from "@/components/shortcut.tsx";
-import { Button } from "@/components/ui/button.tsx";
+import { TooltipIconButton } from "@/components/tooltip-icon-button.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,7 +13,6 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu.tsx";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx";
 import { useEngines } from "@/features/engines/use-engines.ts";
 
 function PlugPlusIcon(): React.JSX.Element {
@@ -37,25 +36,13 @@ export function NewConnectionMenu({ onSelect }: NewConnectionMenuProps): React.J
 
   return (
     <DropdownMenu>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="New Connection"
-                  className="text-muted-foreground"
-                />
-              }
-            />
-          }
-        >
-          <PlugPlusIcon />
-        </TooltipTrigger>
-        <TooltipContent>New connection</TooltipContent>
-      </Tooltip>
+      <DropdownMenuTrigger
+        render={
+          <TooltipIconButton label="New Connection" size="icon" className="text-muted-foreground" />
+        }
+      >
+        <PlugPlusIcon />
+      </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuGroup>
           {engines.length > 0 ? (

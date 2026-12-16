@@ -8,6 +8,7 @@ import "monaco-editor/languages/definitions/sql/register";
 import "monaco-editor/languages/features/json/register";
 import EditorWorker from "monaco-editor/editor/editor.worker?worker";
 import JsonWorker from "monaco-editor/languages/features/json/json.worker?worker";
+import { isDarkTheme, readTokenColor, subscribeTheme } from "@/lib/theme-tokens.ts";
 
 export { monaco };
 
@@ -54,32 +55,10 @@ self.MonacoEnvironment = {
 
 loader.config({ monaco });
 
-let canvasContext: CanvasRenderingContext2D | null = null;
-
-function toHex(color: string, alpha: number): string {
-  canvasContext ??= document.createElement("canvas").getContext("2d", {
-    willReadFrequently: true,
-  });
-
-  if (!canvasContext) {
-    return "#00000000";
-  }
-
-  canvasContext.globalCompositeOperation = "copy";
-  canvasContext.fillStyle = color;
-  canvasContext.fillRect(0, 0, 1, 1);
-  const [red = 0, green = 0, blue = 0, opacity = 0] = canvasContext.getImageData(0, 0, 1, 1).data;
-  const channels = [red, green, blue, Math.round(opacity * alpha)];
-
+function readToken(name: string, alpha = 1): string {
+  const [red, green, blue, opacity] = readTokenColor(name);
+  const channels = [red, green, blue, Math.round(opacity * 255 * alpha)];
   return `#${channels.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
-}
-
-function readToken(styles: CSSStyleDeclaration, name: string, alpha = 1): string {
-  return toHex(styles.getPropertyValue(`--${name}`).trim(), alpha);
-}
-
-function isDark(): boolean {
-  return document.documentElement.classList.contains("dark");
 }
 
 const syntaxRules: [token: string, color: string, fontStyle?: string][] = [
@@ -96,10 +75,8 @@ const syntaxRules: [token: string, color: string, fontStyle?: string][] = [
 ];
 
 export function defineEditorTheme(): void {
-  const styles = getComputedStyle(document.documentElement);
-  const token = (name: string, alpha?: number): string => readToken(styles, name, alpha);
-  const rule = (name: string): string => token(name).slice(1, 7);
-  const dark = isDark();
+  const rule = (name: string): string => readToken(name).slice(1, 7);
+  const dark = isDarkTheme();
 
   monaco.editor.defineTheme(editorTheme, {
     base: dark ? "vs-dark" : "vs",
@@ -119,54 +96,54 @@ export function defineEditorTheme(): void {
       { token: "keyword.json", foreground: rule("syntax-number") },
     ],
     colors: {
-      "editor.background": token("background"),
-      "editor.foreground": token("syntax-plain"),
-      "editorGutter.background": token("background"),
-      "editorLineNumber.foreground": token("muted-foreground", 0.5),
-      "editorLineNumber.activeForeground": token("foreground"),
-      "editor.lineHighlightBackground": token("muted", 0.5),
+      "editor.background": readToken("background"),
+      "editor.foreground": readToken("syntax-plain"),
+      "editorGutter.background": readToken("background"),
+      "editorLineNumber.foreground": readToken("muted-foreground", 0.5),
+      "editorLineNumber.activeForeground": readToken("foreground"),
+      "editor.lineHighlightBackground": readToken("muted", 0.5),
       "editor.lineHighlightBorder": "#00000000",
-      "editor.selectionBackground": token("chart-2", 0.3),
-      "editor.inactiveSelectionBackground": token("chart-2", 0.15),
-      "editor.selectionHighlightBackground": token("chart-2", 0.12),
-      "editor.wordHighlightBackground": token("chart-2", 0.12),
-      "editor.findMatchBackground": token("warning", 0.35),
-      "editor.findMatchHighlightBackground": token("warning", 0.18),
-      "editorCursor.foreground": token("syntax-function"),
-      "editorBracketMatch.background": token("chart-2", 0.15),
+      "editor.selectionBackground": readToken("chart-2", 0.3),
+      "editor.inactiveSelectionBackground": readToken("chart-2", 0.15),
+      "editor.selectionHighlightBackground": readToken("chart-2", 0.12),
+      "editor.wordHighlightBackground": readToken("chart-2", 0.12),
+      "editor.findMatchBackground": readToken("warning", 0.35),
+      "editor.findMatchHighlightBackground": readToken("warning", 0.18),
+      "editorCursor.foreground": readToken("syntax-function"),
+      "editorBracketMatch.background": readToken("chart-2", 0.15),
       "editorBracketMatch.border": "#00000000",
-      "editorWhitespace.foreground": token("muted-foreground", 0.3),
-      "editorWidget.background": token("popover"),
-      "editorWidget.foreground": token("popover-foreground"),
-      "editorWidget.border": token("border"),
-      "editorHoverWidget.background": token("popover"),
-      "editorHoverWidget.border": token("border"),
-      "editorSuggestWidget.background": token("popover"),
-      "editorSuggestWidget.border": token("border"),
-      "editorSuggestWidget.foreground": token("popover-foreground"),
-      "editorSuggestWidget.selectedBackground": token("accent"),
-      "editorSuggestWidget.selectedForeground": token("accent-foreground"),
-      "editorSuggestWidget.highlightForeground": token("chart-2"),
-      "editorSuggestWidget.focusHighlightForeground": token("chart-2"),
-      "input.background": token("background"),
-      "input.border": token("input"),
-      focusBorder: token("ring"),
-      "scrollbarSlider.background": token("muted-foreground", 0.2),
-      "scrollbarSlider.hoverBackground": token("muted-foreground", 0.3),
-      "scrollbarSlider.activeBackground": token("muted-foreground", 0.4),
-      "diffEditor.insertedTextBackground": token("success", 0.15),
-      "diffEditor.removedTextBackground": token("destructive", 0.15),
-      "diffEditor.insertedLineBackground": token("success", 0.08),
-      "diffEditor.removedLineBackground": token("destructive", 0.08),
-      "diffEditor.diagonalFill": token("border"),
+      "editorWhitespace.foreground": readToken("muted-foreground", 0.3),
+      "editorWidget.background": readToken("popover"),
+      "editorWidget.foreground": readToken("popover-foreground"),
+      "editorWidget.border": readToken("border"),
+      "editorHoverWidget.background": readToken("popover"),
+      "editorHoverWidget.border": readToken("border"),
+      "editorSuggestWidget.background": readToken("popover"),
+      "editorSuggestWidget.border": readToken("border"),
+      "editorSuggestWidget.foreground": readToken("popover-foreground"),
+      "editorSuggestWidget.selectedBackground": readToken("accent"),
+      "editorSuggestWidget.selectedForeground": readToken("accent-foreground"),
+      "editorSuggestWidget.highlightForeground": readToken("chart-2"),
+      "editorSuggestWidget.focusHighlightForeground": readToken("chart-2"),
+      "input.background": readToken("background"),
+      "input.border": readToken("input"),
+      focusBorder: readToken("ring"),
+      "scrollbarSlider.background": readToken("muted-foreground", 0.2),
+      "scrollbarSlider.hoverBackground": readToken("muted-foreground", 0.3),
+      "scrollbarSlider.activeBackground": readToken("muted-foreground", 0.4),
+      "diffEditor.insertedTextBackground": readToken("success", 0.15),
+      "diffEditor.removedTextBackground": readToken("destructive", 0.15),
+      "diffEditor.insertedLineBackground": readToken("success", 0.08),
+      "diffEditor.removedLineBackground": readToken("destructive", 0.08),
+      "diffEditor.diagonalFill": readToken("border"),
     },
   });
 }
 
-new MutationObserver(() => {
+subscribeTheme(() => {
   defineEditorTheme();
   monaco.editor.setTheme(editorTheme);
-}).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+});
 
 void document.fonts.load(`13px ${editorFont.fontFamily ?? "monospace"}`).then(() => {
   monaco.editor.remeasureFonts();

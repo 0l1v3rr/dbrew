@@ -14,7 +14,7 @@ import {
 } from "@glideapps/glide-data-grid";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { fromEditedCell, isValidCellText, toGridCell } from "@/components/data-grid/grid-cell.ts";
-import { headerIconName, headerIcons } from "@/components/data-grid/header-icons.ts";
+import { headerIconName, headerIcons } from "@/components/data-grid/column-icons.ts";
 import {
   emptyPendingChanges,
   isCellEdited,
@@ -167,7 +167,7 @@ export function DataGrid({
         id: column.id,
         title: column.title,
         width: widths[column.id] ?? column.width ?? defaultWidths[column.type],
-        icon: headerIconName(column.primaryKey ? "primaryKey" : column.type),
+        icon: headerIconName(column),
       })),
     [columns, widths],
   );

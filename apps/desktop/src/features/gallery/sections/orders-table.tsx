@@ -31,13 +31,9 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { ScrollArea } from "@/components/ui/scroll-area.tsx";
 import { Separator } from "@/components/ui/separator.tsx";
 import { toast } from "@/components/ui/toast.tsx";
+import { StatusBar } from "@/components/status-bar.tsx";
 import { Toggle } from "@/components/ui/toggle.tsx";
-import {
-  filterRows,
-  generateOrders,
-  orderColumns,
-  sortRows,
-} from "@/features/gallery/sections/orders-data.ts";
+import { filterRows, generateOrders, orderColumns, sortRows } from "@/features/demo/demo-orders.ts";
 
 const rowCount = 100_000;
 
@@ -228,7 +224,7 @@ export function OrdersTable(): React.JSX.Element {
           </aside>
         )}
       </div>
-      <footer className="flex h-7 items-center gap-4 border-t px-3 text-xs text-muted-foreground tabular-nums">
+      <StatusBar>
         <span>
           {rows.length.toLocaleString()} of {result.rows.length.toLocaleString()} rows
         </span>
@@ -244,7 +240,7 @@ export function OrdersTable(): React.JSX.Element {
           </span>
         )}
         <span className="ml-auto">Query {result.milliseconds} ms</span>
-      </footer>
+      </StatusBar>
       <AlertDialog open={reviewOpen} onOpenChange={setReviewOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

@@ -728,13 +728,13 @@
         <pre class="tree"><span class="k">ConnectionConfig</span>
 ├─ endpoint      <span class="c">typed, the app handles it</span>
 │  ├─ <span class="t">server</span>: host, port, ssh?
-│  │           <span class="c">ssh: host, port, user, auth, saveCredentials</span>
+│  │           <span class="c">ssh: host, port, user, auth</span>
 │  └─ <span class="t">file</span>:   path
 ├─ authMethod    <span class="t">"password"</span> <span class="c">| null when the engine has none</span>
 ├─ values        <span class="c">generic map, key to FieldValue</span>
 │  └─ <span class="t">{ "database": 2, "user": "app" }</span>
 │                <span class="c">FieldValue = bool | number | text</span>
-└─ savedSecrets  <span class="s">["password"]</span> <span class="c">secret keys kept in the keychain</span>
+└─ savedSecrets  <span class="s">["password"]</span> <span class="c">secrets kept in the keychain, SSH included</span>
 
 <span class="c">Columns beside it: id, project_id, position,
 name, engine, environment, created_at</span></pre>
@@ -865,16 +865,20 @@ connection/&lt;id&gt;/ssh-passphrase  <span class="muted">SSH tunnel, key passph
         <span class="tag secret">Rules</span>
         <ul class="plain">
           <li>
-            A secret is written only when its key is in <code>savedSecrets</code> (Save ticked).
+            A secret is written only when its name is in <code>savedSecrets</code> (Save ticked): a
+            secret field of the engine and chosen method, or the SSH secret of the chosen SSH method
+            (<code>ssh-password</code> or <code>ssh-passphrase</code>).
           </li>
           <li>When editing, an empty secret keeps the saved one; unticking Save deletes it.</li>
           <li>
-            Deleting a connection removes every secret name any engine declares, so nothing is left
-            behind (<code>secret_names()</code>).
+            The keychain is only touched for names the connection saves: deleting a connection or
+            its project removes the names in its stored <code>savedSecrets</code>, and an edit
+            removes the names the old config saved and the new one no longer does.
           </li>
           <li>
-            <code>ConnectionSecrets</code> travels over IPC beside the input and has no
-            <code>Debug</code>, so it cannot end up in a log.
+            <code>ConnectionSecrets</code> is one map from secret name to value (field keys plus
+            <code>ssh-password</code> and <code>ssh-passphrase</code>). It travels over IPC beside
+            the input and has no <code>Debug</code>, so it cannot end up in a log.
           </li>
           <li>Because <code>values</code> holds no secrets, the MCP server can show it as is.</li>
         </ul>
@@ -1174,7 +1178,6 @@ const MARIADB: EngineSpec = EngineSpec {
               port: 22,
               username: "deploy",
               auth: { method: "agent" },
-              saveCredentials: true,
             },
           },
           authMethod: "password",

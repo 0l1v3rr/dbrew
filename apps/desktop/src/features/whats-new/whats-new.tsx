@@ -1,4 +1,5 @@
-import { changeLabels, type Release } from "@/features/whats-new/changelog.ts";
+import { ChangeList } from "@/features/whats-new/change-list.tsx";
+import type { Release } from "@/features/whats-new/changelog.ts";
 
 export type WhatsNewProps = {
   release: Release;
@@ -14,16 +15,7 @@ export function WhatsNew({ release }: WhatsNewProps): React.JSX.Element {
         </time>
       </header>
       <p className="mb-3 text-sm text-muted-foreground">{release.title}</p>
-      <ul className="space-y-1.5 text-sm">
-        {release.changes.map((change) => (
-          <li key={change.text} className="flex gap-2">
-            <span className="w-16 shrink-0 font-medium text-muted-foreground">
-              {changeLabels[change.type]}
-            </span>
-            <span>{change.text}</span>
-          </li>
-        ))}
-      </ul>
+      <ChangeList changes={release.changes} />
     </section>
   );
 }

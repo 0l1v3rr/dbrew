@@ -1,7 +1,6 @@
 import { DownloadIcon, ImageUpIcon, Trash2Icon, Undo2Icon } from "lucide-react";
 import { useRef, useState } from "react";
-import { EngineIcon } from "@/components/engine-icon.tsx";
-import { EnvironmentBadge } from "@/components/environment-badge.tsx";
+import { ConnectionSummary } from "@/components/connection-summary.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { toast } from "@/components/ui/toast.tsx";
@@ -25,6 +24,7 @@ export function ProjectSettings({
   onDeleted,
 }: ProjectSettingsProps): React.JSX.Element {
   const [deleting, setDeleting] = useState(false);
+  const [name, setName] = useState(project.name);
   const fileInput = useRef<HTMLInputElement>(null);
   const connections = (store.layout[project.id] ?? []).flatMap((id) => {
     const connection = store.connections.get(id);
@@ -37,10 +37,14 @@ export function ProjectSettings({
         <SettingsRow title="Name" description="Shown in the sidebar and in project pickers.">
           <Input
             aria-label="Project name"
-            value={project.name}
+            value={name}
             className="w-64"
             onChange={(event) => {
-              store.updateProject(project.id, { name: event.target.value });
+              setName(event.target.value);
+              const trimmed = event.target.value.trim();
+              if (trimmed) {
+                store.updateProject(project.id, { name: trimmed });
+              }
             }}
           />
         </SettingsRow>
@@ -128,21 +132,13 @@ export function ProjectSettings({
           />
         ) : (
           connections.map((connection) => (
-            <div key={connection.id} className="flex items-center gap-3 px-4 py-2.5">
-              <EngineIcon engine={connection.engine} />
-              <span className="flex min-w-0 flex-col">
-                <span className="truncate text-sm font-medium">{connectionName(connection)}</span>
-                <span className="truncate font-mono text-xs text-muted-foreground">
-                  {connection.host}
-                </span>
-              </span>
-              {connection.environment && (
-                <EnvironmentBadge
-                  kind={connection.environment.kind}
-                  label={connection.environment.label}
-                  className="ml-auto"
-                />
-              )}
+            <div key={connection.id} className="flex px-4 py-2.5">
+              <ConnectionSummary
+                engine={connection.engine}
+                name={connectionName(connection)}
+                host={connection.host}
+                environment={connection.environment}
+              />
             </div>
           ))
         )}

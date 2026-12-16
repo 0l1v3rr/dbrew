@@ -1,28 +1,9 @@
 import { useEffect, useState } from "react";
-import { buildGridTheme, type GridTheme, type Rgba } from "@/components/data-grid/grid-theme.ts";
-
-function createTokenReader(): (token: string) => Rgba {
-  const styles = getComputedStyle(document.documentElement);
-  const canvas = document.createElement("canvas");
-  canvas.width = 1;
-  canvas.height = 1;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-
-  return (token) => {
-    if (!context) {
-      return [0, 0, 0, 1];
-    }
-
-    context.clearRect(0, 0, 1, 1);
-    context.fillStyle = styles.getPropertyValue(`--${token}`).trim() || "#000";
-    context.fillRect(0, 0, 1, 1);
-    const [r = 0, g = 0, b = 0, a = 255] = context.getImageData(0, 0, 1, 1).data;
-    return [r, g, b, a / 255];
-  };
-}
+import { buildGridTheme, type GridTheme } from "@/components/data-grid/grid-theme.ts";
+import { readTokenColor, subscribeTheme } from "@/lib/theme-tokens.ts";
 
 function readGridTheme(): GridTheme {
-  return buildGridTheme(createTokenReader());
+  return buildGridTheme(readTokenColor);
 }
 
 export function useGridTheme(): GridTheme {
@@ -32,8 +13,7 @@ export function useGridTheme(): GridTheme {
     const refresh = (): void => {
       setTheme(readGridTheme());
     };
-    const observer = new MutationObserver(refresh);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    const unsubscribe = subscribeTheme(refresh);
 
     let active = true;
     void Promise.all([
@@ -47,7 +27,7 @@ export function useGridTheme(): GridTheme {
 
     return () => {
       active = false;
-      observer.disconnect();
+      unsubscribe();
     };
   }, []);
 

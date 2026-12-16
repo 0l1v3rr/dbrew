@@ -1,51 +1,12 @@
-import {
-  ClockIcon,
-  CopyIcon,
-  FileCodeIcon,
-  KeyRoundIcon,
-  LinkIcon,
-  MoreHorizontalIcon,
-  PencilIcon,
-  PlugIcon,
-  Trash2Icon,
-} from "lucide-react";
-import type { Engine } from "@/bindings.gen.ts";
-import { EngineIcon } from "@/components/engine-icon.tsx";
-import { EnvironmentBadge, type EnvironmentKind } from "@/components/environment-badge.tsx";
+import { ClockIcon, FileCodeIcon, KeyRoundIcon, LinkIcon } from "lucide-react";
+import { ConnectionSummary } from "@/components/connection-summary.tsx";
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion.tsx";
-import { Avatar, AvatarFallback, AvatarGroup } from "@/components/ui/avatar.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
-import { Button } from "@/components/ui/button.tsx";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card.tsx";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuGroup,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu.tsx";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu.tsx";
 import {
   Item,
   ItemContent,
@@ -63,46 +24,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table.tsx";
+import { demoConnections, demoProjects } from "@/features/connections/demo-connections.ts";
+import { ProjectIcon } from "@/features/connections/project-icon.tsx";
+import { connectionName } from "@/features/connections/types.ts";
 import { GalleryExample } from "@/features/gallery/gallery-example.tsx";
 import { GallerySection } from "@/features/gallery/gallery-section.tsx";
-
-const connections: {
-  name: string;
-  engine: Engine;
-  version: string;
-  host: string;
-  kind: EnvironmentKind;
-  env: string;
-  used: string;
-}[] = [
-  {
-    name: "Shop",
-    engine: "postgres",
-    version: "PostgreSQL 17",
-    host: "localhost:5432/shop",
-    kind: "development",
-    env: "dev",
-    used: "2 minutes ago",
-  },
-  {
-    name: "Shop Sessions",
-    engine: "redis",
-    version: "Redis 8",
-    host: "test-cache.internal:6379/0",
-    kind: "testing",
-    env: "test",
-    used: "Yesterday",
-  },
-  {
-    name: "Shop",
-    engine: "postgres",
-    version: "PostgreSQL 17",
-    host: "db.shop.internal:5432/shop",
-    kind: "production",
-    env: "prod",
-    used: "3 days ago",
-  },
-];
 
 const structure = [
   { column: "id", type: "uuid", nullable: false, fallback: "gen_random_uuid()", key: "pk" },
@@ -131,107 +57,29 @@ const history = [
   },
 ];
 
-const projects = ["Shop", "Billing", "Analytics"];
-
 export function DataDisplaySection(): React.JSX.Element {
   return (
     <GallerySection
       id="data-display"
       title="Data Display"
-      description="Cards for connections, tables for structure, items for lists. Data in mono, chrome in Inter."
+      description="Connection summaries, tables for structure, items for lists. Data in mono, chrome in Inter."
     >
       <GalleryExample
-        title="Connection Cards"
-        description="Right-click a card for the same actions as its menu."
+        title="Connection Summary"
+        description="Engine logo, name, environment and host: sidebar rows, project settings and the main header."
       >
-        <div className="grid gap-4 lg:grid-cols-3">
-          {connections.map((connection) => (
-            <ContextMenu key={connection.host}>
-              <ContextMenuTrigger
-                render={
-                  <Card size="sm">
-                    <CardHeader>
-                      <CardTitle className="flex items-center gap-2">
-                        <EngineIcon engine={connection.engine} size="sm" />
-                        {connection.name}
-                        <EnvironmentBadge kind={connection.kind} label={connection.env} />
-                      </CardTitle>
-                      <CardDescription className="truncate font-mono text-xs">
-                        {connection.host}
-                      </CardDescription>
-                      <CardAction>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger
-                            render={
-                              <Button
-                                variant="ghost"
-                                size="icon-xs"
-                                aria-label="Connection Actions"
-                              />
-                            }
-                          >
-                            <MoreHorizontalIcon />
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuGroup>
-                              <DropdownMenuItem>
-                                <PencilIcon />
-                                Edit
-                              </DropdownMenuItem>
-                              <DropdownMenuItem>
-                                <CopyIcon />
-                                Duplicate
-                              </DropdownMenuItem>
-                            </DropdownMenuGroup>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuGroup>
-                              <DropdownMenuItem variant="destructive">
-                                <Trash2Icon />
-                                Delete
-                              </DropdownMenuItem>
-                            </DropdownMenuGroup>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </CardAction>
-                    </CardHeader>
-                    <CardContent className="text-xs text-muted-foreground">
-                      {connection.version}, used {connection.used}
-                    </CardContent>
-                    <CardFooter>
-                      <Button size="sm" variant="outline" className="w-full">
-                        <PlugIcon data-icon="inline-start" />
-                        Connect
-                      </Button>
-                    </CardFooter>
-                  </Card>
-                }
+        <ul className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+          {demoConnections.map((connection) => (
+            <li key={connection.id} className="flex">
+              <ConnectionSummary
+                engine={connection.engine}
+                name={connectionName(connection)}
+                host={connection.host}
+                environment={connection.environment}
               />
-              <ContextMenuContent className="min-w-48">
-                <ContextMenuGroup>
-                  <ContextMenuItem>
-                    <PlugIcon />
-                    Connect
-                  </ContextMenuItem>
-                  <ContextMenuItem>
-                    <PencilIcon />
-                    Edit
-                  </ContextMenuItem>
-                  <ContextMenuItem>
-                    <CopyIcon />
-                    Duplicate
-                  </ContextMenuItem>
-                </ContextMenuGroup>
-                <ContextMenuSeparator />
-                <ContextMenuGroup>
-                  <ContextMenuItem variant="destructive">
-                    <Trash2Icon />
-                    Delete
-                  </ContextMenuItem>
-                </ContextMenuGroup>
-              </ContextMenuContent>
-            </ContextMenu>
+            </li>
           ))}
-        </div>
+        </ul>
       </GalleryExample>
       <GalleryExample
         title="Structure Table"
@@ -302,22 +150,16 @@ export function DataDisplaySection(): React.JSX.Element {
         </GalleryExample>
         <div className="flex flex-col gap-6">
           <GalleryExample
-            title="Project Avatars"
-            description="Projects get initials until they have an icon."
+            title="Project Icons"
+            description="Projects show their first letter until they have an icon."
           >
             <div className="flex items-center gap-4">
-              {projects.map((project) => (
-                <Avatar key={project}>
-                  <AvatarFallback>{project.slice(0, 2).toUpperCase()}</AvatarFallback>
-                </Avatar>
+              {demoProjects.map((project) => (
+                <span key={project.id} className="flex items-center gap-2 text-sm">
+                  <ProjectIcon project={project} />
+                  {project.name}
+                </span>
               ))}
-              <AvatarGroup>
-                {projects.map((project) => (
-                  <Avatar key={project} size="sm">
-                    <AvatarFallback>{project.slice(0, 1)}</AvatarFallback>
-                  </Avatar>
-                ))}
-              </AvatarGroup>
             </div>
           </GalleryExample>
           <GalleryExample

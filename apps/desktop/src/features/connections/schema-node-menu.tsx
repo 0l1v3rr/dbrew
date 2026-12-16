@@ -4,11 +4,9 @@ import {
   FileCodeIcon,
   FilterIcon,
   RefreshCwIcon,
-  TableIcon,
   Trash2Icon,
 } from "lucide-react";
 import { Shortcut } from "@/components/shortcut.tsx";
-import type { TreeNode } from "@/components/tree-view/flatten-tree.ts";
 import {
   ContextMenuGroup,
   ContextMenuItem,
@@ -16,21 +14,17 @@ import {
   ContextMenuSeparator,
   ContextMenuShortcut,
 } from "@/components/ui/context-menu.tsx";
-import { toast } from "@/components/ui/toast.tsx";
+import type { SchemaNode } from "@/features/connections/types.ts";
+import { copyText } from "@/lib/copy-text.ts";
 
 export type SchemaNodeMenuProps = {
-  node: TreeNode;
-  onOpen?: (node: TreeNode) => void;
+  node: SchemaNode;
+  onOpen?: (node: SchemaNode) => void;
 };
 
-function copy(text: string): void {
-  void navigator.clipboard.writeText(text);
-  toast.add({ title: `Copied ${text}`, type: "success" });
-}
-
 export function SchemaNodeMenu({ node, onOpen }: SchemaNodeMenuProps): React.JSX.Element {
-  const isTable = node.icon === TableIcon;
-  const isColumn = node.children === undefined && node.detail !== undefined;
+  const isTable = node.kind === "table";
+  const refreshable = isTable || node.kind === "folder";
 
   return (
     <>
@@ -51,7 +45,7 @@ export function SchemaNodeMenu({ node, onOpen }: SchemaNodeMenuProps): React.JSX
             </ContextMenuItem>
           </>
         )}
-        {isColumn && (
+        {node.kind === "column" && (
           <ContextMenuItem>
             <FilterIcon />
             Filter by {node.label}
@@ -59,24 +53,14 @@ export function SchemaNodeMenu({ node, onOpen }: SchemaNodeMenuProps): React.JSX
         )}
         <ContextMenuItem
           onClick={() => {
-            copy(node.label);
+            void copyText(node.label);
           }}
         >
           <CopyIcon />
           Copy Name
         </ContextMenuItem>
-        {isTable && (
-          <ContextMenuItem
-            onClick={() => {
-              copy(`SELECT * FROM ${node.id} LIMIT 100;`);
-            }}
-          >
-            <CopyIcon />
-            Copy SELECT
-          </ContextMenuItem>
-        )}
       </ContextMenuGroup>
-      {!isColumn && (
+      {refreshable && (
         <>
           <ContextMenuSeparator />
           <ContextMenuGroup>

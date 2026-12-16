@@ -2,14 +2,15 @@ import { z } from "zod";
 import { FormSection } from "@/components/form-section.tsx";
 import { SecretField } from "@/components/secret-field.tsx";
 import { SelectField } from "@/components/select-field.tsx";
+import { SwitchField } from "@/components/switch-field.tsx";
 import { TextField } from "@/components/text-field.tsx";
-import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field.tsx";
-import { Switch } from "@/components/ui/switch.tsx";
+import { FieldDescription } from "@/components/ui/field.tsx";
 import {
   type DraftErrors,
-  type SavedSecrets,
   type SshDraft,
   type SshMethod,
+  SSH_PASSPHRASE,
+  SSH_PASSWORD,
   secretHint,
 } from "@/features/connection-dialog/connection-draft.ts";
 import { PathField } from "@/features/connection-dialog/path-field.tsx";
@@ -24,12 +25,15 @@ const methodSchema = z.enum(["password", "publicKey", "agent"]);
 
 export type SshFieldsProps = {
   ssh: SshDraft;
-  saved: SavedSecrets;
+  saved: string[];
   errors: DraftErrors;
   onChange: (changes: Partial<SshDraft>) => void;
 };
 
 export function SshFields({ ssh, saved, errors, onChange }: SshFieldsProps): React.JSX.Element {
+  const passwordSaved = saved.includes(SSH_PASSWORD);
+  const passphraseSaved = saved.includes(SSH_PASSPHRASE);
+
   function saveCredentials(checked: boolean): void {
     onChange({
       saveCredentials: checked,
@@ -41,21 +45,14 @@ export function SshFields({ ssh, saved, errors, onChange }: SshFieldsProps): Rea
   return (
     <>
       <FormSection>
-        <Field orientation="horizontal">
-          <FieldContent>
-            <FieldLabel htmlFor="ssh-enabled">Connect Through SSH</FieldLabel>
-            <FieldDescription>
-              Open a tunnel to a bastion host first, then reach the database from there.
-            </FieldDescription>
-          </FieldContent>
-          <Switch
-            id="ssh-enabled"
-            checked={ssh.enabled}
-            onCheckedChange={(enabled) => {
-              onChange({ enabled });
-            }}
-          />
-        </Field>
+        <SwitchField
+          label="Connect Through SSH"
+          description="Open a tunnel to a bastion host first, then reach the database from there."
+          checked={ssh.enabled}
+          onCheckedChange={(enabled) => {
+            onChange({ enabled });
+          }}
+        />
       </FormSection>
       {ssh.enabled && (
         <>
@@ -113,7 +110,7 @@ export function SshFields({ ssh, saved, errors, onChange }: SshFieldsProps): Rea
                 value={ssh.password}
                 saveLabel="Save Credentials"
                 save={ssh.saveCredentials}
-                description={secretHint(ssh.saveCredentials, saved.sshPassword)}
+                description={secretHint(ssh.saveCredentials, passwordSaved)}
                 onValueChange={(password) => {
                   onChange({ password });
                 }}
@@ -141,9 +138,9 @@ export function SshFields({ ssh, saved, errors, onChange }: SshFieldsProps): Rea
                   saveLabel="Save Credentials"
                   save={ssh.saveCredentials}
                   description={
-                    ssh.saveCredentials && !saved.sshPassphrase
+                    ssh.saveCredentials && !passphraseSaved
                       ? "Only if the key has one."
-                      : secretHint(ssh.saveCredentials, saved.sshPassphrase)
+                      : secretHint(ssh.saveCredentials, passphraseSaved)
                   }
                   onValueChange={(passphrase) => {
                     onChange({ passphrase });

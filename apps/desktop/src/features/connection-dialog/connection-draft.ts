@@ -14,6 +14,15 @@ import type { Connection } from "@/features/connections/types.ts";
 
 export type SshMethod = SshAuth["method"];
 
+export const SSH_PASSWORD = "ssh-password";
+export const SSH_PASSPHRASE = "ssh-passphrase";
+
+const sshSecrets: Record<SshMethod, string | null> = {
+  password: SSH_PASSWORD,
+  publicKey: SSH_PASSPHRASE,
+  agent: null,
+};
+
 export type SshDraft = {
   enabled: boolean;
   host: string;
@@ -139,7 +148,7 @@ export function draftFromConnection(
   const draft = {
     ...empty,
     name: connection.name ?? "",
-    environment: connection.environment?.kind ?? null,
+    environment: connection.environment ?? null,
     authMethod: config.authMethod ?? empty.authMethod,
     values,
     saveSecrets,
@@ -149,6 +158,7 @@ export function draftFromConnection(
     return { ...draft, path: endpoint.path };
   }
   const ssh = endpoint.ssh ?? null;
+  const sshSecret = ssh && sshSecrets[ssh.auth.method];
   return {
     ...draft,
     host: endpoint.host,
@@ -162,7 +172,7 @@ export function draftFromConnection(
           username: ssh.username,
           method: ssh.auth.method,
           keyPath: ssh.auth.method === "publicKey" ? ssh.auth.keyPath : "",
-          saveCredentials: ssh.saveCredentials,
+          saveCredentials: sshSecret ? config.savedSecrets.includes(sshSecret) : true,
         }
       : empty.ssh,
   };
@@ -243,7 +253,6 @@ const tunnelSchema = z.object({
   host: required("SSH host"),
   port: portSchema,
   username: required("SSH user"),
-  saveCredentials: z.boolean(),
 });
 
 const sshAuthSchema = z.discriminatedUnion("method", [
@@ -267,6 +276,7 @@ export function parseDraft(engine: EngineInfo, draft: ConnectionDraft): ParsedDr
   }
 
   let endpoint: Endpoint_Deserialize | undefined;
+  let sshSecret: string | null = null;
   if (engine.endpoint.kind === "file") {
     const file = check(fileSchema, draft);
     endpoint = file && { kind: "file", ...file };
@@ -277,6 +287,7 @@ export function parseDraft(engine: EngineInfo, draft: ConnectionDraft): ParsedDr
       const tunnel = check(tunnelSchema, draft.ssh, "ssh.");
       const auth = check(sshAuthSchema, draft.ssh, "ssh.");
       ssh = tunnel && auth && { ...tunnel, auth };
+      sshSecret = draft.ssh.saveCredentials ? sshSecrets[draft.ssh.method] : null;
     }
     endpoint = server && ssh !== undefined ? { kind: "server", ...server, ssh } : undefined;
   }
@@ -284,14 +295,14 @@ export function parseDraft(engine: EngineInfo, draft: ConnectionDraft): ParsedDr
   const fields = activeFields(engine, draft.authMethod);
   const values: Record<string, FieldValue> = {};
   const savedSecrets: string[] = [];
-  const fieldSecrets: Record<string, string> = {};
+  const secrets: ConnectionSecrets = {};
   for (const field of fields) {
     if (field.kind.type === "secret") {
       const secret = draft.secrets[field.key] ?? "";
       if (draft.saveSecrets[field.key]) {
         savedSecrets.push(field.key);
         if (secret) {
-          fieldSecrets[field.key] = secret;
+          secrets[field.key] = secret;
         }
       }
       continue;
@@ -299,6 +310,14 @@ export function parseDraft(engine: EngineInfo, draft: ConnectionDraft): ParsedDr
     const value = check(fieldSchema(field), draft.values[field.key], fieldErrorKey(field));
     if (value !== undefined) {
       values[field.key] = value;
+    }
+  }
+
+  if (sshSecret) {
+    savedSecrets.push(sshSecret);
+    const secret = draft.ssh.method === "password" ? draft.ssh.password : draft.ssh.passphrase;
+    if (secret) {
+      secrets[sshSecret] = secret;
     }
   }
 
@@ -320,40 +339,12 @@ export function parseDraft(engine: EngineInfo, draft: ConnectionDraft): ParsedDr
       environment: draft.environment,
       config,
     },
-    secrets: {
-      fields: fieldSecrets,
-      sshPassword: draft.ssh.password || null,
-      sshPassphrase: draft.ssh.passphrase || null,
-    },
+    secrets,
   };
 }
 
 export function firstTabWithErrors(errors: DraftErrors): SettingsTab {
   return Object.keys(errors).some((key) => !key.startsWith("ssh.")) ? "main" : "ssh";
-}
-
-export type SavedSecrets = {
-  fields: string[];
-  sshPassword: boolean;
-  sshPassphrase: boolean;
-};
-
-export const noSavedSecrets: SavedSecrets = {
-  fields: [],
-  sshPassword: false,
-  sshPassphrase: false,
-};
-
-export function savedSecrets(config: ConnectionConfig): SavedSecrets {
-  const ssh =
-    config.endpoint.kind === "server" && config.endpoint.ssh?.saveCredentials
-      ? config.endpoint.ssh
-      : null;
-  return {
-    fields: config.savedSecrets,
-    sshPassword: ssh?.auth.method === "password",
-    sshPassphrase: ssh?.auth.method === "publicKey",
-  };
 }
 
 export function secretHint(save: boolean, alreadySaved: boolean): string {

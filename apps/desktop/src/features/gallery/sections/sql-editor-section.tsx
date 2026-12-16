@@ -179,7 +179,7 @@ function QueryEditorExample(): React.JSX.Element {
         <div className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
           <DatabaseIcon className="size-3.5" />
           <span>shop</span>
-          <EnvironmentBadge kind="development" label="Development" />
+          <EnvironmentBadge environment="development" />
         </div>
       </div>
       <SqlEditor

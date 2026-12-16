@@ -6,29 +6,31 @@ export type TreeNode = {
   children?: TreeNode[];
 };
 
-export type VisibleTreeNode = {
-  node: TreeNode;
+export type TreeNodeOf<T> = Omit<TreeNode, "children"> & { children?: T[] };
+
+export type VisibleTreeNode<T extends TreeNodeOf<T> = TreeNode> = {
+  node: T;
   level: number;
   parentId: string | null;
   expanded: boolean;
 };
 
-function matches(node: TreeNode, query: string): boolean {
+function matches<T extends TreeNodeOf<T>>(node: T, query: string): boolean {
   return (
     node.label.toLowerCase().includes(query) ||
     (node.children ?? []).some((child) => matches(child, query))
   );
 }
 
-export function flattenTree(
-  nodes: TreeNode[],
+export function flattenTree<T extends TreeNodeOf<T>>(
+  nodes: T[],
   expandedIds: ReadonlySet<string>,
   filter = "",
-): VisibleTreeNode[] {
+): VisibleTreeNode<T>[] {
   const query = filter.trim().toLowerCase();
-  const result: VisibleTreeNode[] = [];
+  const result: VisibleTreeNode<T>[] = [];
 
-  function visit(list: TreeNode[], level: number, parentId: string | null): void {
+  function visit(list: T[], level: number, parentId: string | null): void {
     for (const node of list) {
       if (query && !matches(node, query)) {
         continue;

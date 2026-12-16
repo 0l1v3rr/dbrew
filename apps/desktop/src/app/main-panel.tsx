@@ -1,12 +1,12 @@
 import { PanelLeftOpenIcon, TableIcon } from "lucide-react";
 import { lazy, Suspense } from "react";
 import { HomePage } from "@/app/home-page.tsx";
-import { EngineIcon } from "@/components/engine-icon.tsx";
-import { EnvironmentBadge } from "@/components/environment-badge.tsx";
-import { Shortcut } from "@/components/shortcut.tsx";
+import { ConnectionSummary } from "@/components/connection-summary.tsx";
+import { ProductionBanner } from "@/components/production-banner.tsx";
+import { TooltipIconButton } from "@/components/tooltip-icon-button.tsx";
 import { WindowHeader } from "@/components/window-header.tsx";
-import { Button } from "@/components/ui/button.tsx";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx";
+import { closeTabs, type TabsState } from "@/components/workspace-tabs/tab-actions.ts";
+import { WorkspaceTabMenu } from "@/components/workspace-tabs/workspace-tab-menu.tsx";
 import { WorkspaceTabs } from "@/components/workspace-tabs/workspace-tabs.tsx";
 import { ProjectIcon } from "@/features/connections/project-icon.tsx";
 import { type Connection, connectionName, type Project } from "@/features/connections/types.ts";
@@ -24,51 +24,37 @@ export type TableTab = {
 };
 
 export type MainPanelProps = {
-  tabs: TableTab[];
-  activeTabId: string | null;
+  tabs: TabsState<TableTab>;
   connection: Connection | undefined;
   project: Project | undefined;
   sidebarCollapsed: boolean;
   onExpandSidebar: () => void;
-  onActivateTab: (id: string) => void;
-  onCloseTab: (id: string) => void;
+  onTabsChange: (tabs: TabsState<TableTab>) => void;
 };
 
 export function MainPanel({
   tabs,
-  activeTabId,
   connection,
   project,
   sidebarCollapsed,
   onExpandSidebar,
-  onActivateTab,
-  onCloseTab,
+  onTabsChange,
 }: MainPanelProps): React.JSX.Element {
-  const activeIndex = tabs.findIndex((tab) => tab.id === activeTabId);
-  const production = connection?.environment?.kind === "production";
+  const activeIndex = tabs.tabs.findIndex((tab) => tab.id === tabs.activeId);
+  const production = connection?.environment === "production";
 
   return (
     <main className="flex h-full min-w-0 flex-col bg-background">
       <WindowHeader windowControls={sidebarCollapsed} className="border-b">
         {sidebarCollapsed && (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Expand Sidebar"
-                  className="text-muted-foreground"
-                  onClick={onExpandSidebar}
-                />
-              }
-            >
-              <PanelLeftOpenIcon />
-            </TooltipTrigger>
-            <TooltipContent>
-              Toggle sidebar <Shortcut keys={["mod", "b"]} />
-            </TooltipContent>
-          </Tooltip>
+          <TooltipIconButton
+            label="Expand Sidebar"
+            shortcut={["mod", "b"]}
+            className="text-muted-foreground"
+            onClick={onExpandSidebar}
+          >
+            <PanelLeftOpenIcon />
+          </TooltipIconButton>
         )}
         {connection && (
           <div data-drag-through className="flex min-w-0 items-center gap-2 text-sm">
@@ -79,31 +65,31 @@ export function MainPanel({
                 <span className="text-muted-foreground">/</span>
               </>
             )}
-            <EngineIcon engine={connection.engine} size="sm" />
-            <span className="truncate font-medium">{connectionName(connection)}</span>
-            {connection.environment && (
-              <EnvironmentBadge
-                kind={connection.environment.kind}
-                label={connection.environment.label}
-              />
-            )}
-            <span className="hidden truncate font-mono text-xs text-muted-foreground lg:inline">
-              {connection.host}
-            </span>
+            <ConnectionSummary
+              engine={connection.engine}
+              name={connectionName(connection)}
+              host={connection.host}
+              environment={connection.environment}
+              className="flex-none"
+            />
           </div>
         )}
       </WindowHeader>
-      {production && (
-        <div className="flex h-7 shrink-0 items-center justify-center bg-destructive/10 px-2 text-xs font-medium text-destructive">
-          <span className="truncate">Production: changes affect real data</span>
-        </div>
-      )}
-      {tabs.length > 0 && (
+      {production && <ProductionBanner />}
+      {tabs.tabs.length > 0 && (
         <WorkspaceTabs
-          tabs={tabs.map((tab) => ({ id: tab.id, title: tab.title, icon: TableIcon }))}
-          activeId={activeTabId}
-          onActivate={onActivateTab}
-          onClose={onCloseTab}
+          tabs={tabs.tabs.map((tab) => ({ id: tab.id, title: tab.title, icon: TableIcon }))}
+          activeId={tabs.activeId}
+          onActivate={(id) => {
+            onTabsChange({ ...tabs, activeId: id });
+          }}
+          onClose={(id) => {
+            onTabsChange(closeTabs(tabs, (tab) => tab.id !== id));
+          }}
+          contextMenu={(data) => {
+            const tab = tabs.tabs.find((entry) => entry.id === data.id);
+            return tab && <WorkspaceTabMenu tab={tab} state={tabs} onChange={onTabsChange} />;
+          }}
         />
       )}
       <div className={cn("min-h-0 flex-1", activeIndex === -1 && "overflow-auto")}>
@@ -111,7 +97,7 @@ export function MainPanel({
           <HomePage />
         ) : (
           <Suspense>
-            <TableView key={activeTabId} seed={activeIndex + 1} />
+            <TableView key={tabs.activeId} seed={activeIndex + 1} />
           </Suspense>
         )}
       </div>

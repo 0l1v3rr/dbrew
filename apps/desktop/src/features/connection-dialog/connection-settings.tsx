@@ -9,7 +9,6 @@ import {
   type ConnectionDraft,
   type DraftErrors,
   fieldErrorKey,
-  type SavedSecrets,
   type SettingsTab,
 } from "@/features/connection-dialog/connection-draft.ts";
 import { FileFields } from "@/features/connection-dialog/file-fields.tsx";
@@ -26,7 +25,7 @@ function ErrorDot({ visible }: { visible: boolean }): React.JSX.Element | null {
 export type ConnectionSettingsProps = {
   engine: EngineInfo;
   draft: ConnectionDraft;
-  saved: SavedSecrets;
+  saved: string[];
   errors: DraftErrors;
   projects: Project[];
   tab: SettingsTab;
@@ -59,7 +58,7 @@ export function ConnectionSettings({
           value={draft.secrets[key] ?? ""}
           secret={{
             save: draft.saveSecrets[key] ?? true,
-            alreadySaved: saved.fields.includes(key),
+            alreadySaved: saved.includes(key),
             onSaveChange: (save) => {
               onChange({
                 saveSecrets: { ...draft.saveSecrets, [key]: save },
