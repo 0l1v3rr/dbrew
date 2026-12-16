@@ -150,11 +150,12 @@ export function ConnectionTree({
       </UngroupedConnections>
       <DeleteProjectDialog
         project={deleting}
+        connectionCount={deleting ? (layout[deleting.id] ?? []).length : 0}
         onCancel={() => {
           setDeleting(null);
         }}
-        onConfirm={(project) => {
-          store.deleteProject(project.id);
+        onConfirm={(project, withConnections) => {
+          store.deleteProject(project.id, withConnections);
           setDeleting(null);
         }}
       />

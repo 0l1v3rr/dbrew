@@ -48,7 +48,7 @@ export function AboutSettings(): React.JSX.Element {
               open(repoUrl);
             }}
           >
-            <ExternalLinkIcon data-icon="inline-start" />
+            <ExternalLinkIcon data-icon="inline-start" className="text-muted-foreground" />
             GitHub
           </Button>
         </SettingsRow>
@@ -60,7 +60,7 @@ export function AboutSettings(): React.JSX.Element {
               open(`${repoUrl}/blob/main/LICENSE`);
             }}
           >
-            <ScaleIcon data-icon="inline-start" />
+            <ScaleIcon data-icon="inline-start" className="text-muted-foreground" />
             View License
           </Button>
         </SettingsRow>
@@ -72,7 +72,7 @@ export function AboutSettings(): React.JSX.Element {
               open(`${repoUrl}/issues/new`);
             }}
           >
-            <BugIcon data-icon="inline-start" />
+            <BugIcon data-icon="inline-start" className="text-muted-foreground" />
             Report Issue
           </Button>
         </SettingsRow>
@@ -93,7 +93,7 @@ export function AboutSettings(): React.JSX.Element {
               render={<a href="#/components" />}
               nativeButton={false}
             >
-              <LayoutGridIcon data-icon="inline-start" />
+              <LayoutGridIcon data-icon="inline-start" className="text-muted-foreground" />
               Open Gallery
             </Button>
           </SettingsRow>

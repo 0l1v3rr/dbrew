@@ -24,7 +24,7 @@ export function SettingsRow({
       {children && (
         <div
           className={cn(
-            "flex items-center gap-2 [&_[data-slot=button]]:gap-1.5 [&_svg[data-icon]]:text-muted-foreground",
+            "flex items-center gap-2 [&_[data-slot=button]]:gap-1.5",
             stacked ? "w-full" : "shrink-0",
           )}
         >

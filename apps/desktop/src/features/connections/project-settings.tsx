@@ -81,7 +81,7 @@ export function ProjectSettings({
               toast.add({ title: "Fetching website icons is not available yet", type: "info" });
             }}
           >
-            <DownloadIcon data-icon="inline-start" />
+            <DownloadIcon data-icon="inline-start" className="text-muted-foreground" />
             From Website
           </Button>
           <Button
@@ -91,7 +91,7 @@ export function ProjectSettings({
               fileInput.current?.click();
             }}
           >
-            <ImageUpIcon data-icon="inline-start" />
+            <ImageUpIcon data-icon="inline-start" className="text-muted-foreground" />
             Choose File
           </Button>
           <input
@@ -150,7 +150,7 @@ export function ProjectSettings({
       <SettingsSection title="Danger Zone">
         <SettingsRow
           title="Delete Project"
-          description="Removes the project. Its connections are kept and move out of it."
+          description="Removes the project, and its connections if you choose to."
         >
           <Button
             variant="destructive"
@@ -166,12 +166,13 @@ export function ProjectSettings({
       </SettingsSection>
       <DeleteProjectDialog
         project={deleting ? project : null}
+        connectionCount={connections.length}
         onCancel={() => {
           setDeleting(false);
         }}
-        onConfirm={() => {
+        onConfirm={(_project, withConnections) => {
           setDeleting(false);
-          store.deleteProject(project.id);
+          store.deleteProject(project.id, withConnections);
           onDeleted();
         }}
       />

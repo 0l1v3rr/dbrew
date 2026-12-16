@@ -1,4 +1,4 @@
-import { SearchIcon, SearchXIcon } from "lucide-react";
+import { SearchIcon, SearchXIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import {
   Breadcrumb,
@@ -7,7 +7,8 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb.tsx";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog.tsx";
+import { Button } from "@/components/ui/button.tsx";
+import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog.tsx";
 import {
   Empty,
   EmptyDescription,
@@ -125,7 +126,10 @@ export function SettingsDialog({
         }
       }}
     >
-      <DialogContent className="flex h-[min(46rem,calc(100vh-4rem))] gap-0 overflow-hidden p-0 sm:max-w-5xl">
+      <DialogContent
+        showCloseButton={false}
+        className="flex h-[min(46rem,calc(100vh-4rem))] gap-0 overflow-hidden p-0 sm:max-w-5xl"
+      >
         <nav
           aria-label="Settings"
           className="flex w-56 shrink-0 flex-col gap-4 border-r bg-inset p-3"
@@ -196,7 +200,7 @@ export function SettingsDialog({
           </div>
         </nav>
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex h-12 shrink-0 items-center border-b pr-12 pl-6">
+          <header className="flex h-12 shrink-0 items-center border-b pr-3 pl-6">
             <DialogTitle className="sr-only">Settings</DialogTitle>
             <Breadcrumb>
               <BreadcrumbList>
@@ -213,6 +217,18 @@ export function SettingsDialog({
                 </BreadcrumbItem>
               </BreadcrumbList>
             </Breadcrumb>
+            <DialogClose
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Close Settings"
+                  className="ml-auto text-muted-foreground"
+                />
+              }
+            >
+              <XIcon />
+            </DialogClose>
           </header>
           <ScrollArea className="min-h-0 flex-1">
             <div className="mx-auto flex max-w-2xl flex-col gap-8 px-6 py-8">{renderPage()}</div>

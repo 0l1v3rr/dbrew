@@ -9,11 +9,23 @@ describe("useConnectionStore", () => {
     const shopConnections = result.current.layout.shop ?? [];
 
     act(() => {
-      result.current.deleteProject("shop");
+      result.current.deleteProject("shop", false);
     });
 
     expect(result.current.projects.map((project) => project.id)).not.toContain("shop");
     expect(result.current.layout[UNGROUPED]).toEqual(expect.arrayContaining(shopConnections));
+  });
+
+  it("removes the connections with the project when asked to", () => {
+    const { result } = renderHook(() => useConnectionStore());
+    const ungrouped = result.current.layout[UNGROUPED];
+
+    act(() => {
+      result.current.deleteProject("shop", true);
+    });
+
+    expect(result.current.layout.shop).toBeUndefined();
+    expect(result.current.layout[UNGROUPED]).toEqual(ungrouped);
   });
 
   it("moves a connection to the end of another project", () => {

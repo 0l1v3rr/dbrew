@@ -59,8 +59,8 @@ export function ConnectionSidebar({
           </TooltipContent>
         </Tooltip>
       </header>
-      <div className="flex shrink-0 items-center gap-1.5 px-3 pb-3">
-        <InputGroup className="h-8">
+      <div className="flex shrink-0 items-center gap-0.5 px-2 pb-2">
+        <InputGroup className="h-8 border-transparent shadow-none hover:bg-sidebar-accent/60 has-[input:focus-visible]:bg-sidebar-accent/60 dark:bg-transparent dark:hover:bg-sidebar-accent/60">
           <InputGroupAddon>
             <SearchIcon />
           </InputGroupAddon>
@@ -73,12 +73,11 @@ export function ConnectionSidebar({
             }}
           />
         </InputGroup>
-        <NewConnectionMenu />
         <Tooltip>
           <TooltipTrigger
             render={
               <Button
-                variant="outline"
+                variant="ghost"
                 size="icon-sm"
                 aria-label="New Project"
                 className="text-muted-foreground"
@@ -92,6 +91,7 @@ export function ConnectionSidebar({
           </TooltipTrigger>
           <TooltipContent>New project</TooltipContent>
         </Tooltip>
+        <NewConnectionMenu />
       </div>
       <ScrollArea className="min-h-0 flex-1">
         <div className="flex flex-col gap-1 px-2 pb-2">

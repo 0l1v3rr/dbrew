@@ -1,4 +1,4 @@
-import { PlusIcon } from "lucide-react";
+import { PlugIcon, PlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { EngineInfo } from "@/bindings.gen.ts";
 import { EngineIcon } from "@/components/engine-icon.tsx";
@@ -9,12 +9,25 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx";
 import { listEngines } from "@/features/engines/api.ts";
+
+function PlugPlusIcon(): React.JSX.Element {
+  return (
+    <span aria-hidden className="relative flex">
+      <PlugIcon />
+      <PlusIcon
+        strokeWidth={3}
+        className="absolute -right-1 -bottom-1 size-2.5 rounded-full bg-sidebar"
+      />
+    </span>
+  );
+}
 
 export function NewConnectionMenu(): React.JSX.Element {
   const [engines, setEngines] = useState<EngineInfo[]>([]);
@@ -35,7 +48,7 @@ export function NewConnectionMenu(): React.JSX.Element {
             <DropdownMenuTrigger
               render={
                 <Button
-                  variant="outline"
+                  variant="ghost"
                   size="icon-sm"
                   aria-label="New Connection"
                   className="text-muted-foreground"
@@ -44,28 +57,30 @@ export function NewConnectionMenu(): React.JSX.Element {
             />
           }
         >
-          <PlusIcon />
+          <PlugPlusIcon />
         </TooltipTrigger>
         <TooltipContent>New connection</TooltipContent>
       </Tooltip>
-      <DropdownMenuContent align="start" className="min-w-56">
-        {engines.length > 0 && (
-          <>
-            <DropdownMenuGroup>
-              {engines.map((engine) => (
-                <DropdownMenuItem key={engine.id}>
-                  <EngineIcon engine={engine.id} size="sm" />
-                  {engine.label}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-          </>
-        )}
+      <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuGroup>
-          <DropdownMenuItem>
-            <PlusIcon />
-            New Connection
+          {engines.length > 0 ? (
+            engines.map((engine) => (
+              <DropdownMenuItem key={engine.id}>
+                <EngineIcon engine={engine.id} size="sm" />
+                {engine.label}
+              </DropdownMenuItem>
+            ))
+          ) : (
+            <DropdownMenuLabel className="font-normal text-muted-foreground">
+              Engines load in the desktop app
+            </DropdownMenuLabel>
+          )}
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuItem className="whitespace-nowrap">
+            <PlugPlusIcon />
+            New Connection...
             <DropdownMenuShortcut>
               <Shortcut keys={["mod", "shift", "n"]} />
             </DropdownMenuShortcut>

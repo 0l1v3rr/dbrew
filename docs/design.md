@@ -78,7 +78,7 @@ regardless of theme.
   Add every new shared component there with realistic database content, its states and edge cases.
 - Shared app components live in `src/components/`: `DataGrid`, `SqlEditor`, `CodeViewer`,
   `SqlDiffViewer`, `TreeView`, `WorkspaceTabs`, `EnvironmentBadge`, `EngineIcon`, `Shortcut`,
-  `PasswordInput`, `BrandMark` (the glyph or tile that follows the theme). `ThemeToggle` lives in
+  `PasswordInput`, `ConfirmDeleteDialog`, `BrandMark` (the glyph or tile that follows the theme). `ThemeToggle` lives in
   `features/settings`.
 
 ## Patterns
@@ -97,14 +97,17 @@ regardless of theme.
   and Ctrl elsewhere; keys are icons or text, never typed symbols.
 - **Forms:** `FieldGroup` and `Field`, labels on top, hint below, the error under the field.
   Passwords use `PasswordInput` and say they go to the keychain.
-- **Dangerous actions:** an `AlertDialog` that shows the SQL; dropping something asks to type its
-  name.
+- **Dangerous actions:** every delete confirmation uses `ConfirmDeleteDialog` unless a spec says
+  otherwise: title, what gets deleted, the "not reversible" warning, then on `bg-inset` any extras
+  (options as checkboxes, the SQL that will run) and one field to type the name, then Cancel and
+  the red action, which stays disabled until the name matches.
 - **Empty and loading:** `Empty` with one next action; `Skeleton` shaped like the content.
 - **Errors:** an `Alert` or toast with the database message in mono.
 - **App layout:** a resizable sidebar (220 to 440 px, collapses to nothing with `Cmd/Ctrl+B` or by
   dragging past the minimum) and the main panel. Both start with a 48 px (`h-12`) header row. The
   resize border turns `primary` on hover and while dragging.
-- **Sidebar rows:** under the search sit New Connection (engine menu) and New Project. Projects are
+- **Sidebar rows:** a ghost search field, then New Project and New Connection (plug icon, a menu
+  of the engines with "New Connection..." at the bottom), all ghost. Projects are
   folders (chevron, icon, name, count, a three-dots menu on hover with the same items as the
   right-click menu); the hover covers the whole row. Connections are two-line cards (engine logo,
   name, environment badge, host in mono). Both open and close with the chevron row and can be
@@ -112,6 +115,6 @@ regardless of theme.
 - **Selection:** the sidebar highlights only the table of the active tab. Clicks do not leave
   other rows highlighted. Only tables open a tab; columns and folders are information.
 - **Settings:** one dialog with a searchable nav on the left (pages, then projects, About at the
-  bottom) and a breadcrumb header. Nav and cards use `bg-inset`; icons in row buttons are muted. Pages are `SettingsSection` cards of `SettingsRow`s: title and
+  bottom) and a breadcrumb header. Nav and cards use `bg-inset`; icons in row buttons are muted, except on destructive buttons. Pages are `SettingsSection` cards of `SettingsRow`s: title and
   description on the left, the control on the right. Add a searchable setting to
   `settings-items.tsx`.

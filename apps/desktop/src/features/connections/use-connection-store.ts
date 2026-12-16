@@ -19,7 +19,7 @@ export type ConnectionStore = {
   setLayout: React.Dispatch<React.SetStateAction<ConnectionLayout>>;
   addProject: () => string;
   updateProject: (id: string, changes: Partial<Omit<Project, "id">>) => void;
-  deleteProject: (id: string) => void;
+  deleteProject: (id: string, withConnections: boolean) => void;
   moveConnection: (connectionId: string, groupId: string) => void;
 };
 
@@ -48,11 +48,11 @@ export function useConnectionStore(): ConnectionStore {
         current.map((project) => (project.id === id ? { ...project, ...changes } : project)),
       );
     },
-    deleteProject: (id) => {
+    deleteProject: (id, withConnections) => {
       setProjects((current) => current.filter((project) => project.id !== id));
       setLayout(({ [id]: removed = [], ...rest }) => ({
         ...rest,
-        [UNGROUPED]: [...(rest[UNGROUPED] ?? []), ...removed],
+        [UNGROUPED]: [...(rest[UNGROUPED] ?? []), ...(withConnections ? [] : removed)],
       }));
     },
     moveConnection: (connectionId, groupId) => {
