@@ -59,13 +59,14 @@ same `shop` dataset plus edge-case tables; [test-data.md](test-data.md) lists wh
 what to test with it. Ports are unusual on purpose so they do not clash with databases you already
 run. User and password are `dbrew`; `dbrew_readonly` (password `dbrew`) can only read.
 
-| Engine        | Host and port     | Database                                                          |
-| ------------- | ----------------- | ----------------------------------------------------------------- |
-| PostgreSQL 18 | `localhost:54320` | `shop` (schemas `public`, `reporting`, `inventory`), `playground` |
-| MySQL 8.4     | `localhost:33061` | `shop`, `reporting`, `playground`                                 |
-| SQLite        | file              | `docker/data/shop.sqlite`                                         |
-| Redis 8       | `localhost:63790` | keys under `shop:*`, databases 1 and 15                           |
-| SSH bastion   | `localhost:22220` | tunnel to `postgres:5432`, `mysql:3306` or `redis:6379`           |
+| Engine        | Host and port     | Database                                                                |
+| ------------- | ----------------- | ----------------------------------------------------------------------- |
+| PostgreSQL 18 | `localhost:54320` | `shop` (schemas `public`, `reporting`, `inventory`), `playground`       |
+| MySQL 8.4     | `localhost:33061` | `shop`, `reporting`, `playground`                                       |
+| MariaDB 11.8  | `localhost:33062` | `shop`, `reporting`, `playground`                                       |
+| SQLite        | file              | `docker/data/shop.sqlite`                                               |
+| Redis 8       | `localhost:63790` | keys under `shop:*`, databases 1 and 15                                 |
+| SSH bastion   | `localhost:22220` | tunnel to `postgres:5432`, `mysql:3306`, `mariadb:3306` or `redis:6379` |
 
 To try an SSH tunnel, use the bastion as the SSH server (user `dbrew`) and the name and port the
 bastion sees as the database host, for example `postgres` and `5432`. Not `localhost`: the bastion

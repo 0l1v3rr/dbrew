@@ -1,3 +1,4 @@
+import { ComingSoonBadge } from "@/components/coming-soon-badge.tsx";
 import { EngineIcon } from "@/components/engine-icon.tsx";
 import { engines } from "@/engines.gen.ts";
 
@@ -11,6 +12,7 @@ export function EngineList(): React.JSX.Element {
         >
           <EngineIcon engine={engine.id} size="sm" />
           {engine.label}
+          {engine.comingSoon && <ComingSoonBadge />}
         </li>
       ))}
     </ul>

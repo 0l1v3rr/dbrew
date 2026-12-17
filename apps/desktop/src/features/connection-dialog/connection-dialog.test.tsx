@@ -26,6 +26,7 @@ const warehouse: EngineInfo = {
     { id: "token", label: "Token", fields: [] },
     { id: "sso", label: "Browser", fields: [] },
   ],
+  comingSoon: false,
 };
 
 const projects = [{ id: "shop", name: "Shop", url: null, icon: null }];
@@ -64,6 +65,18 @@ describe("ConnectionDialog", () => {
 
     expect(screen.getByRole("heading", { name: "New PostgreSQL Connection" })).toBeInTheDocument();
     expect(screen.getByLabelText("Port")).toHaveValue("5432");
+  });
+
+  it("shows engines that are coming soon without letting you choose them", async () => {
+    renderDialog({ kind: "new" });
+
+    const mariadb = await screen.findByRole("radio", { name: "MariaDB" });
+    fireEvent.click(mariadb);
+
+    expect(mariadb).toHaveAttribute("aria-disabled", "true");
+    expect(mariadb).toHaveTextContent("Coming Soon");
+    expect(mariadb).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
   });
 
   it("keeps Next disabled until an engine is chosen", async () => {

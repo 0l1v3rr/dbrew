@@ -1,5 +1,6 @@
 import { PlugIcon, PlusIcon } from "lucide-react";
 import type { Engine } from "@/bindings.gen.ts";
+import { ComingSoonBadge } from "@/components/coming-soon-badge.tsx";
 import { EngineIcon } from "@/components/engine-icon.tsx";
 import { Shortcut } from "@/components/shortcut.tsx";
 import { TooltipIconButton } from "@/components/tooltip-icon-button.tsx";
@@ -50,12 +51,14 @@ export function NewConnectionMenu({ onSelect }: NewConnectionMenuProps): React.J
               <DropdownMenuItem
                 key={engine.id}
                 className="text-[13px]"
+                disabled={engine.comingSoon}
                 onClick={() => {
                   onSelect(engine.id);
                 }}
               >
                 <EngineIcon engine={engine.id} size="sm" />
                 {engine.label}
+                {engine.comingSoon && <ComingSoonBadge className="ml-auto" />}
               </DropdownMenuItem>
             ))
           ) : (

@@ -8,9 +8,10 @@ describe("EngineList", () => {
 
     expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
       "PostgreSQL",
-      "MySQL",
-      "SQLite",
-      "Redis",
+      "MySQLComing Soon",
+      "MariaDBComing Soon",
+      "SQLiteComing Soon",
+      "RedisComing Soon",
     ]);
   });
 });

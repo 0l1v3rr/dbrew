@@ -100,6 +100,7 @@ const warehouse: EngineInfo = {
       ],
     },
   ],
+  comingSoon: false,
 };
 
 function draft(changes: Partial<ConnectionDraft> = {}): ConnectionDraft {

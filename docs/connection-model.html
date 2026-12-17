@@ -716,11 +716,12 @@
 │     ├─ kind       <span class="t">Number { default: 0, min: 0 }</span>
 │     ├─ required   <span class="t">false</span>
 │     ├─ placeholder, hint
-└─ auth_methods[] <span class="c">a Method select when 2 or more</span>
-   └─ <span class="k">AuthMethod</span>
-      ├─ id      <span class="t">"password"</span>
-      ├─ label   <span class="t">"Password"</span>
-      └─ fields[] <span class="t">user</span>, <span class="s">password (Secret)</span></pre>
+├─ auth_methods[] <span class="c">a Method select when 2 or more</span>
+│  └─ <span class="k">AuthMethod</span>
+│     ├─ id      <span class="t">"password"</span>
+│     ├─ label   <span class="t">"Password"</span>
+│     └─ fields[] <span class="t">user</span>, <span class="s">password (Secret)</span>
+└─ coming_soon    <span class="t">true</span>  <span class="c">listed, but cannot be picked yet</span></pre>
       </div>
       <div class="panel">
         <span class="tag store">ConnectionConfig (data, per connection)</span>

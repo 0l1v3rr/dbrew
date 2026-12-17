@@ -46,7 +46,7 @@ does, not how it does it.
 
 ## Test Databases
 
-`pnpm db:up` starts PostgreSQL, MySQL and Redis and writes a SQLite file, all seeded with a `shop`
+`pnpm db:up` starts PostgreSQL, MySQL, MariaDB and Redis and writes a SQLite file, all seeded with a `shop`
 dataset and edge-case tables; `pnpm db:down` removes them and their data. Connection details are in
 [development.md](development.md#test-databases). What is seeded and the use cases to test against
 it are in [test-data.md](test-data.md).

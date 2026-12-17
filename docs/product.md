@@ -35,7 +35,8 @@ use AI coding tools such as Claude Code.
 
 ### Connections
 
-- Engines: PostgreSQL, MySQL, SQLite and Redis. Drivers are built in, no driver downloads (D-016).
+- Engines: PostgreSQL, MySQL, MariaDB, SQLite and Redis. Drivers are built in, no driver downloads
+  (D-016). Engines without a driver yet are listed as Coming Soon and cannot be picked (D-034).
 - Save connections, including SSH tunnel settings. The tunnel opens automatically on connect.
 - Sidebar grouped by **project**, each with a name, website and icon (a local image, or the site's
   favicon on request, D-027), and **environments** inside it, for example "XYZ" with dev, test and

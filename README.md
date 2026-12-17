@@ -26,7 +26,7 @@ OS keychain, and the MCP server runs locally.
 
 ## Planned Features
 
-- **Connections:** PostgreSQL, MySQL, SQLite and Redis, grouped by project and environment (dev,
+- **Connections:** PostgreSQL, MySQL, MariaDB, SQLite and Redis, grouped by project and environment (dev,
   test, prod), with icons, colors and automatic SSH tunnels.
 - **Data grid:** fast, spreadsheet-like editing with multi-cell selection, copy and paste.
 - **Safe changes:** review the generated SQL before anything is saved.
@@ -57,7 +57,7 @@ pnpm install
 pnpm dev        # starts the desktop app with hot reload
 pnpm check      # format, lint, typecheck and tests
 pnpm build      # builds an installable app into target/release/bundle
-pnpm db:up      # optional: seeded PostgreSQL, MySQL, Redis (Docker) and SQLite
+pnpm db:up      # optional: seeded PostgreSQL, MySQL, MariaDB, Redis (Docker) and SQLite
 ```
 
 ## Repository Layout

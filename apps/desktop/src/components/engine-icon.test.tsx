@@ -11,6 +11,7 @@ describe("EngineIcon", () => {
   it.each<[Engine, string]>([
     ["postgres", "PostgreSQL"],
     ["mysql", "MySQL"],
+    ["mariadb", "MariaDB"],
     ["sqlite", "SQLite"],
     ["redis", "Redis"],
   ])("labels the %s logo for screen readers", (engine, label) => {
@@ -19,12 +20,15 @@ describe("EngineIcon", () => {
     expect(screen.getByRole("img", { name: label })).toBeInTheDocument();
   });
 
-  it("switches MySQL to its lighter logo in dark mode", () => {
+  it.each<[Engine, string, string]>([
+    ["mysql", "MySQL", "#4FA3D1"],
+    ["mariadb", "MariaDB", "#4FA6BD"],
+  ])("switches %s to its lighter logo in dark mode", (engine, label, color) => {
     document.documentElement.classList.add("dark");
 
-    render(<EngineIcon engine="mysql" />);
-    const src = screen.getByRole("img", { name: "MySQL" }).getAttribute("src") ?? "";
+    render(<EngineIcon engine={engine} />);
+    const src = screen.getByRole("img", { name: label }).getAttribute("src") ?? "";
 
-    expect(decodeURIComponent(src)).toContain("#4FA3D1");
+    expect(decodeURIComponent(src)).toContain(color);
   });
 });

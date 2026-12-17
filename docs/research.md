@@ -43,11 +43,12 @@ The prototype (D-015) is `components/data-grid/`, shown in the gallery with 100k
 ## Engine Logos (2026-12-16)
 
 - The full-color logos come from [devicon](https://devicon.dev) 2.18.0 (`icons/<name>/<name>-original.svg`,
-  MIT). The four SVGs and devicon's license are copied into `apps/desktop/src/assets/engines/`; no
+  MIT). The SVGs and devicon's license are copied into `apps/desktop/src/assets/engines/`; no
   npm dependency.
 - Simple Icons (CC0) was tried first: one-color only, which looked flat.
 - The MySQL dolphin (`#00618A`) almost disappears on the dark theme, so `mysql-dark.svg` uses
-  `#4FA3D1`. The others read well on both themes.
+  `#4FA3D1`. The MariaDB seal (`#003545`, added 2026-12-17 from the same devicon release) does too,
+  so `mariadb-dark.svg` uses `#4FA6BD`. The others read well on both themes.
 - Vite inlines small SVG imports as data URLs, so tests cannot match on file names.
 
 ## Keychain and File Pickers (2026-12-16)

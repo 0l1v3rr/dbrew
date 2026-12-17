@@ -2,6 +2,10 @@
   "unreleased": [
     {
       "type": "added",
+      "text": "MariaDB in the engine list. MySQL, MariaDB, SQLite and Redis are marked Coming Soon until their drivers land, so only PostgreSQL can be picked for a new connection."
+    },
+    {
+      "type": "added",
       "text": "SSH tunnels: reach a database through a bastion host with a password, a private key or the SSH agent. DBrew shows the server's key fingerprint the first time and warns if it ever changes."
     },
     {

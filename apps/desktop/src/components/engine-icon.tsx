@@ -1,4 +1,6 @@
 import { cva, type VariantProps } from "class-variance-authority";
+import mariadbDarkLogo from "@/assets/engines/mariadb-dark.svg";
+import mariadbLogo from "@/assets/engines/mariadb.svg";
 import mysqlDarkLogo from "@/assets/engines/mysql-dark.svg";
 import mysqlLogo from "@/assets/engines/mysql.svg";
 import postgresLogo from "@/assets/engines/postgres.svg";
@@ -11,6 +13,7 @@ import { cn } from "@/lib/utils.ts";
 const logos: Record<Engine, { src: string; darkSrc?: string; label: string }> = {
   postgres: { src: postgresLogo, label: "PostgreSQL" },
   mysql: { src: mysqlLogo, darkSrc: mysqlDarkLogo, label: "MySQL" },
+  mariadb: { src: mariadbLogo, darkSrc: mariadbDarkLogo, label: "MariaDB" },
   sqlite: { src: sqliteLogo, label: "SQLite" },
   redis: { src: redisLogo, label: "Redis" },
 };

@@ -50,7 +50,8 @@ export const engines: EngineInfo[] = [
           }
         ]
       }
-    ]
+    ],
+    "comingSoon": false
   },
   {
     "id": "mysql",
@@ -100,7 +101,59 @@ export const engines: EngineInfo[] = [
           }
         ]
       }
-    ]
+    ],
+    "comingSoon": true
+  },
+  {
+    "id": "mariadb",
+    "label": "MariaDB",
+    "endpoint": {
+      "kind": "server",
+      "defaultPort": 3306
+    },
+    "fields": [
+      {
+        "key": "database",
+        "label": "Database",
+        "kind": {
+          "type": "text",
+          "default": ""
+        },
+        "required": false,
+        "placeholder": null,
+        "hint": "Optional. Leave empty to see every database."
+      }
+    ],
+    "authMethods": [
+      {
+        "id": "password",
+        "label": "Password",
+        "fields": [
+          {
+            "key": "user",
+            "label": "User",
+            "kind": {
+              "type": "text",
+              "default": "root"
+            },
+            "required": false,
+            "placeholder": null,
+            "hint": null
+          },
+          {
+            "key": "password",
+            "label": "Password",
+            "kind": {
+              "type": "secret"
+            },
+            "required": false,
+            "placeholder": null,
+            "hint": null
+          }
+        ]
+      }
+    ],
+    "comingSoon": true
   },
   {
     "id": "sqlite",
@@ -109,7 +162,8 @@ export const engines: EngineInfo[] = [
       "kind": "file"
     },
     "fields": [],
-    "authMethods": []
+    "authMethods": [],
+    "comingSoon": true
   },
   {
     "id": "redis",
@@ -161,6 +215,7 @@ export const engines: EngineInfo[] = [
           }
         ]
       }
-    ]
+    ],
+    "comingSoon": true
   }
 ];

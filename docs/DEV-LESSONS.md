@@ -2,6 +2,9 @@
 
 One line per lesson: date, what happened, the rule now. Newest first.
 
+- 2026-12-17: The MySQL seed did not run on MariaDB: `cte_max_recursion_depth` is
+  `max_recursive_iterations` there, `UUID_TO_BIN` does not exist, and InnoDB strict mode refuses a
+  row over 8 KB that MySQL accepts. MariaDB has its own seed folder; try a seed with `db:up`.
 - 2026-12-17: `docker compose up --wait` failed because the one-shot `redis-seed` container exited,
   and `pg_isready` over the socket reported healthy while init scripts were still running. Seed
   Redis with `docker compose exec` after `up`, and health-check PostgreSQL over TCP

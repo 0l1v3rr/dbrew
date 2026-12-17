@@ -44,7 +44,7 @@ Rough order, not dates. Each milestone should end with a usable app.
 
 ## Later
 
-- MySQL, SQLite, Redis, themes.
+- MySQL, MariaDB, SQLite, Redis, themes.
 - Auto updates and signed releases (D-P09).
 - Crash and error reporting (D-P10).
 - End-to-end tests on Linux and Windows CI.

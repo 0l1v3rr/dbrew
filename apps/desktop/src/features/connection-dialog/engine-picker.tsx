@@ -1,6 +1,7 @@
 import type { Engine, EngineInfo } from "@/bindings.gen.ts";
 import { ChoiceCard } from "@/components/choice-cards/choice-card.tsx";
 import { ChoiceCardGroup } from "@/components/choice-cards/choice-card-group.tsx";
+import { ComingSoonBadge } from "@/components/coming-soon-badge.tsx";
 import { EngineIcon } from "@/components/engine-icon.tsx";
 
 export type EnginePickerProps = {
@@ -33,9 +34,11 @@ export function EnginePicker({
           key={engine.id}
           value={engine.id}
           label={engine.label}
+          disabled={engine.comingSoon}
           onDoubleClick={onConfirm}
-          className="gap-3 px-3 py-5"
+          className="relative gap-3 px-3 pt-8 pb-5"
         >
+          {engine.comingSoon && <ComingSoonBadge className="absolute top-2 right-2" />}
           <EngineIcon engine={engine.id} className="size-12" />
           <span className="flex flex-col items-center gap-0.5">
             <span className="text-sm font-medium text-foreground">{engine.label}</span>

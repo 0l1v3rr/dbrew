@@ -236,6 +236,13 @@ connection always connects it. Set on 2026-12-17.
   connection stays closed.
 - **Keepalive** every 30 seconds, so an idle tunnel survives NAT and firewall timeouts.
 
+**D-034: Engines without a driver are listed as Coming Soon.** `EngineSpec.coming_soon` marks an
+engine the UI shows but does not let you pick: a disabled card in the engine picker and a disabled
+item in the New Connection menu, each with a Coming Soon badge, so users see what is planned.
+`dbrew_drivers::connect` refuses such an engine before it opens a tunnel. Saved connections of
+such an engine can still be edited. Only PostgreSQL is selectable today; MariaDB is listed as its
+own engine (same fields as MySQL, port 3306). Oliver asked for this on 2026-12-17.
+
 ## Proposed
 
 **D-P06: Frontend state.** TanStack Query for anything loaded through IPC, Zustand only if shared

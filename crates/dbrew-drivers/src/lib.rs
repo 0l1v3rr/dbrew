@@ -91,7 +91,7 @@ pub async fn connect(
     secrets: &ConnectionSecrets,
     known_host: Option<&str>,
 ) -> Result<Arc<dyn Driver>, DriverError> {
-    if !has_driver(engine) {
+    if engine.spec().coming_soon {
         return Err(DriverError::UnsupportedEngine(engine.spec().label));
     }
     let connecting = async {
@@ -127,10 +127,6 @@ pub async fn connect(
         .map_err(|_| DriverError::Timeout)?
 }
 
-const fn has_driver(engine: Engine) -> bool {
-    matches!(engine, Engine::Postgres)
-}
-
 /// The one place that maps engines to drivers.
 async fn direct(
     engine: Engine,
@@ -139,7 +135,7 @@ async fn direct(
 ) -> Result<Arc<dyn Driver>, DriverError> {
     match engine {
         Engine::Postgres => Ok(Arc::new(postgres::connect(config, secrets).await?)),
-        Engine::Mysql | Engine::Sqlite | Engine::Redis => {
+        Engine::Mysql | Engine::Mariadb | Engine::Sqlite | Engine::Redis => {
             Err(DriverError::UnsupportedEngine(engine.spec().label))
         }
     }

@@ -8,6 +8,7 @@ use specta::Type;
 pub enum Engine {
     Postgres,
     Mysql,
+    Mariadb,
     Sqlite,
     Redis,
 }
@@ -19,6 +20,7 @@ pub struct EngineSpec {
     pub endpoint: EndpointSpec,
     pub fields: &'static [Field],
     pub auth_methods: &'static [AuthMethod],
+    pub coming_soon: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
@@ -120,6 +122,7 @@ const POSTGRES: EngineSpec = EngineSpec {
         label: "Password",
         fields: &[text("user", "User", "postgres"), PASSWORD],
     }],
+    coming_soon: false,
 };
 
 const MYSQL: EngineSpec = EngineSpec {
@@ -131,6 +134,12 @@ const MYSQL: EngineSpec = EngineSpec {
         label: "Password",
         fields: &[text("user", "User", "root"), PASSWORD],
     }],
+    coming_soon: true,
+};
+
+const MARIADB: EngineSpec = EngineSpec {
+    label: "MariaDB",
+    ..MYSQL
 };
 
 const SQLITE: EngineSpec = EngineSpec {
@@ -138,6 +147,7 @@ const SQLITE: EngineSpec = EngineSpec {
     endpoint: EndpointSpec::File,
     fields: &[],
     auth_methods: &[],
+    coming_soon: true,
 };
 
 const REDIS: EngineSpec = EngineSpec {
@@ -161,6 +171,7 @@ const REDIS: EngineSpec = EngineSpec {
             PASSWORD,
         ],
     }],
+    coming_soon: true,
 };
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
@@ -168,9 +179,10 @@ const REDIS: EngineSpec = EngineSpec {
 pub struct UnknownEngine(pub String);
 
 impl Engine {
-    pub const ALL: [Engine; 4] = [
+    pub const ALL: [Engine; 5] = [
         Engine::Postgres,
         Engine::Mysql,
+        Engine::Mariadb,
         Engine::Sqlite,
         Engine::Redis,
     ];
@@ -179,6 +191,7 @@ impl Engine {
         match self {
             Engine::Postgres => POSTGRES,
             Engine::Mysql => MYSQL,
+            Engine::Mariadb => MARIADB,
             Engine::Sqlite => SQLITE,
             Engine::Redis => REDIS,
         }
@@ -195,6 +208,7 @@ impl Engine {
         match self {
             Engine::Postgres => "postgres",
             Engine::Mysql => "mysql",
+            Engine::Mariadb => "mariadb",
             Engine::Sqlite => "sqlite",
             Engine::Redis => "redis",
         }
@@ -349,7 +363,8 @@ mod tests {
                             "hint": null
                         }
                     ]
-                }]
+                }],
+                "comingSoon": true
             })
         );
     }

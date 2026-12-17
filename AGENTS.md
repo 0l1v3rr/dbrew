@@ -4,7 +4,7 @@ Guide for AI agents and humans working on DBrew. Claude Code reads it through `C
 
 ## What DBrew Is
 
-A free, open-source desktop database client (PostgreSQL, MySQL, SQLite, Redis) with a clean UI and
+A free, open-source desktop database client (PostgreSQL, MySQL, MariaDB, SQLite, Redis) with a clean UI and
 a built-in MCP server, so AI clients can explore and query databases. Everything stays on the
 user's machine. Built with Tauri 2: a Rust backend and a React frontend in the system webview.
 The full product picture is in [docs/product.md](docs/product.md).
@@ -28,7 +28,7 @@ The full product picture is in [docs/product.md](docs/product.md).
 | `pnpm test`    | Vitest and `cargo test --workspace`                   |
 | `pnpm test:db` | Driver tests against the test databases (`db:up`)     |
 | `pnpm build`   | Installable app in `target/release/bundle/`           |
-| `pnpm db:up`   | Seeded PostgreSQL, MySQL, Redis, SSH bastion, SQLite  |
+| `pnpm db:up`   | Seeded PostgreSQL, MySQL, MariaDB, Redis, SSH, SQLite |
 | `pnpm db:down` | Stop the test databases and delete their data         |
 | `pnpm icons`   | Regenerate app icons from `assets/brand/app-icon.svg` |
 

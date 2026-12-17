@@ -16,7 +16,10 @@ Format: `- **Name:** one sentence. (date, who)`
 - **Redis key tree:** keys grouped by `:` with live TTL countdowns. (2026-12-15, Oliver)
 - **Quick charts:** chart a query result in one click. (2026-12-15, Oliver)
 - **Driver plugins:** extra engines as separate driver processes, like Tabularis does, if people ask
-  for engines beyond the built-in four. (2026-12-15, Oliver)
+  for engines beyond the built-in four. Installed on demand when an engine is first picked, with a
+  Settings tab to manage them. Worth it only for a driver that is very large or needs a vendor
+  client we may not ship (Oracle, DuckDB); it needs a download source, which D-013 does not allow
+  today. (2026-12-15 and 2026-12-17, Oliver)
 - **Engine requests:** an issue template for "Support a new database" for the link in the New
   Connection dialog, and a guide on how to add an engine. (2026-12-16, Oliver)
 - **Engine picker groups:** group the engines (SQL, key-value, files) and add a search once there

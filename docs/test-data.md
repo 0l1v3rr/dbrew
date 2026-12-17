@@ -7,27 +7,28 @@ folder per engine, files run in name order.
 
 ## What Is Seeded
 
-| Object                                    | PG  | MySQL | SQLite | What it tests                                                   |
-| ----------------------------------------- | --- | ----- | ------ | --------------------------------------------------------------- |
-| `customers`, `orders`, `order_items`      | yes | yes   | yes    | Realistic data, FKs, composite PK, unicode and `O'Brien` names  |
-| `products`, `categories`, `tags`          | yes | yes   | yes    | JSON column, self-referencing FK (category tree), many-to-many  |
-| `price_history`                           | yes | yes   | yes    | Filled by a trigger when `products.price` changes               |
-| `all_types`                               | yes | yes   | yes    | One column per type, one row per edge case (see below)          |
-| `strict_types`                            |     |       | yes    | `STRICT` table next to the loosely typed `all_types`            |
-| `"Weird Names"`, `"order"`                | yes | yes   | yes    | Quoting: spaces, reserved words, quotes, unicode, dots in names |
-| `audit_log`                               | yes | yes   | yes    | No primary key, two identical rows                              |
-| `empty_table`, `single_column`            | yes | yes   | yes    | Empty states, minimal grid                                      |
-| `defaults_and_constraints`                | yes | yes   | yes    | Defaults, CHECK, multi-column UNIQUE, identity/serial           |
-| `wide_table`                              | yes | yes   | yes    | 121 columns, 200 rows: horizontal scrolling                     |
-| `page_views`                              | yes | yes   | yes    | 100,000 rows: paging, sorting, filtering, counts                |
-| Views `customer_revenue`, `monthly_sales` | yes | yes   | yes    | Views (PG: `monthly_sales` is materialized), in `reporting`     |
-| `inventory.products`                      | yes |       |        | Same table name in two schemas, cross-schema FK                 |
-| `metrics` and its partitions              | yes |       |        | Partitioned table                                               |
-| `invoice_number_seq`, enum and domain     | yes |       |        | Standalone sequence, custom types                               |
-| `latin1_table`, `myisam_table`            |     | yes   |        | Legacy charset, a table without transactions                    |
-| `products_search`                         |     |       | yes    | FTS5 virtual table and its shadow tables                        |
-| `playground` database                     | yes | yes   |        | Switching databases                                             |
-| `dbrew_readonly` user (password `dbrew`)  | yes | yes   |        | Permission errors on write                                      |
+| Object                                    | PG  | MySQL | MariaDB | SQLite | What it tests                                                   |
+| ----------------------------------------- | --- | ----- | ------- | ------ | --------------------------------------------------------------- |
+| `customers`, `orders`, `order_items`      | yes | yes   | yes     | yes    | Realistic data, FKs, composite PK, unicode and `O'Brien` names  |
+| `products`, `categories`, `tags`          | yes | yes   | yes     | yes    | JSON column, self-referencing FK (category tree), many-to-many  |
+| `price_history`                           | yes | yes   | yes     | yes    | Filled by a trigger when `products.price` changes               |
+| `all_types`                               | yes | yes   | yes     | yes    | One column per type, one row per edge case (see below)          |
+| `strict_types`                            |     |       |         | yes    | `STRICT` table next to the loosely typed `all_types`            |
+| `"Weird Names"`, `"order"`                | yes | yes   | yes     | yes    | Quoting: spaces, reserved words, quotes, unicode, dots in names |
+| `audit_log`                               | yes | yes   | yes     | yes    | No primary key, two identical rows                              |
+| `empty_table`, `single_column`            | yes | yes   | yes     | yes    | Empty states, minimal grid                                      |
+| `defaults_and_constraints`                | yes | yes   | yes     | yes    | Defaults, CHECK, multi-column UNIQUE, identity/serial           |
+| `wide_table`                              | yes | yes   | yes     | yes    | 121 columns, 200 rows: horizontal scrolling                     |
+| `page_views`                              | yes | yes   | yes     | yes    | 100,000 rows: paging, sorting, filtering, counts                |
+| Views `customer_revenue`, `monthly_sales` | yes | yes   | yes     | yes    | Views (PG: `monthly_sales` is materialized), in `reporting`     |
+| `inventory.products`                      | yes |       |         |        | Same table name in two schemas, cross-schema FK                 |
+| `metrics` and its partitions              | yes |       |         |        | Partitioned table                                               |
+| `invoice_number_seq`, enum and domain     | yes |       |         |        | Standalone sequence, custom types                               |
+| `latin1_table`, `myisam_table`            |     | yes   | yes     |        | Legacy charset, a table without transactions                    |
+| `invoice_numbers`, `versioned_prices`     |     |       | yes     |        | Sequence, system-versioned table (`FOR SYSTEM_TIME`)            |
+| `products_search`                         |     |       |         | yes    | FTS5 virtual table and its shadow tables                        |
+| `playground` database                     | yes | yes   | yes     |        | Switching databases                                             |
+| `dbrew_readonly` user (password `dbrew`)  | yes | yes   | yes     |        | Permission errors on write                                      |
 
 `all_types` rows, by `label`:
 
@@ -40,7 +41,9 @@ folder per engine, files run in name order.
 - `long`: about 2 MB of text, 1 MB of binary, 2,000-element JSON, 10,000-element array.
 - `js-precision`: `9007199254740993` (beyond `Number.MAX_SAFE_INTEGER`), `0.30000000000000004`,
   20-digit decimals.
-- MySQL only `zero-dates`: `0000-00-00`, which many drivers reject.
+- MySQL and MariaDB only `zero-dates`: `0000-00-00`, which many drivers reject.
+- MariaDB `all_types` has the native `UUID` and `INET6` types instead of MySQL's `BINARY(16)`
+  UUID, and `wide_table` uses `VARCHAR(12)` columns: MariaDB refuses rows over 8 KB.
 - SQLite only `mixed-affinity`: text in INTEGER columns, a blob in a REAL column, a Unix time in a
   DATE column.
 

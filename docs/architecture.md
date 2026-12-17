@@ -46,14 +46,14 @@ To add a command: write it, add it to `collect_commands!` in `bindings.rs`, run 
 
 ## Engines and Drivers
 
-An engine (PostgreSQL, MySQL, SQLite, Redis) is a connector the app can talk to. Everything
+An engine (PostgreSQL, MySQL, MariaDB, SQLite, Redis) is a connector the app can talk to. Everything
 engine-specific lives in two places, so the rest of the app works for any engine (D-020, D-030).
 [connection-model.html](connection-model.html) shows the model with diagrams and worked examples;
 update it when the spec or the stored config changes.
 
 | Piece             | Location                               | What it holds                                      |
 | ----------------- | -------------------------------------- | -------------------------------------------------- |
-| `Engine` and spec | `crates/dbrew-core/src/engine.rs`      | Label, endpoint, fields, auth methods              |
+| `Engine` and spec | `crates/dbrew-core/src/engine.rs`      | Label, endpoint, fields, auth methods, coming soon |
 | Driver            | `crates/dbrew-drivers/src/<engine>.rs` | Connect, test, list schema, run queries, map types |
 
 - `Engine::spec()` is an exhaustive `match`, so a new variant does not compile until it has a spec.
@@ -68,7 +68,8 @@ update it when the spec or the stored config changes.
 - Drivers implement one `Driver` trait (D-016, D-031): `server_version`, `schema`, `close`. The
   factory `dbrew_drivers::connect(engine, config, secrets)` is the one place that maps an `Engine`
   to its driver; commands and the MCP server only use the trait. A driver reads `values` into its
-  own settings. Today only PostgreSQL has one; the others answer "not supported yet".
+  own settings. Today only PostgreSQL has one; the others are `coming_soon` in their spec, so the
+  UI lists them disabled with a Coming Soon badge and `connect` answers "not supported yet" (D-034).
 - An SSH tunnel is not the driver's business (D-033): `connect` opens it (`tunnel.rs`, `russh`),
   points the config at the forwarded local port and wraps the driver so closing it closes the
   tunnel too. Every engine with a server endpoint gets tunnels this way.
@@ -86,7 +87,8 @@ To add an engine:
 1. Add the variant to `Engine` and `Engine::ALL`, and its `EngineSpec` (endpoint, fields, auth
    methods) to `Engine::spec()`. Reuse the well-known keys `database` and `user`. No form,
    validation or storage code changes.
-2. Add `crates/dbrew-drivers/src/<engine>.rs` implementing `Driver` and register it in the factory.
+2. Add `crates/dbrew-drivers/src/<engine>.rs` implementing `Driver`, register it in the factory
+   and set `coming_soon: false` in the spec.
 3. Add a seeded container to `compose.yaml` and `docker/seed/`, and driver tests against it.
 4. Run `cargo test` to regenerate the bindings and `engines.gen.ts`, add the logo to
    `components/engine-icon.tsx`, then `pnpm check`.

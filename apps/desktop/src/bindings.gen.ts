@@ -187,7 +187,7 @@ export type Endpoint_Serialize = {
 	kind: "file",
 } & FileEndpoint;
 
-export type Engine = "postgres" | "mysql" | "sqlite" | "redis";
+export type Engine = "postgres" | "mysql" | "mariadb" | "sqlite" | "redis";
 
 export type EngineInfo = EngineInfo_Serialize | EngineInfo_Deserialize;
 
@@ -206,6 +206,7 @@ export type EngineSpec_Deserialize = {
 	endpoint: EndpointSpec,
 	fields: Field_Deserialize[],
 	authMethods: AuthMethod_Deserialize[],
+	comingSoon: boolean,
 };
 
 export type EngineSpec_Serialize = {
@@ -213,6 +214,7 @@ export type EngineSpec_Serialize = {
 	endpoint: EndpointSpec,
 	fields: Field_Serialize[],
 	authMethods: AuthMethod_Serialize[],
+	comingSoon: boolean,
 };
 
 export type Environment = "development" | "testing" | "production";

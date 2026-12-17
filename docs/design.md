@@ -84,7 +84,9 @@ regardless of theme.
   `PasswordInput`, `FormField` (label, control, then error or hint), `TextField` (a `FormField`
   with an `Input`), `SelectField` (a `FormField` with a `Select`), `SwitchField` (label and hint
   left, `Switch` right), `SecretField` (a `PasswordInput` with its Save checkbox), `FormSection` (a title over a `bg-inset` card; each child is a row with a divider, like `SettingsSection`), `ConfirmDeleteDialog`, `BrandMark` (the glyph or tile that follows the theme), `ChoiceCardGroup`
-  and `ChoiceCard` (big selectable cards: color scheme, engine picker), `WindowHeader` (the 48 px
+  and `ChoiceCard` (big selectable cards: color scheme, engine picker; `disabled` dims one),
+  `ComingSoonBadge` (a small secondary badge on something listed but not usable yet),
+  `WindowHeader` (the 48 px
   top row that drags the window and leaves room for the macOS window buttons), `ConnectionSummary`
   (engine logo, name, environment badge, host in mono, and a `status` dot before the host: green
   connected, red failed), `TooltipIconButton` (an icon button whose
@@ -105,7 +107,7 @@ regardless of theme.
   dropdown or toolbar (`ContextMenu`). `TreeView` and `WorkspaceTabs` take a `contextMenu` prop; the
   data grid has its own. Workspace tabs use `WorkspaceTabMenu`. Right-click also selects the item.
 - **Engine logos:** `EngineIcon` shows the full-color brand logo, no tile. A logo that is too dark
-  on the dark theme gets a lighter `-dark.svg` variant (today only MySQL). Logos are the only place
+  on the dark theme gets a lighter `-dark.svg` variant (today MySQL and MariaDB). Logos are the only place
   raw brand colors are allowed.
 - **Toolbars:** `size="sm"` buttons, `ghost` or `outline`, one `default` action (Run, Save). Icon-only
   buttons are a `TooltipIconButton`: the same Title Case label for the tooltip and the `aria-label`,
@@ -126,7 +128,9 @@ regardless of theme.
   row. `ConnectionField` renders each field by its kind; never write a form for one engine.
 - **Wizards:** a dialog with a `h-12` header (title, "Step 1 of 2", close), a scrolling body and a
   footer: Back on the left, the default action on the right. The engine step shows big cards
-  (`EngineIcon`, label, port or "Local file"); double-click picks and continues. Next has a right
+  (`EngineIcon`, label, port or "Local file"); double-click picks and continues. An engine that
+  is coming soon is a disabled card with a `ComingSoonBadge` in its top right corner, and a disabled
+  item with the badge in the New Connection menu. Next has a right
   arrow, Back a left one. Below the engines, "Request it on GitHub" opens a feature request. Editing opens the
   same dialog on its last step, without the step count and Back.
 - **File paths:** an input with a folder button inside (`PathField`) that opens the native file
