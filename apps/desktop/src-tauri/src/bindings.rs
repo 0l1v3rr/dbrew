@@ -16,6 +16,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             commands::projects::update_project,
             commands::projects::reorder_projects,
             commands::projects::delete_project,
+            commands::projects::fetch_project_icon,
             commands::connections::list_connections,
             commands::connections::create_connection,
             commands::connections::update_connection,

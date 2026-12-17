@@ -8,12 +8,17 @@ repository.workspace = true
 authors.workspace = true
 
 [dependencies]
+base64 = "0.22"
+# ring like sqlx and russh: one crypto backend, no CMake to build.
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 serde.workspace = true
 specta.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt"] }
 
 [lints]
 workspace = true

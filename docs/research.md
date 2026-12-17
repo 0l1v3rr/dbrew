@@ -189,6 +189,15 @@ Takeaways for the form model:
   password the next connections are dropped for a few seconds, which shows up as a bare
   "Disconnected". The test bastion turns it off.
 
+## reqwest and rustls Notes (2026-12-17)
+
+- Tauri already builds reqwest 0.13 without TLS. Its `rustls` feature pulls in aws-lc-rs (CMake);
+  `rustls-no-provider` does not, but then a provider must be installed before building a
+  `Client`, or reqwest panics. `favicon.rs` installs ring as the process default.
+- rustls 0.23.48+ marks `crypto::ring::default_provider` deprecated (no post-quantum key
+  exchange); it still works.
+- The webview cannot read another site's bytes (CORS), so remote fetches belong in Rust.
+
 ## Name (2026-12-15)
 
 Rejected first: Burrow (did not say "database"), TableTalk and other generic names. From a list

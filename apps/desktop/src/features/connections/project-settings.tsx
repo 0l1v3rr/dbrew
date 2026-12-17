@@ -1,9 +1,11 @@
-import { DownloadIcon, ImageUpIcon, Trash2Icon, Undo2Icon } from "lucide-react";
+import { GlobeIcon, ImageUpIcon, Trash2Icon, Undo2Icon } from "lucide-react";
 import { useRef, useState } from "react";
 import { ConnectionSummary } from "@/components/connection-summary.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
+import { Spinner } from "@/components/ui/spinner.tsx";
 import { toast } from "@/components/ui/toast.tsx";
+import { fetchProjectIcon } from "@/features/connections/api.ts";
 import { DeleteProjectDialog } from "@/features/connections/delete-project-dialog.tsx";
 import { ProjectIcon } from "@/features/connections/project-icon.tsx";
 import { readIconFile } from "@/features/connections/read-icon-file.ts";
@@ -11,6 +13,7 @@ import { connectionName, type Project } from "@/features/connections/types.ts";
 import type { ConnectionStore } from "@/features/connections/use-connection-store.ts";
 import { SettingsRow } from "@/features/settings/settings-row.tsx";
 import { SettingsSection } from "@/features/settings/settings-section.tsx";
+import { errorMessage } from "@/lib/error-message.ts";
 
 export type ProjectSettingsProps = {
   project: Project;
@@ -25,6 +28,7 @@ export function ProjectSettings({
 }: ProjectSettingsProps): React.JSX.Element {
   const [deleting, setDeleting] = useState(false);
   const [name, setName] = useState(project.name);
+  const [fetchingIcon, setFetchingIcon] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const connections = (store.layout[project.id] ?? []).flatMap((id) => {
     const connection = store.connections.get(id);
@@ -80,12 +84,33 @@ export function ProjectSettings({
           <Button
             variant="outline"
             size="sm"
-            disabled={!project.url}
+            disabled={!project.url || fetchingIcon}
             onClick={() => {
-              toast.add({ title: "Fetching website icons is not available yet", type: "info" });
+              if (!project.url) {
+                return;
+              }
+              setFetchingIcon(true);
+              fetchProjectIcon(project.url)
+                .then((icon) => {
+                  store.updateProject(project.id, { icon });
+                })
+                .catch((error: unknown) => {
+                  toast.add({
+                    title: "Could not fetch the website icon",
+                    description: errorMessage(error),
+                    type: "error",
+                  });
+                })
+                .finally(() => {
+                  setFetchingIcon(false);
+                });
             }}
           >
-            <DownloadIcon data-icon="inline-start" className="text-muted-foreground" />
+            {fetchingIcon ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <GlobeIcon data-icon="inline-start" className="text-muted-foreground" />
+            )}
             From Website
           </Button>
           <Button

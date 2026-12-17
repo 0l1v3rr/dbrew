@@ -125,7 +125,11 @@ regrouped with `@dnd-kit/react`, which uses pointer events. HTML5 drag and drop 
 **D-027: Project icons from a website only on request (refines D-013).** A project can have a
 website URL and an icon. The icon is a local image file or, when the user clicks "From Website",
 the site's favicon fetched once from that site. Nothing is fetched automatically. Oliver chose the
-opt-in button on 2026-12-16; today the button is UI only.
+opt-in button on 2026-12-16. `dbrew-core::favicon` fetches the page, takes its first
+`<link rel="icon">` (then `apple-touch-icon`, then `/favicon.ico`) and keeps the first answer that
+is an `image/*` up to 512 KB as a data URL, so the icon never loads from the site again. HTTPS uses
+reqwest (already in Tauri's tree) with rustls on ring like sqlx and russh, and the OS trust store
+through `rustls-platform-verifier`; Oliver approved these dependencies on 2026-12-17.
 
 **D-028: Connection storage: typed columns plus one JSON config (refines D-014).** `projects` and
 `connections` are SQLite tables. What the app queries, sorts or groups by (project, position,

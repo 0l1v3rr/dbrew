@@ -11,6 +11,7 @@ export const commands = {
 	updateProject: (project: Project_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_project", { project }, options),
 	reorderProjects: (ids: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("reorder_projects", { ids }, options),
 	deleteProject: (id: string, withConnections: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_project", { id, withConnections }, options),
+	fetchProjectIcon: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("fetch_project_icon", { url }, options),
 	listConnections: (options?: InvokeOptions) => __TAURI_INVOKE<Connection_Serialize[]>("list_connections", undefined, options),
 	createConnection: (connection: ConnectionInput_Deserialize, secrets: ConnectionSecrets, options?: InvokeOptions) => __TAURI_INVOKE<Connection_Serialize>("create_connection", { connection, secrets }, options),
 	updateConnection: (id: string, connection: ConnectionInput_Deserialize, secrets: ConnectionSecrets, options?: InvokeOptions) => __TAURI_INVOKE<Connection_Serialize>("update_connection", { id, connection, secrets }, options),

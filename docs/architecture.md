@@ -144,7 +144,8 @@ release; a Vitest test enforces it.
 
 - `dbrew-core` has the `Engine` enum with an `EngineSpec` per engine, the connection config and its
   validation, the `SchemaNode` tree and the table types (`table.rs`: `TableQuery`, `TablePage`,
-  `RowChange`). `dbrew-drivers` has the `Driver` trait, `Sessions` and the PostgreSQL driver
+  `RowChange`) and `favicon.rs`, which fetches a project's website icon on request (D-027).
+  `dbrew-drivers` has the `Driver` trait, `Sessions` and the PostgreSQL driver
   (connect, test, schema tree, SSH tunnels, table pages and row changes, D-035).
 - `dbrew-store` opens `dbrew.sqlite` in the OS app data folder on startup and runs its migrations
   (`crates/dbrew-store/migrations`). It holds `settings` (the theme, `reconnect`, `preferences`

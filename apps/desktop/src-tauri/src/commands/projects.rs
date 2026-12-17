@@ -1,4 +1,4 @@
-use dbrew_core::Project;
+use dbrew_core::{Project, fetch_favicon};
 use dbrew_store::Store;
 use tauri::State;
 
@@ -37,4 +37,9 @@ pub async fn delete_project(
     with_connections: bool,
 ) -> Result<(), CommandError> {
     Ok(store.delete_project(&id, with_connections).await?)
+}
+
+#[tauri::command]
+pub async fn fetch_project_icon(url: String) -> Result<String, CommandError> {
+    Ok(fetch_favicon(&url).await?)
 }

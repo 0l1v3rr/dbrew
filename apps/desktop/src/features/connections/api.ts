@@ -70,6 +70,14 @@ export async function updateProject(project: Project): Promise<void> {
   }
 }
 
+export async function fetchProjectIcon(url: string): Promise<string> {
+  if (!isTauri()) {
+    throw new Error("Fetching a website icon works only in the desktop app.");
+  }
+
+  return commands.fetchProjectIcon(url);
+}
+
 export async function reorderProjects(ids: string[]): Promise<void> {
   if (isTauri()) {
     await commands.reorderProjects(ids);

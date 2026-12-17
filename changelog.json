@@ -1,6 +1,10 @@
 {
   "unreleased": [
     {
+      "type": "added",
+      "text": "From Website in project settings fetches the icon of the project's website once and uses it as the project icon."
+    },
+    {
       "type": "changed",
       "text": "A production connection shows a red Production chip in the bottom bar instead of a bar above the tabs."
     },

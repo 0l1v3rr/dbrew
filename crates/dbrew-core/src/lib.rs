@@ -1,5 +1,6 @@
 pub mod connection;
 pub mod engine;
+pub mod favicon;
 pub mod project;
 pub mod schema;
 pub mod settings;
@@ -14,6 +15,7 @@ pub use engine::{
     AuthMethod, ChoiceOption, EndpointSpec, Engine, EngineInfo, EngineSpec, Field, FieldKind,
     UnknownEngine,
 };
+pub use favicon::{FaviconError, fetch_favicon};
 pub use project::{ConnectionGroup, EmptyProjectName, Project, project_name};
 pub use schema::{ColumnKey, DataKind, SchemaNode, SchemaNodeKind};
 pub use settings::{Preferences, SavedTab, SavedTabs, Theme, UnknownTheme};
