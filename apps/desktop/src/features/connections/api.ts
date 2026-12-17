@@ -3,6 +3,7 @@ import {
   commands,
   type ConnectionSecrets,
   type ConnectionInput_Deserialize,
+  type Field,
 } from "@/bindings.gen.ts";
 import {
   demoConnections,
@@ -10,15 +11,22 @@ import {
   demoProjects,
 } from "@/features/connections/demo-connections.ts";
 import { toConnection } from "@/features/connections/to-connection.ts";
+import { toSchemaNodes } from "@/features/connections/to-schema-nodes.ts";
 import {
   type Connection,
   type ConnectionLayout,
   type Project,
+  type SchemaNode,
   UNGROUPED,
 } from "@/features/connections/types.ts";
 
 export type ConnectionInput = ConnectionInput_Deserialize;
 export type { ConnectionSecrets };
+
+export type OpenResult =
+  { status: "connected"; schema: SchemaNode[] } | { status: "secretsNeeded"; fields: Field[] };
+
+export const DESKTOP_ONLY = "Connecting to a database works only in the desktop app.";
 
 export type Workspace = {
   projects: Project[];
@@ -108,5 +116,38 @@ export async function arrangeConnections(layout: ConnectionLayout): Promise<void
         connectionIds,
       })),
     );
+  }
+}
+
+export async function connectionsToReconnect(): Promise<string[]> {
+  return isTauri() ? commands.connectionsToReconnect() : [];
+}
+
+export async function loadSchema(id: string): Promise<SchemaNode[]> {
+  if (!isTauri()) {
+    throw new Error(DESKTOP_ONLY);
+  }
+
+  return toSchemaNodes(await commands.loadSchema(id));
+}
+
+export async function openConnection(
+  id: string,
+  secrets: ConnectionSecrets | null,
+): Promise<OpenResult> {
+  if (!isTauri()) {
+    throw new Error(DESKTOP_ONLY);
+  }
+
+  const outcome = await commands.openConnection(id, secrets);
+  if (outcome.status === "secretsNeeded") {
+    return outcome;
+  }
+  return { status: "connected", schema: await loadSchema(id) };
+}
+
+export async function closeConnection(id: string): Promise<void> {
+  if (isTauri()) {
+    await commands.closeConnection(id);
   }
 }

@@ -48,6 +48,15 @@ export function ConnectionTree({
 }: ConnectionTreeProps): React.JSX.Element {
   const { projects, connections, layout, setProjects, setLayout } = store;
   const [expandedIds, setExpandedIds] = useState(() => new Set(["shop", "shop-dev"]));
+  const [restoredIds, setRestoredIds] = useState(store.restoredIds);
+  if (store.restoredIds !== restoredIds) {
+    setRestoredIds(store.restoredIds);
+    const restored = new Set(store.restoredIds);
+    const groups = Object.entries(layout)
+      .filter(([, ids]) => ids.some((id) => restored.has(id)))
+      .map(([groupId]) => groupId);
+    setExpandedIds(new Set([...expandedIds, ...restored, ...groups]));
+  }
   const [deleting, setDeleting] = useState<Project | null>(null);
   const [deletingConnection, setDeletingConnection] = useState<Connection | null>(null);
   const snapshot = useRef({ projects, layout });
@@ -83,8 +92,28 @@ export function ConnectionTree({
             expanded={expandedIds.has(id)}
             sortable={!filtering}
             onToggle={() => {
+              const opening = !expandedIds.has(id);
               toggle(id);
               onActivateConnection(connection);
+              if (
+                opening &&
+                (connection.status === "disconnected" || connection.status === "failed")
+              ) {
+                void store.connect(id);
+              }
+            }}
+            onConnect={() => {
+              setExpandedIds((current) => new Set(current).add(id));
+              void store.connect(id);
+            }}
+            onDisconnect={() => {
+              if (expandedIds.has(id)) {
+                toggle(id);
+              }
+              store.disconnect(id);
+            }}
+            onRefresh={() => {
+              void store.refresh(id);
             }}
             onMove={(target) => {
               store.moveConnection(id, target);

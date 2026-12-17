@@ -125,6 +125,19 @@ Takeaways for the form model:
   JSON). SSH is useless for HTTPS-only and SRV endpoints. Providers like Supabase or Neon are
   presets of PostgreSQL, not engines.
 
+## sqlx Notes (2026-12-17)
+
+- sqlx 0.9 `query()` takes a `&'static str` (or `AssertSqlSafe`), so driver SQL lives in consts.
+- `PoolOptions::connect_with` retries a refused connection until `acquire_timeout` and then
+  reports only a timeout. Open one plain connection first to get the real error, then build the
+  pool with `connect_lazy_with`.
+- `PgConnectOptions::new()` reads `PG*` environment variables and `.pgpass`;
+  `new_without_pgpass()` plus explicit host, port, user and database does not.
+- TLS: the `tls-rustls-ring-webpki` feature needs no system OpenSSL. `PgSslMode::Prefer` uses TLS
+  when the server offers it and does not verify the certificate.
+- SQLite: a scalar subquery loses the JSON subtype, so `json_object('k', (SELECT json_group_array(...)))`
+  stores a string. Wrap the subquery in `json(...)`.
+
 ## Name (2026-12-15)
 
 Rejected first: Burrow (did not say "database"), TableTalk and other generic names. From a list

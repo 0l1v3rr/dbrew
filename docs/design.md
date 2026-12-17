@@ -86,11 +86,14 @@ regardless of theme.
   left, `Switch` right), `SecretField` (a `PasswordInput` with its Save checkbox), `FormSection` (a title over a `bg-inset` card; each child is a row with a divider, like `SettingsSection`), `ConfirmDeleteDialog`, `BrandMark` (the glyph or tile that follows the theme), `ChoiceCardGroup`
   and `ChoiceCard` (big selectable cards: color scheme, engine picker), `WindowHeader` (the 48 px
   top row that drags the window and leaves room for the macOS window buttons), `ConnectionSummary`
-  (engine logo, name, environment badge, host in mono), `TooltipIconButton` (an icon button whose
+  (engine logo, name, environment badge, host in mono, and a `status` dot before the host: green
+  connected, red failed), `TooltipIconButton` (an icon button whose
   one `label` is its tooltip and `aria-label`, with an optional shortcut), `ProductionBanner`,
   `StatusBar` (the `h-7` footer of a table or query view), `OptionalContextMenu` (wraps a trigger in
   a `ContextMenu` only when there is a menu) and `WorkspaceTabMenu` (Close, Close Others, Close All,
-  Duplicate, on the pure helpers in `tab-actions.ts`). `ThemeToggle` lives in `features/settings`,
+  Duplicate, on the pure helpers in `tab-actions.ts`). `ThemeToggle` and `ReconnectSwitch` live in `features/settings`, `ConnectionState` (what a
+  connection shows instead of a tree: connecting, failed with Retry, not connected, empty) and
+  `ConnectionSecretsDialog` (asks for the secrets that are not saved) in `features/connections`,
   `ChangeList` (a release's changes with colored type dots) in `features/whats-new`.
 
 ## Patterns
@@ -133,6 +136,23 @@ regardless of theme.
   the red action, which stays disabled until the name matches.
 - **Empty and loading:** `Empty` with one next action; `Skeleton` shaped like the content.
 - **Errors:** an `Alert` or toast with the database message in mono.
+- **Connections:** clicking a closed connection connects and opens it; the chevron becomes a
+  spinner while it connects, and a connection with one schema opens that schema. A failure stays
+  in the row (red dot, the database message in mono, Retry), never a toast. The menu starts with
+  Refresh and Disconnect when connected, Connect otherwise; schema nodes have Refresh too. A
+  secret that is not saved is asked for in one small dialog, only after a click, never at startup.
+  Saving an edited connection that was connected or failed connects it again.
+- **Test Connection:** a spinner in the button while it runs, then a small note left of the
+  button: a green check with the server version and the time, or a red cross with "Could not
+  connect". The database message of a failure comes as an error toast, never as an `Alert` in
+  the dialog. Any change to the form clears the note.
+- **Tree rows:** one click anywhere on a row opens or closes it (`TreeView`). A row whose click
+  does something else (a table opens its tab) passes `expandOnClick` false and opens with its
+  chevron or a double-click.
+- **Menu icons** are muted; only a destructive item has a red icon. One unlayered rule in
+  `globals.css` does this for context and dropdown menus; do not color menu icons by hand.
+- **Scrolling:** no overscroll bounce anywhere (`overscroll-none` on every element in
+  `globals.css`).
 - **App layout:** a resizable sidebar (220 to 440 px, collapses to nothing with `Cmd/Ctrl+B` or by
   dragging past the minimum) and the main panel. Both start with a 48 px (`h-12`) `WindowHeader`. The
   resize border turns `primary` on hover and while dragging.

@@ -1,6 +1,13 @@
-import { ArrowLeftIcon, ArrowRightIcon, PlugZapIcon, XIcon } from "lucide-react";
-import { useState } from "react";
-import type { Engine, EngineInfo } from "@/bindings.gen.ts";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  CircleCheckIcon,
+  CircleXIcon,
+  PlugZapIcon,
+  XIcon,
+} from "lucide-react";
+import { useRef, useState } from "react";
+import type { ConnectionTest, Engine, EngineInfo, Field } from "@/bindings.gen.ts";
 import { EngineIcon } from "@/components/engine-icon.tsx";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -8,12 +15,15 @@ import { DialogClose, DialogDescription, DialogTitle } from "@/components/ui/dia
 import { Spinner } from "@/components/ui/spinner.tsx";
 import { toast } from "@/components/ui/toast.tsx";
 import type { ConnectionSecrets, ConnectionInput } from "@/features/connections/api.ts";
+import { ConnectionSecretsDialog } from "@/features/connections/connection-secrets-dialog.tsx";
 import {
   type ConnectionDialogRequest,
   connectionName,
   type Project,
 } from "@/features/connections/types.ts";
+import { testConnection } from "@/features/connection-dialog/api.ts";
 import {
+  activeFields,
   type ConnectionDraft,
   draftFromConnection,
   firstTabWithErrors,
@@ -27,6 +37,9 @@ import { EngineRequest } from "@/features/connection-dialog/engine-request.tsx";
 import { errorMessage } from "@/lib/error-message.ts";
 
 type Step = "engine" | "settings";
+
+type TestState =
+  { status: "running" } | { status: "passed"; result: ConnectionTest } | { status: "failed" };
 
 export type ConnectionWizardProps = {
   request: ConnectionDialogRequest;
@@ -67,6 +80,9 @@ export function ConnectionWizard({
   const [showErrors, setShowErrors] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [test, setTest] = useState<TestState | null>(null);
+  const [testSecrets, setTestSecrets] = useState<Field[] | null>(null);
+  const testRun = useRef(0);
 
   const engine = engines.find((entry) => entry.id === engineId);
   const settings = step === "settings" && engine && draft?.engine === engine.id ? draft : null;
@@ -108,13 +124,42 @@ export function ConnectionWizard({
     });
   }
 
-  function testConnection(): void {
-    if (validated()?.success) {
-      toast.add({
-        title: "Testing connections is not available yet",
-        description: "It comes with the database drivers.",
-        type: "info",
-      });
+  function runTest(connection: ConnectionInput, secrets: ConnectionSecrets): void {
+    testRun.current += 1;
+    const run = testRun.current;
+    setTest({ status: "running" });
+    testConnection(editing?.id ?? null, connection, secrets).then(
+      (result) => {
+        if (testRun.current === run) {
+          setTest({ status: "passed", result });
+        }
+      },
+      (error: unknown) => {
+        if (testRun.current === run) {
+          setTest({ status: "failed" });
+          toast.add({
+            title: "Could not connect",
+            description: errorMessage(error),
+            type: "error",
+          });
+        }
+      },
+    );
+  }
+
+  function startTest(): void {
+    const result = validated();
+    if (!result?.success || !engine) {
+      return;
+    }
+    const { savedSecrets, authMethod } = result.connection.config;
+    const unsaved = activeFields(engine, authMethod ?? null).filter(
+      (field) => field.kind.type === "secret" && !savedSecrets.includes(field.key),
+    );
+    if (unsaved.length > 0) {
+      setTestSecrets(unsaved);
+    } else {
+      runTest(result.connection, result.secrets);
     }
   }
 
@@ -168,6 +213,8 @@ export function ConnectionWizard({
           tab={tab}
           onTabChange={setTab}
           onChange={(changes) => {
+            testRun.current += 1;
+            setTest(null);
             setDraft({ engine: settings.engine, values: { ...settings.values, ...changes } });
           }}
         />
@@ -206,8 +253,33 @@ export function ConnectionWizard({
                 Back
               </Button>
             )}
-            <Button type="button" variant="outline" className="ml-auto" onClick={testConnection}>
-              <PlugZapIcon data-icon="inline-start" className="text-muted-foreground" />
+            <span role="status" className="ml-auto flex min-w-0 items-center gap-1.5 text-xs">
+              {test?.status === "passed" && (
+                <>
+                  <CircleCheckIcon aria-hidden className="size-3.5 shrink-0 text-success" />
+                  <span className="truncate text-muted-foreground">
+                    Connected to {test.result.server} in {test.result.elapsedMs} ms
+                  </span>
+                </>
+              )}
+              {test?.status === "failed" && (
+                <>
+                  <CircleXIcon aria-hidden className="size-3.5 shrink-0 text-destructive" />
+                  <span className="truncate text-muted-foreground">Could not connect</span>
+                </>
+              )}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={test?.status === "running"}
+              onClick={startTest}
+            >
+              {test?.status === "running" ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <PlugZapIcon data-icon="inline-start" className="text-muted-foreground" />
+              )}
               Test Connection
             </Button>
             <Button type="submit" disabled={saving}>
@@ -227,6 +299,20 @@ export function ConnectionWizard({
           </>
         )}
       </footer>
+      <ConnectionSecretsDialog
+        fields={testSecrets}
+        title="Test Connection"
+        actionLabel="Test Connection"
+        onSubmit={(secrets) => {
+          setTestSecrets(null);
+          if (parsed?.success) {
+            runTest(parsed.connection, { ...parsed.secrets, ...secrets });
+          }
+        }}
+        onClose={() => {
+          setTestSecrets(null);
+        }}
+      />
     </form>
   );
 }

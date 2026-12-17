@@ -5,7 +5,10 @@ import {
   FolderInputIcon,
   FolderMinusIcon,
   PencilIcon,
+  PlugIcon,
+  RefreshCwIcon,
   Trash2Icon,
+  UnplugIcon,
 } from "lucide-react";
 import { ConnectionSummary } from "@/components/connection-summary.tsx";
 import { TreeView } from "@/components/tree-view/tree-view.tsx";
@@ -20,6 +23,8 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu.tsx";
+import { Spinner } from "@/components/ui/spinner.tsx";
+import { ConnectionState } from "@/features/connections/connection-state.tsx";
 import { ProjectIcon } from "@/features/connections/project-icon.tsx";
 import { SchemaNodeMenu } from "@/features/connections/schema-node-menu.tsx";
 import {
@@ -27,6 +32,7 @@ import {
   connectionName,
   type Project,
   type SchemaNode,
+  statusDot,
   UNGROUPED,
 } from "@/features/connections/types.ts";
 import { copyText } from "@/lib/copy-text.ts";
@@ -41,6 +47,9 @@ export type ConnectionItemProps = {
   expanded: boolean;
   sortable: boolean;
   onToggle: () => void;
+  onConnect: () => void;
+  onDisconnect: () => void;
+  onRefresh: () => void;
   onMove: (groupId: string) => void;
   onOpenNode: (node: SchemaNode) => void;
   onEdit: () => void;
@@ -56,6 +65,9 @@ export function ConnectionItem({
   expanded,
   sortable,
   onToggle,
+  onConnect,
+  onDisconnect,
+  onRefresh,
   onMove,
   onOpenNode,
   onEdit,
@@ -70,6 +82,7 @@ export function ConnectionItem({
     disabled: !sortable,
   });
   const name = connectionName(connection);
+  const { status, schema } = connection;
   const otherProjects = projects.filter((project) => project.id !== groupId);
 
   function openTable(node: SchemaNode): void {
@@ -92,21 +105,46 @@ export function ConnectionItem({
             />
           }
         >
-          <ChevronRightIcon
-            aria-hidden
-            className={cn(
-              "size-3.5 shrink-0 text-muted-foreground transition-transform",
-              expanded && "rotate-90",
-            )}
-          />
+          {status === "connecting" ? (
+            <Spinner aria-label="Connecting" className="size-3.5 shrink-0 text-muted-foreground" />
+          ) : (
+            <ChevronRightIcon
+              aria-hidden
+              className={cn(
+                "size-3.5 shrink-0 text-muted-foreground transition-transform",
+                expanded && "rotate-90",
+              )}
+            />
+          )}
           <ConnectionSummary
             engine={connection.engine}
             name={name}
             host={connection.host}
             environment={connection.environment}
+            status={statusDot(status)}
           />
         </ContextMenuTrigger>
         <ContextMenuContent className="min-w-48">
+          <ContextMenuGroup>
+            {status === "connected" ? (
+              <>
+                <ContextMenuItem onClick={onRefresh}>
+                  <RefreshCwIcon />
+                  Refresh
+                </ContextMenuItem>
+                <ContextMenuItem onClick={onDisconnect}>
+                  <UnplugIcon />
+                  Disconnect
+                </ContextMenuItem>
+              </>
+            ) : (
+              <ContextMenuItem disabled={status === "connecting"} onClick={onConnect}>
+                <PlugIcon />
+                Connect
+              </ContextMenuItem>
+            )}
+          </ContextMenuGroup>
+          <ContextMenuSeparator />
           <ContextMenuGroup>
             <ContextMenuItem onClick={onEdit}>
               <PencilIcon />
@@ -170,17 +208,21 @@ export function ConnectionItem({
           </ContextMenuGroup>
         </ContextMenuContent>
       </ContextMenu>
-      {expanded && connection.schema.length === 0 && (
-        <p className="py-1 pl-9 text-xs text-muted-foreground">Not connected</p>
+      {expanded && schema.length === 0 && (
+        <ConnectionState status={status} error={connection.error} onConnect={onConnect} />
       )}
-      {expanded && connection.schema.length > 0 && (
+      {expanded && schema.length > 0 && (
         <TreeView
-          nodes={connection.schema}
+          nodes={schema}
           label={`${name} schema`}
           selectedId={selectedNodeId}
+          defaultExpandedIds={schema.length === 1 ? schema.map((node) => node.id) : []}
+          expandOnClick={(node) => node.kind !== "table"}
           onSelect={openTable}
           onActivate={openTable}
-          contextMenu={(node) => <SchemaNodeMenu node={node} onOpen={onOpenNode} />}
+          contextMenu={(node) => (
+            <SchemaNodeMenu node={node} onOpen={onOpenNode} onRefresh={onRefresh} />
+          )}
           className="py-0.5 pl-4"
         />
       )}

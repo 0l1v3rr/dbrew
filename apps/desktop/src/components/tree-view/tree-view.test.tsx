@@ -56,6 +56,22 @@ describe("TreeView", () => {
     expect(await screen.findByRole("menuitem", { name: "Copy public" })).toBeInTheDocument();
   });
 
+  it("expands a node on one click", () => {
+    render(<TreeView nodes={nodes} label="Schema" />);
+
+    fireEvent.click(screen.getByRole("treeitem", { name: "public" }));
+
+    expect(screen.getByRole("treeitem", { name: "orders" })).toBeInTheDocument();
+  });
+
+  it("keeps a node closed on click when it does not expand on click", () => {
+    render(<TreeView nodes={nodes} label="Schema" expandOnClick={() => false} />);
+
+    fireEvent.click(screen.getByRole("treeitem", { name: "public" }));
+
+    expect(screen.queryByRole("treeitem", { name: "orders" })).not.toBeInTheDocument();
+  });
+
   it("selects a node on click", () => {
     const onSelect = vi.fn();
     render(<TreeView nodes={nodes} label="Schema" onSelect={onSelect} />);

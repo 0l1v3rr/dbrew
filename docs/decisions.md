@@ -168,7 +168,7 @@ ssh }` and `Endpoint::File { path }`, and the SSH tunnel. Later ones (connection
   "save this secret": secret field keys of the engine and the chosen method, plus `ssh-password`
   or `ssh-passphrase` for the chosen SSH method. Rust validates the config against the spec on
   every save (unknown keys, types, ranges, options, required, secrets in the settings, saved
-  names), and the UI builds its Zod checks from the same spec. Drivers will read the map into their own typed settings.
+  names), and the UI builds its Zod checks from the same spec. Drivers read the map into their own typed settings.
 - **Stored names are forever:** field keys, auth method ids and choice values are never renamed or
   removed; D-028's rules apply to them too.
 - **UI:** `ConnectionField` renders any field, so the dialog never names an engine. The specs reach
@@ -182,6 +182,34 @@ ssh }` and `Endpoint::File { path }`, and the SSH tunnel. Later ones (connection
   as they are, and a one-prompt connection can be validated by the same Rust code.
 
 Oliver approved the generic structure on 2026-12-16.
+
+**D-031: Drivers, sessions and the schema tree (builds on D-016 and D-020).** Set with the first
+driver, PostgreSQL, on 2026-12-17.
+
+- **Trait.** `Driver` is an object-safe async trait (`async-trait`), because open connections of
+  different engines live in one map. `connect(engine, config, secrets)` is the only place that
+  names an engine; an engine without a driver, or a config with an SSH tunnel, gets a typed
+  "not supported yet" error until D-P07.
+- **Sessions.** `Sessions` keeps one driver per connection id in the Rust process. The UI holds
+  only a status (disconnected, connecting, connected, failed) and the last tree.
+- **Schema tree.** A driver returns `SchemaNode { id, label, kind, detail, children }`. `kind` is
+  a closed set (schema, folder, table, view, function, column with a `DataKind` and a key); the
+  driver picks the shape, so the UI draws any engine's tree without knowing the engine. Node ids
+  are the engine's own quoted names (`public.orders`) and are not stored anywhere.
+- **Connecting.** One plain connection first, so a refused port or a wrong password fails at once
+  with the real message, then a lazy pool (max 4). 10 s timeout. TLS with rustls, `sslmode=prefer`
+  and no `.pgpass` or `PG*` environment variables: only what the user typed counts. TLS settings
+  become spec fields later.
+- **Secrets.** A secret that is not saved is asked for when connecting: `open_connection` answers
+  `secretsNeeded { fields }` and the UI asks in one dialog. Typed secrets go to Rust for that one
+  call and are never stored or returned.
+
+**D-032: Reconnect at startup.** `connections.is_open` is set when a connection opens and cleared
+when the user disconnects, never when the app quits. With Settings > Reconnect on (off by
+default), startup reopens the flagged connections and expands them in the sidebar; with it off
+the flags are cleared. A reconnect never opens a dialog: a connection that needs a typed secret
+stays closed, and one that fails shows its error with Retry and keeps its flag. Clicking a
+connection always connects it. Set on 2026-12-17.
 
 ## Proposed
 

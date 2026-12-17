@@ -21,8 +21,15 @@ pub fn builder() -> Builder<tauri::Wry> {
             commands::connections::update_connection,
             commands::connections::delete_connection,
             commands::connections::arrange_connections,
+            commands::sessions::test_connection,
+            commands::sessions::open_connection,
+            commands::sessions::close_connection,
+            commands::sessions::load_schema,
+            commands::sessions::connections_to_reconnect,
             commands::settings::get_theme,
             commands::settings::set_theme,
+            commands::settings::get_reconnect,
+            commands::settings::set_reconnect,
         ])
 }
 

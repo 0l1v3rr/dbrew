@@ -2,6 +2,7 @@ import { InfoIcon, PaletteIcon, SlidersHorizontalIcon } from "lucide-react";
 import { Switch } from "@/components/ui/switch.tsx";
 import { ColorSchemePicker } from "@/features/settings/color-scheme-picker.tsx";
 import { OptionSelect } from "@/features/settings/option-select.tsx";
+import { ReconnectSwitch } from "@/features/settings/reconnect-switch.tsx";
 
 export type SettingsPageId = "general" | "appearance" | "about" | `project:${string}`;
 
@@ -32,8 +33,9 @@ export const settingsItems: SettingsItem[] = [
     page: "general",
     section: "Startup",
     title: "Reconnect",
-    description: "Connect again to the connections that were open when DBrew closed.",
-    control: <Switch aria-label="Reconnect" />,
+    description:
+      "Connect again to the connections that were open when DBrew closed. One that asks for a password stays closed until you open it.",
+    control: <ReconnectSwitch />,
   },
   {
     page: "general",

@@ -31,6 +31,7 @@ AI client (D-011); it reuses the core crates and the same local store (D-014).
 | Tauri commands | `src-tauri/src/commands/` | Map IPC to core calls, map errors to IPC      | Contain business logic     |
 | Core           | `crates/dbrew-core`       | Domain types and logic, unit-tested           | Depend on Tauri            |
 | Store          | `crates/dbrew-store`      | Local SQLite app data (D-014), migrations     | Depend on Tauri            |
+| Drivers        | `crates/dbrew-drivers`    | Talk to the user's databases (D-016, D-031)   | Depend on Tauri or store   |
 
 New crates go in `crates/` when a piece is big enough or has heavy dependencies of its own (for
 example drivers or the MCP server). Add them to the root `Cargo.toml` `[workspace.dependencies]`.
@@ -50,10 +51,10 @@ engine-specific lives in two places, so the rest of the app works for any engine
 [connection-model.html](connection-model.html) shows the model with diagrams and worked examples;
 update it when the spec or the stored config changes.
 
-| Piece             | Location                                     | What it holds                                      |
-| ----------------- | -------------------------------------------- | -------------------------------------------------- |
-| `Engine` and spec | `crates/dbrew-core/src/engine.rs`            | Label, endpoint, fields, auth methods              |
-| Driver            | `crates/dbrew-drivers/src/<engine>.rs` (0.2) | Connect, test, list schema, run queries, map types |
+| Piece             | Location                               | What it holds                                      |
+| ----------------- | -------------------------------------- | -------------------------------------------------- |
+| `Engine` and spec | `crates/dbrew-core/src/engine.rs`      | Label, endpoint, fields, auth methods              |
+| Driver            | `crates/dbrew-drivers/src/<engine>.rs` | Connect, test, list schema, run queries, map types |
 
 - `Engine::spec()` is an exhaustive `match`, so a new variant does not compile until it has a spec.
 - A spec declares its connection fields: the endpoint (server with a default port, or a file),
@@ -64,8 +65,14 @@ update it when the spec or the stored config changes.
   values and the names of the secrets kept in the keychain (engine secret fields and the SSH
   password or passphrase). `ConnectionInput::validate` checks it against
   the spec; the UI builds the same rules with Zod in `connection-draft.ts`.
-- Drivers implement one `Driver` trait (D-016). A single factory maps an `Engine` to its driver;
-  commands and the MCP server only use the trait. A driver reads `values` into its own settings.
+- Drivers implement one `Driver` trait (D-016, D-031): `server_version`, `schema`, `close`. The
+  factory `dbrew_drivers::connect(engine, config, secrets)` is the one place that maps an `Engine`
+  to its driver; commands and the MCP server only use the trait. A driver reads `values` into its
+  own settings. Today only PostgreSQL has one; the others answer "not supported yet".
+- `Sessions` (managed Tauri state) keeps the open drivers by connection id. `schema` returns a
+  generic tree of `SchemaNode`s (`dbrew-core/src/schema.rs`): the driver decides the shape
+  (PostgreSQL: schemas, tables with columns, then Views and Functions folders), the UI only maps
+  a node's `kind` to an icon (`to-schema-nodes.ts`).
 - The UI never branches on an engine id. `cargo test` writes `engines.gen.ts` (every
   `EngineInfo`) next to the bindings; `ConnectionField` renders any declared field. The one
   exception is the logo: `components/engine-icon.tsx` maps each `Engine` to its brand icon in an
@@ -95,15 +102,17 @@ src/
   features/<feature>/      api.ts, components, hooks, tests for one feature
   features/gallery/        Component gallery (#/components, dev builds only) for the design system.
                            It imports from the rest of the app, never the reverse (D-024)
-  features/demo/           Demo data used by the app until drivers exist: schema tree, orders rows
+  features/demo/           Demo data: orders rows for every table tab until drivers run queries,
+                           and the schema tree of the browser build
   components/ui/           shadcn/ui (generated)
   components/data-grid/    DataGrid on Glide Data Grid, pending changes, cell inspector
   components/sql-editor/   SqlEditor, CodeViewer, SqlDiffViewer on Monaco (bundled locally)
   components/tree-view/    Keyboard-navigable TreeView for schemas
   components/*.tsx         Other shared app components (WorkspaceTabs, Shortcut, ...)
-  features/connections/    Sidebar: projects, connections, drag and drop, project settings, api.ts
+  features/connections/    Sidebar: projects, connections (connect, refresh, disconnect, schema
+                           tree), drag and drop, project settings, api.ts
   features/connection-dialog/ New and Edit Connection dialog: engine picker, tabs, draft validation
-  features/settings/       Settings dialog; the theme is saved in the local store through IPC
+  features/settings/       Settings dialog; the theme and Reconnect are saved in the local store
   hooks/                   Shared hooks (use-hotkey, use-location-hash, use-dark-mode)
   lib/                     Small shared helpers (cn, copy-text, theme-tokens)
   styles/globals.css       Tailwind and theme tokens
@@ -124,31 +133,39 @@ release; a Vitest test enforces it.
 ## Current State
 
 - `dbrew-core` has the `Engine` enum with an `EngineSpec` per engine, the connection config and its
-  validation. `dbrew-drivers` and the
-  `Driver` trait come with the first driver in 0.2.
+  validation, and the `SchemaNode` tree. `dbrew-drivers` has the `Driver` trait, `Sessions` and the
+  PostgreSQL driver (connect, test, schema tree; no SSH tunnel and no queries yet).
 - `dbrew-store` opens `dbrew.sqlite` in the OS app data folder on startup and runs its migrations
-  (`crates/dbrew-store/migrations`). It holds `settings` (the theme), `projects` and `connections`
-  (D-028). Secrets go through the `SecretStore` trait: `Keychain` (the `keyring` crate) in the app,
+  (`crates/dbrew-store/migrations`). It holds `settings` (the theme, `reconnect`), `projects` and
+  `connections` (D-028), with `is_open` marking the connections to reconnect at startup (D-032). Secrets go through the `SecretStore` trait: `Keychain` (the `keyring` crate) in the app,
   `MemorySecrets` in tests. Keychain calls run in `spawn_blocking`. The Tauri shell manages the
   `Store` as state; commands get it with `State<'_, Store>`.
-- Test databases for driver work: `compose.yaml` (see [development.md](development.md)).
+- Test databases for driver work: `compose.yaml` (see [development.md](development.md));
+  `pnpm test:db` runs the driver tests against them.
 - The desktop app opens on the app shell: a resizable, collapsible sidebar (`Cmd/Ctrl+B`) with
   projects and connections, and a main panel with table tabs. With no tab open the main panel shows
   the welcome screen (engines from `engines.gen.ts`, latest release). `useConnectionStore` loads
   projects and connections from the store, updates React state at once and saves every change
   through one queue, so writes land in order. Outside the desktop app (`pnpm dev:web`) it shows the
   demo data in `features/connections/demo-connections.ts` (schemas from `features/demo`) and saves
-  nothing. Connections have no
-  schema until drivers land, so opening one shows "Not connected".
+  nothing.
+- Opening a connection in the sidebar connects it (`open_connection`, then `load_schema`) and
+  shows its schema tree; the row shows connecting, connected or failed with the database message
+  and Retry. Its menu has Refresh and Disconnect. A secret that is not saved is asked for in
+  `ConnectionSecretsDialog` (`open_connection` answers `secretsNeeded`). With Settings > Reconnect
+  on, startup reopens the connections that were open (`connections_to_reconnect`), without asking
+  for secrets (D-032). Table tabs still show demo rows.
 - New Connection (sidebar menu, a project's menu or `Cmd/Ctrl+Shift+N`) opens a two-step dialog in
   `features/connection-dialog`: pick the engine, then the settings (Main and SSH tabs). Edit
   Connection (right-click a connection) opens the same dialog on the settings step. The form is a
   plain draft object validated by Zod in `connection-draft.ts`; the endpoint, the engine's fields
   and its auth methods come from the spec and render through `ConnectionField` (D-030). File
   paths (SQLite file, SSH key) have a Choose File button that uses `tauri-plugin-dialog` (D-029).
-  Test Connection only validates the form until drivers exist.
+  Test Connection validates the form, then really connects (`test_connection`) and shows the
+  server version and the time it took, or the database message. When editing, an empty secret
+  falls back to the saved one.
 - `Cmd/Ctrl+,` opens the settings dialog (General, Appearance, About, one page per project). Only
-  the theme is saved; the other controls are placeholders.
+  the theme and Reconnect are saved; the other controls are placeholders.
 - `#/components` opens the component gallery (dev builds only, linked from Settings > About): every shadcn/ui component, the shared app components,
   the data grid, the SQL editor and a workbench mockup with demo data. Load the grid and editor
   lazily (`React.lazy`): Monaco alone is about 4 MB.

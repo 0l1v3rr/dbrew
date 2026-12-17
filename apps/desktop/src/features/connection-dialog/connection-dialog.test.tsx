@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { EngineInfo } from "@/bindings.gen.ts";
 import { Toaster } from "@/components/ui/toast.tsx";
@@ -6,6 +6,7 @@ import { engines } from "@/engines.gen.ts";
 import { toConnection } from "@/features/connections/to-connection.ts";
 import type { ConnectionDialogRequest } from "@/features/connections/types.ts";
 import { ConnectionDialog } from "@/features/connection-dialog/connection-dialog.tsx";
+import { mockCommands } from "@/test/tauri.ts";
 
 const warehouse: EngineInfo = {
   id: "mysql",
@@ -207,5 +208,49 @@ describe("ConnectionDialog", () => {
     expect(screen.getByRole("heading", { name: "Edit Shop" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
     expect(screen.getByText("Leave empty to keep the saved one.")).toBeInTheDocument();
+  });
+
+  it("reports the server after a successful connection test", async () => {
+    const testConnection = vi.fn(() => ({ server: "PostgreSQL 18.1", elapsedMs: 12 }));
+    mockCommands({ test_connection: testConnection });
+    renderDialog({ kind: "new", engine: "postgres" });
+    type("Password", "hunter2");
+
+    fireEvent.click(screen.getByRole("button", { name: "Test Connection" }));
+
+    expect(await screen.findByText("Connected to PostgreSQL 18.1 in 12 ms")).toBeInTheDocument();
+    expect(testConnection).toHaveBeenCalledWith(
+      expect.objectContaining({ id: null, secrets: { password: "hunter2" } }),
+    );
+  });
+
+  it("shows the message of the database when the connection test fails", async () => {
+    mockCommands({
+      test_connection: () => Promise.reject(new Error('database "shop" does not exist')),
+    });
+    renderDialog({ kind: "new", engine: "postgres" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Test Connection" }));
+
+    expect(await screen.findByText('database "shop" does not exist')).toBeInTheDocument();
+    expect(screen.getAllByText("Could not connect")).toHaveLength(2);
+  });
+
+  it("asks for a password that is not saved before testing", async () => {
+    const testConnection = vi.fn(() => ({ server: "PostgreSQL 18.1", elapsedMs: 12 }));
+    mockCommands({ test_connection: testConnection });
+    renderDialog({ kind: "new", engine: "postgres" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Save Password" }));
+    fireEvent.click(screen.getByRole("button", { name: "Test Connection" }));
+    const prompt = within(await screen.findByRole("dialog", { name: "Test Connection" }));
+
+    fireEvent.change(prompt.getByLabelText("Password"), { target: { value: "typed" } });
+    fireEvent.click(prompt.getByRole("button", { name: "Test Connection" }));
+
+    await waitFor(() => {
+      expect(testConnection).toHaveBeenCalledWith(
+        expect.objectContaining({ secrets: { password: "typed" } }),
+      );
+    });
   });
 });

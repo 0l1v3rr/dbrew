@@ -26,6 +26,7 @@ The full product picture is in [docs/product.md](docs/product.md).
 | `pnpm check`   | Format check, lint, typecheck and all tests           |
 | `pnpm format`  | Prettier and rustfmt                                  |
 | `pnpm test`    | Vitest and `cargo test --workspace`                   |
+| `pnpm test:db` | Driver tests against the test databases (`db:up`)     |
 | `pnpm build`   | Installable app in `target/release/bundle/`           |
 | `pnpm db:up`   | Seeded PostgreSQL, MySQL, Redis (Docker) and SQLite   |
 | `pnpm db:down` | Stop the test databases and delete their data         |
@@ -49,6 +50,7 @@ apps/desktop/src-tauri/      Tauri shell: commands, capabilities, config, icons
   src/bindings.rs            Command registry and TS bindings export
 crates/dbrew-core/           Domain logic, no Tauri dependency (engines and their specs)
 crates/dbrew-store/          Local SQLite store (settings, projects, connections), keychain, migrations
+crates/dbrew-drivers/        Database drivers behind one `Driver` trait, open sessions
 assets/brand/                Brand pack (SVGs, PNGs, Liquid Glass .icon)
 docker/seed/                 Seed data for the test databases, one folder per engine
 docker/data/                 Generated SQLite test database (git-ignored)

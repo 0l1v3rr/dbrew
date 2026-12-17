@@ -10,6 +10,7 @@ const KEYCHAIN_SERVICE: &str = "app.dbrew.desktop";
 pub struct SecretError(#[from] keyring::Error);
 
 pub trait SecretStore: Send + Sync {
+    fn get(&self, key: &str) -> Result<Option<String>, SecretError>;
     fn set(&self, key: &str, secret: &str) -> Result<(), SecretError>;
     fn delete(&self, key: &str) -> Result<(), SecretError>;
 }
@@ -28,6 +29,14 @@ impl Keychain {
 }
 
 impl SecretStore for Keychain {
+    fn get(&self, key: &str) -> Result<Option<String>, SecretError> {
+        match Self::entry(key)?.get_password() {
+            Ok(secret) => Ok(Some(secret)),
+            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
+
     fn set(&self, key: &str, secret: &str) -> Result<(), SecretError> {
         Ok(Self::entry(key)?.set_password(secret)?)
     }
@@ -48,6 +57,23 @@ impl Store {
     {
         let secrets = Arc::clone(&self.secrets);
         Ok(tokio::task::spawn_blocking(move || job(secrets.as_ref())).await??)
+    }
+
+    /// Reads the secrets that exist, keeping the name each one was asked for with.
+    pub(crate) async fn get_secrets(
+        &self,
+        entries: Vec<(String, String)>,
+    ) -> Result<Vec<(String, String)>, StoreError> {
+        self.with_secrets(move |secrets| {
+            let mut found = Vec::new();
+            for (name, key) in entries {
+                if let Some(secret) = secrets.get(&key)? {
+                    found.push((name, secret));
+                }
+            }
+            Ok(found)
+        })
+        .await
     }
 
     pub(crate) async fn set_secrets(
@@ -90,6 +116,10 @@ impl MemorySecrets {
 }
 
 impl SecretStore for MemorySecrets {
+    fn get(&self, key: &str) -> Result<Option<String>, SecretError> {
+        Ok(MemorySecrets::get(self, key))
+    }
+
     fn set(&self, key: &str, secret: &str) -> Result<(), SecretError> {
         self.lock().insert(key.to_owned(), secret.to_owned());
         Ok(())
@@ -115,6 +145,10 @@ pub(crate) mod tests {
     }
 
     impl SecretStore for LockedKeychain {
+        fn get(&self, _key: &str) -> Result<Option<String>, SecretError> {
+            Err(locked())
+        }
+
         fn set(&self, _key: &str, _secret: &str) -> Result<(), SecretError> {
             Err(locked())
         }

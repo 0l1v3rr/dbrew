@@ -21,6 +21,7 @@ pub use secrets::{Keychain, MemorySecrets, SecretError, SecretStore, connection_
 static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
 
 const THEME_KEY: &str = "theme";
+const RECONNECT_KEY: &str = "reconnect";
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
@@ -97,6 +98,16 @@ impl Store {
 
     pub async fn set_theme(&self, theme: Theme) -> Result<(), StoreError> {
         self.set_setting(THEME_KEY, theme.as_str()).await
+    }
+
+    /// Whether the connections left open are opened again at the next start. Off by default.
+    pub async fn reconnect(&self) -> Result<bool, StoreError> {
+        Ok(self.setting(RECONNECT_KEY).await?.as_deref() == Some("true"))
+    }
+
+    pub async fn set_reconnect(&self, reconnect: bool) -> Result<(), StoreError> {
+        self.set_setting(RECONNECT_KEY, if reconnect { "true" } else { "false" })
+            .await
     }
 
     async fn setting(&self, key: &str) -> Result<Option<String>, StoreError> {
@@ -183,6 +194,16 @@ mod tests {
         store.set_theme(Theme::System).await.unwrap();
 
         assert_eq!(store.theme().await.unwrap(), Theme::System);
+    }
+
+    #[tokio::test]
+    async fn keeps_reconnect_off_until_it_is_turned_on() {
+        let (store, _) = test_store().await;
+
+        let default = store.reconnect().await.unwrap();
+        store.set_reconnect(true).await.unwrap();
+
+        assert_eq!((default, store.reconnect().await.unwrap()), (false, true));
     }
 
     #[tokio::test]

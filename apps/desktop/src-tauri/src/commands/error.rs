@@ -6,8 +6,8 @@ pub struct CommandError {
     message: String,
 }
 
-impl From<dbrew_store::StoreError> for CommandError {
-    fn from(error: dbrew_store::StoreError) -> Self {
+impl<E: std::error::Error> From<E> for CommandError {
+    fn from(error: E) -> Self {
         Self {
             message: error.to_string(),
         }

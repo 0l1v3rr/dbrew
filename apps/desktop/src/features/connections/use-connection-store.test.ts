@@ -5,6 +5,29 @@ import { UNGROUPED } from "@/features/connections/types.ts";
 import { useConnectionStore } from "@/features/connections/use-connection-store.ts";
 import { mockCommands } from "@/test/tauri.ts";
 
+type Handlers = Parameters<typeof mockCommands>[0];
+
+function mockStore(handlers: Handlers): void {
+  mockCommands({
+    list_projects: () => [{ id: "shop", name: "Shop", url: null, icon: null }],
+    list_connections: () => [{ id: "c1", ...input }],
+    connections_to_reconnect: () => [],
+    ...handlers,
+  });
+}
+
+const ordersSchema = [
+  {
+    id: "public",
+    label: "public",
+    kind: { type: "schema" },
+    detail: null,
+    children: [
+      { id: "public.orders", label: "orders", kind: { type: "table" }, detail: null, children: [] },
+    ],
+  },
+];
+
 async function renderStore(): Promise<{ current: ReturnType<typeof useConnectionStore> }> {
   const { result } = renderHook(() => useConnectionStore());
   await waitFor(() => {
@@ -80,7 +103,7 @@ describe("useConnectionStore", () => {
   });
 
   it("loads stored connections into their projects", async () => {
-    mockCommands({
+    mockStore({
       list_projects: () => [{ id: "p1", name: "Shop", url: null, icon: null }],
       list_connections: () => [{ ...input, id: "c1", projectId: "p1" }],
     });
@@ -97,11 +120,7 @@ describe("useConnectionStore", () => {
 
   it("saves a new connection and adds it to the end of its project", async () => {
     const createConnection = vi.fn(() => ({ id: "c2", ...input }));
-    mockCommands({
-      list_projects: () => [{ id: "shop", name: "Shop", url: null, icon: null }],
-      list_connections: () => [{ id: "c1", ...input }],
-      create_connection: createConnection,
-    });
+    mockStore({ create_connection: createConnection });
     const result = await renderStore();
     const secrets = { password: "secret" };
 
@@ -115,11 +134,7 @@ describe("useConnectionStore", () => {
 
   it("saves the new order after a connection moves", async () => {
     const arrangeConnections = vi.fn(() => null);
-    mockCommands({
-      list_projects: () => [{ id: "shop", name: "Shop", url: null, icon: null }],
-      list_connections: () => [{ id: "c1", ...input }],
-      arrange_connections: arrangeConnections,
-    });
+    mockStore({ arrange_connections: arrangeConnections });
     const result = await renderStore();
 
     act(() => {
@@ -138,8 +153,7 @@ describe("useConnectionStore", () => {
 
   it("saves an edited connection and moves it to its new project", async () => {
     const updateConnection = vi.fn(() => ({ ...input, id: "c1", name: "Renamed" }));
-    mockCommands({
-      list_projects: () => [{ id: "shop", name: "Shop", url: null, icon: null }],
+    mockStore({
       list_connections: () => [{ ...input, id: "c1", projectId: null }],
       update_connection: updateConnection,
     });
@@ -154,5 +168,163 @@ describe("useConnectionStore", () => {
     expect(updateConnection).toHaveBeenCalledWith({ id: "c1", connection: edited, secrets });
     expect(result.current.layout).toEqual({ [UNGROUPED]: [], shop: ["c1"] });
     expect(result.current.connections.get("c1")?.name).toBe("Renamed");
+  });
+
+  it("opens a connection and loads its schema", async () => {
+    const openConnection = vi.fn(() => ({ status: "connected" }));
+    mockStore({ open_connection: openConnection, load_schema: () => ordersSchema });
+    const result = await renderStore();
+
+    await act(async () => {
+      await result.current.connect("c1");
+    });
+
+    expect(openConnection).toHaveBeenCalledWith({ id: "c1", secrets: null });
+    expect(result.current.connections.get("c1")).toMatchObject({
+      status: "connected",
+      schema: [{ id: "public", kind: "folder", children: [{ label: "orders", kind: "table" }] }],
+    });
+  });
+
+  it("asks for the secrets a connection does not save", async () => {
+    const fields = [{ key: "password", label: "Password", kind: { type: "secret" } }];
+    mockStore({ open_connection: () => ({ status: "secretsNeeded", fields }) });
+    const result = await renderStore();
+
+    await act(async () => {
+      await result.current.connect("c1");
+    });
+
+    expect(result.current.secretRequest).toEqual({ connectionId: "c1", fields });
+    expect(result.current.connections.get("c1")?.status).toBe("disconnected");
+  });
+
+  it("keeps the message of the database when connecting fails", async () => {
+    mockStore({
+      open_connection: () => Promise.reject(new Error("password authentication failed")),
+    });
+    const result = await renderStore();
+
+    await act(async () => {
+      await result.current.connect("c1");
+    });
+
+    expect(result.current.connections.get("c1")).toMatchObject({
+      status: "failed",
+      error: "password authentication failed",
+    });
+  });
+
+  it("opens the connections that were open last time", async () => {
+    mockStore({
+      connections_to_reconnect: () => ["c1"],
+      open_connection: () => ({ status: "connected" }),
+      load_schema: () => ordersSchema,
+    });
+
+    const result = await renderStore();
+
+    await waitFor(() => {
+      expect(result.current.connections.get("c1")?.status).toBe("connected");
+    });
+    expect(result.current.restoredIds).toEqual(["c1"]);
+  });
+
+  it("does not ask for a password while reconnecting at startup", async () => {
+    const openConnection = vi.fn(() => ({ status: "secretsNeeded", fields: [] }));
+    mockStore({ connections_to_reconnect: () => ["c1"], open_connection: openConnection });
+
+    const result = await renderStore();
+
+    await waitFor(() => {
+      expect(openConnection).toHaveBeenCalled();
+    });
+    expect(result.current.secretRequest).toBeNull();
+  });
+
+  it("reloads the schema on refresh", async () => {
+    const loadSchema = vi.fn(() => ordersSchema);
+    mockStore({ open_connection: () => ({ status: "connected" }), load_schema: loadSchema });
+    const result = await renderStore();
+    await act(async () => {
+      await result.current.connect("c1");
+    });
+
+    await act(async () => {
+      await result.current.refresh("c1");
+    });
+
+    expect(loadSchema).toHaveBeenCalledTimes(2);
+    expect(result.current.connections.get("c1")?.status).toBe("connected");
+  });
+
+  it("closes the connection on disconnect", async () => {
+    const closeConnection = vi.fn(() => null);
+    mockStore({
+      open_connection: () => ({ status: "connected" }),
+      load_schema: () => ordersSchema,
+      close_connection: closeConnection,
+    });
+    const result = await renderStore();
+    await act(async () => {
+      await result.current.connect("c1");
+    });
+
+    act(() => {
+      result.current.disconnect("c1");
+    });
+
+    await waitFor(() => {
+      expect(closeConnection).toHaveBeenCalledWith({ id: "c1" });
+    });
+    expect(result.current.connections.get("c1")).toMatchObject({
+      status: "disconnected",
+      schema: [],
+    });
+  });
+
+  it("connects again after a connected connection was edited", async () => {
+    const openConnection = vi.fn(() => ({ status: "connected" }));
+    mockStore({
+      open_connection: openConnection,
+      load_schema: () => ordersSchema,
+      update_connection: () => ({ ...input, id: "c1" }),
+    });
+    const result = await renderStore();
+    await act(async () => {
+      await result.current.connect("c1");
+    });
+
+    await act(async () => {
+      await result.current.updateConnection("c1", input, {});
+    });
+
+    await waitFor(() => {
+      expect(openConnection).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it("connects again after a failed connection was edited", async () => {
+    const openConnection = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Connection refused"))
+      .mockResolvedValue({ status: "connected" });
+    mockStore({
+      open_connection: openConnection,
+      load_schema: () => ordersSchema,
+      update_connection: () => ({ ...input, id: "c1" }),
+    });
+    const result = await renderStore();
+    await act(async () => {
+      await result.current.connect("c1");
+    });
+
+    await act(async () => {
+      await result.current.updateConnection("c1", input, {});
+    });
+
+    await waitFor(() => {
+      expect(result.current.connections.get("c1")?.status).toBe("connected");
+    });
   });
 });

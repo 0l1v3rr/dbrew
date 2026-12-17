@@ -1,0 +1,74 @@
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use dbrew_core::{Connection, ConnectionSecrets, SchemaNode};
+use tokio::sync::RwLock;
+
+use crate::{Driver, DriverError, connect};
+
+/// The connections that are open right now, by connection id.
+#[derive(Default)]
+pub struct Sessions {
+    open: RwLock<HashMap<String, Arc<dyn Driver>>>,
+}
+
+impl Sessions {
+    /// Opens the connection. One that was already open is replaced and closed.
+    pub async fn open(
+        &self,
+        connection: &Connection,
+        secrets: &ConnectionSecrets,
+    ) -> Result<(), DriverError> {
+        let driver = connect(connection.engine, &connection.config, secrets).await?;
+        let replaced = self
+            .open
+            .write()
+            .await
+            .insert(connection.id.clone(), driver);
+        if let Some(replaced) = replaced {
+            replaced.close().await;
+        }
+        Ok(())
+    }
+
+    pub async fn close(&self, id: &str) {
+        let closed = self.open.write().await.remove(id);
+        if let Some(closed) = closed {
+            closed.close().await;
+        }
+    }
+
+    pub async fn schema(&self, id: &str) -> Result<Vec<SchemaNode>, DriverError> {
+        let driver = self
+            .open
+            .read()
+            .await
+            .get(id)
+            .cloned()
+            .ok_or_else(|| DriverError::NotConnected(id.to_owned()))?;
+        driver.schema().await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn reports_a_connection_that_is_not_open() {
+        let sessions = Sessions::default();
+
+        let error = sessions.schema("c1").await.unwrap_err();
+
+        assert_eq!(error, DriverError::NotConnected("c1".to_owned()));
+    }
+
+    #[tokio::test]
+    async fn closing_a_connection_that_is_not_open_does_nothing() {
+        let sessions = Sessions::default();
+
+        sessions.close("c1").await;
+
+        assert!(sessions.open.read().await.is_empty());
+    }
+}

@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip.tsx";
 import { ConnectionSidebar } from "@/features/connections/connection-sidebar.tsx";
 import { useConnectionStore } from "@/features/connections/use-connection-store.ts";
+import { mockCommands } from "@/test/tauri.ts";
 
 type SidebarHandlers = {
   onEditConnection?: () => void;
@@ -33,13 +34,43 @@ function Sidebar({
   );
 }
 
-async function renderSidebar(handlers: SidebarHandlers = {}): Promise<void> {
+async function renderSidebar(
+  handlers: SidebarHandlers = {},
+  connection = /Local Postgres/,
+): Promise<void> {
   render(
     <TooltipProvider>
       <Sidebar {...handlers} />
     </TooltipProvider>,
   );
-  await screen.findByRole("button", { name: /Local Postgres/ });
+  await screen.findByRole("button", { name: connection });
+}
+
+function mockShop(handlers: Parameters<typeof mockCommands>[0]): void {
+  mockCommands({
+    list_projects: () => [],
+    list_connections: () => [
+      {
+        id: "c1",
+        projectId: null,
+        name: "Shop Dev",
+        engine: "postgres",
+        environment: null,
+        config: {
+          endpoint: { kind: "server", host: "localhost", port: 54320, ssh: null },
+          authMethod: "password",
+          values: { database: "shop", user: "dbrew" },
+          savedSecrets: ["password"],
+        },
+      },
+    ],
+    connections_to_reconnect: () => [],
+    open_connection: () => ({ status: "connected" }),
+    load_schema: () => [
+      { id: "public", label: "public", kind: { type: "schema" }, detail: null, children: [] },
+    ],
+    ...handlers,
+  });
 }
 
 describe("ConnectionSidebar", () => {
@@ -69,7 +100,7 @@ describe("ConnectionSidebar", () => {
     await renderSidebar({ onOpenNode });
     fireEvent.click(screen.getByRole("button", { name: /Local Postgres/ }));
     const tree = within(screen.getByRole("tree", { name: "Local Postgres schema" }));
-    fireEvent.doubleClick(tree.getByRole("treeitem", { name: "public" }));
+    fireEvent.click(tree.getByRole("treeitem", { name: "public" }));
     fireEvent.doubleClick(tree.getByRole("treeitem", { name: /^orders/ }));
 
     fireEvent.click(tree.getByRole("treeitem", { name: /^customer_id/ }));
@@ -114,5 +145,57 @@ describe("ConnectionSidebar", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: "Project Settings" }));
 
     expect(onOpenProjectSettings).toHaveBeenCalledWith("analytics");
+  });
+
+  it("connects when a connection is opened and shows its schema", async () => {
+    mockShop({});
+    await renderSidebar({}, /Shop Dev/);
+
+    fireEvent.click(screen.getByRole("button", { name: /Shop Dev/ }));
+
+    const tree = within(await screen.findByRole("tree", { name: "Shop Dev schema" }));
+    expect(tree.getByRole("treeitem", { name: "public" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Connected" })).toBeInTheDocument();
+  });
+
+  it("shows why connecting failed and offers to retry", async () => {
+    mockShop({ open_connection: () => Promise.reject(new Error("database is starting up")) });
+    await renderSidebar({}, /Shop Dev/);
+
+    fireEvent.click(screen.getByRole("button", { name: /Shop Dev/ }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("database is starting up");
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
+  it("reloads the schema from the context menu of a connected connection", async () => {
+    const loadSchema = vi.fn(() => []);
+    mockShop({ load_schema: loadSchema });
+    await renderSidebar({}, /Shop Dev/);
+    fireEvent.click(screen.getByRole("button", { name: /Shop Dev/ }));
+    await screen.findByRole("img", { name: "Connected" });
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: /Shop Dev/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Refresh" }));
+
+    await waitFor(() => {
+      expect(loadSchema).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it("disconnects from the context menu", async () => {
+    const closeConnection = vi.fn(() => null);
+    mockShop({ close_connection: closeConnection });
+    await renderSidebar({}, /Shop Dev/);
+    fireEvent.click(screen.getByRole("button", { name: /Shop Dev/ }));
+    await screen.findByRole("img", { name: "Connected" });
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: /Shop Dev/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Disconnect" }));
+
+    await waitFor(() => {
+      expect(closeConnection).toHaveBeenCalledWith({ id: "c1" });
+    });
+    expect(screen.queryByRole("img", { name: "Connected" })).not.toBeInTheDocument();
   });
 });

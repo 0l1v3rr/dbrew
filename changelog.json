@@ -2,6 +2,26 @@
   "unreleased": [
     {
       "type": "added",
+      "text": "Connect to PostgreSQL: open a connection in the sidebar to see its schemas, tables, columns, views and functions. A password that is not saved is asked for when you connect."
+    },
+    {
+      "type": "added",
+      "text": "Test Connection really connects and shows the server version and how long it took, or the database's error."
+    },
+    {
+      "type": "added",
+      "text": "Refresh and Disconnect in the right-click menu of a connection; Refresh on schemas and tables too."
+    },
+    {
+      "type": "added",
+      "text": "Settings > Reconnect: connect again at startup to the connections that were open when DBrew closed."
+    },
+    {
+      "type": "fixed",
+      "text": "Connections saved by an early development build no longer stop the connection list from loading."
+    },
+    {
+      "type": "added",
       "text": "Right-click a table tab to close it, close the others, close all or duplicate it."
     },
     {

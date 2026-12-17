@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use dbrew_drivers::Sessions;
 use dbrew_store::{Keychain, Store};
 use tauri::Manager;
 
@@ -24,6 +25,7 @@ pub fn run() {
                 Arc::new(Keychain),
             ))?;
             app.manage(store);
+            app.manage(Sessions::default());
             Ok(())
         })
         .invoke_handler(builder.invoke_handler())

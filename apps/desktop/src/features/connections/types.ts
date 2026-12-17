@@ -1,4 +1,10 @@
-import type { ConnectionConfig, Engine, Environment, Project_Serialize } from "@/bindings.gen.ts";
+import type {
+  ConnectionConfig,
+  Engine,
+  Environment,
+  Field,
+  Project_Serialize,
+} from "@/bindings.gen.ts";
 import type { TreeNode } from "@/components/tree-view/flatten-tree.ts";
 
 export const UNGROUPED = "ungrouped";
@@ -10,6 +16,8 @@ export type SchemaNode = Omit<TreeNode, "children"> & {
   children?: SchemaNode[];
 };
 
+export type ConnectionStatus = "disconnected" | "connecting" | "connected" | "failed";
+
 export type Connection = {
   id: string;
   name?: string;
@@ -19,6 +27,13 @@ export type Connection = {
   environment?: Environment;
   config: ConnectionConfig;
   schema: SchemaNode[];
+  status: ConnectionStatus;
+  error?: string;
+};
+
+export type SecretRequest = {
+  connectionId: string;
+  fields: Field[];
 };
 
 export type Project = Project_Serialize;
@@ -41,4 +56,8 @@ export type ConnectionDialogRequest =
 
 export function connectionName(connection: Connection): string {
   return connection.name ?? connection.database;
+}
+
+export function statusDot(status: ConnectionStatus): "connected" | "failed" | undefined {
+  return status === "connected" || status === "failed" ? status : undefined;
 }

@@ -51,3 +51,11 @@ One line per lesson: date, what happened, the rule now. Newest first.
 - 2026-12-16: The kebab-case rename left `App.tsx` capitalized in git, which broke `tsc -b`. With
   `core.ignorecase=true` git does not see a case-only rename done with `mv`; record it with
   `git mv -f Old.tsx old.tsx`.
+- 2026-12-17: A dev build saved a connection before D-030 changed the config format, and one
+  unreadable row then broke the whole list at startup. Once anything is saved, even only on a dev
+  machine, a format change needs a migration (0003) and a test with an old row.
+- 2026-12-17: The "could not load" toast showed twice because React StrictMode runs effects twice
+  and the `catch` did not check the effect's `active` flag. Guard every branch after an `await`.
+- 2026-12-17: A SQLite migration built `savedSecrets` with a subquery inside `json_object` and
+  stored a string, not an array. Wrap JSON subqueries in `json(...)`; see
+  [research.md](research.md#sqlx-notes-2026-12-17).

@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast.tsx";
 import * as api from "@/features/connections/api.ts";
 import {
   type Connection,
   type ConnectionLayout,
   type Project,
+  type SecretRequest,
   UNGROUPED,
 } from "@/features/connections/types.ts";
 import { errorMessage } from "@/lib/error-message.ts";
@@ -31,36 +32,85 @@ export type ConnectionStore = {
     secrets: api.ConnectionSecrets,
   ) => Promise<Connection>;
   deleteConnection: (id: string) => void;
+  secretRequest: SecretRequest | null;
+  restoredIds: readonly string[];
+  connect: (id: string, secrets?: api.ConnectionSecrets) => Promise<void>;
+  disconnect: (id: string) => void;
+  refresh: (id: string) => Promise<void>;
+  dismissSecretRequest: () => void;
+};
+
+type ConnectOptions = {
+  secrets?: api.ConnectionSecrets;
+  ask: boolean;
 };
 
 export function useConnectionStore(): ConnectionStore {
   const [projects, setProjects] = useState<Project[]>([]);
   const [layout, setLayout] = useState<ConnectionLayout>({});
   const [connections, setConnections] = useState<ReadonlyMap<string, Connection>>(new Map());
+  const [secretRequest, setSecretRequest] = useState<SecretRequest | null>(null);
+  const [restoredIds, setRestoredIds] = useState<readonly string[]>([]);
   const queue = useRef(Promise.resolve());
+
+  const patch = useCallback((id: string, changes: Partial<Connection>): void => {
+    setConnections((current) => {
+      const connection = current.get(id);
+      return connection ? new Map(current).set(id, { ...connection, ...changes }) : current;
+    });
+  }, []);
+
+  const open = useCallback(
+    async (id: string, { secrets, ask }: ConnectOptions): Promise<void> => {
+      patch(id, { status: "connecting", error: undefined });
+      try {
+        const result = await api.openConnection(id, secrets ?? null);
+        if (result.status === "connected") {
+          patch(id, { status: "connected", schema: result.schema });
+          return;
+        }
+        patch(id, { status: "disconnected" });
+        if (ask) {
+          setSecretRequest({ connectionId: id, fields: result.fields });
+        }
+      } catch (error) {
+        patch(id, { status: "failed", error: errorMessage(error), schema: [] });
+      }
+    },
+    [patch],
+  );
 
   useEffect(() => {
     let active = true;
+    const isActive = (): boolean => active;
     api
       .loadWorkspace()
-      .then((workspace) => {
-        if (active) {
-          setProjects(workspace.projects);
-          setLayout(workspace.layout);
-          setConnections(new Map(workspace.connections.map((entry) => [entry.id, entry])));
+      .then(async (workspace) => {
+        if (!isActive()) {
+          return;
+        }
+        setProjects(workspace.projects);
+        setLayout(workspace.layout);
+        setConnections(new Map(workspace.connections.map((entry) => [entry.id, entry])));
+        const ids = await api.connectionsToReconnect();
+        if (isActive()) {
+          setRestoredIds(ids);
+          ids.forEach((id) => void open(id, { ask: false }));
         }
       })
       .catch((error: unknown) => {
-        toast.add({
-          title: "Could not load your connections",
-          description: errorMessage(error),
-          type: "error",
-        });
+        if (isActive()) {
+          toast.add({
+            title: "Could not load your connections",
+            description: errorMessage(error),
+            type: "error",
+          });
+        }
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [open]);
 
   function persist(task: () => Promise<void>, failure: string): void {
     queue.current = queue.current.then(task).catch((error: unknown) => {
@@ -102,6 +152,9 @@ export function useConnectionStore(): ConnectionStore {
     },
     deleteProject: (id, withConnections) => {
       const removed = layout[id] ?? [];
+      const opened = withConnections
+        ? removed.filter((entry) => connections.get(entry)?.status === "connected")
+        : [];
       setProjects((current) => current.filter((project) => project.id !== id));
       setLayout((current) => {
         const next = Object.fromEntries(Object.entries(current).filter(([key]) => key !== id));
@@ -115,7 +168,10 @@ export function useConnectionStore(): ConnectionStore {
           return next;
         });
       }
-      persist(() => api.deleteProject(id, withConnections), "Could not delete the project");
+      persist(async () => {
+        await Promise.all(opened.map(api.closeConnection));
+        await api.deleteProject(id, withConnections);
+      }, "Could not delete the project");
     },
     saveLayout,
     moveConnection: (connectionId, groupId) => {
@@ -145,9 +201,18 @@ export function useConnectionStore(): ConnectionStore {
       );
       const updated = await saved;
       const groupId = input.projectId ?? UNGROUPED;
+      const previous = connections.get(id);
       setConnections((current) =>
-        new Map(current).set(id, { ...updated, schema: current.get(id)?.schema ?? [] }),
+        new Map(current).set(id, {
+          ...updated,
+          schema: previous?.schema ?? [],
+          status: previous?.status ?? "disconnected",
+          error: previous?.error,
+        }),
       );
+      if (previous?.status === "connected" || previous?.status === "failed") {
+        void open(id, { ask: true });
+      }
       setLayout((current) => {
         if (current[groupId]?.includes(id)) {
           return current;
@@ -173,6 +238,29 @@ export function useConnectionStore(): ConnectionStore {
         ),
       );
       persist(() => api.deleteConnection(id), "Could not delete the connection");
+    },
+    secretRequest,
+    restoredIds,
+    connect: (id, secrets) => open(id, { secrets, ask: true }),
+    disconnect: (id) => {
+      patch(id, { status: "disconnected", error: undefined, schema: [] });
+      persist(() => api.closeConnection(id), "Could not disconnect");
+    },
+    refresh: async (id) => {
+      patch(id, { status: "connecting" });
+      try {
+        patch(id, { status: "connected", schema: await api.loadSchema(id) });
+      } catch (error) {
+        patch(id, { status: "connected" });
+        toast.add({
+          title: "Could not refresh the connection",
+          description: errorMessage(error),
+          type: "error",
+        });
+      }
+    },
+    dismissSecretRequest: () => {
+      setSecretRequest(null);
     },
   };
 }

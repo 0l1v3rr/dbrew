@@ -163,7 +163,7 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply overscroll-none border-border outline-ring/50;
   }
   body {
     @apply bg-background text-foreground;
@@ -193,6 +193,17 @@
   [role="slider"]
 ):not(input, :disabled, [aria-disabled="true"], [data-disabled], [data-sidebar="rail"]) {
   cursor: pointer;
+}
+
+/* Menu icons are muted; a destructive item keeps its red icon. The menu components are generated. */
+:is(
+    [data-slot="context-menu-item"],
+    [data-slot="context-menu-sub-trigger"],
+    [data-slot="dropdown-menu-item"],
+    [data-slot="dropdown-menu-sub-trigger"]
+  ):not([data-variant="destructive"])
+  > svg {
+  color: var(--muted-foreground);
 }
 
 /* The toast portal mounts before dialog portals, so with equal z-index an open dialog covered and blurred toasts. */

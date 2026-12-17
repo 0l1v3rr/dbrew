@@ -18,6 +18,16 @@ export async function saveTheme(theme: Theme): Promise<void> {
   await commands.setTheme(theme);
 }
 
+export async function loadReconnect(): Promise<boolean> {
+  return isTauri() ? commands.getReconnect() : false;
+}
+
+export async function saveReconnect(reconnect: boolean): Promise<void> {
+  if (isTauri()) {
+    await commands.setReconnect(reconnect);
+  }
+}
+
 export async function openExternal(url: string): Promise<void> {
   if (!isTauri()) {
     window.open(url, "_blank", "noreferrer");

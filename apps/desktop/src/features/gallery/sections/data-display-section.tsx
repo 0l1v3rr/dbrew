@@ -57,6 +57,8 @@ const history = [
   },
 ];
 
+const statuses = ["connected", "failed"] as const;
+
 export function DataDisplaySection(): React.JSX.Element {
   return (
     <GallerySection
@@ -66,16 +68,17 @@ export function DataDisplaySection(): React.JSX.Element {
     >
       <GalleryExample
         title="Connection Summary"
-        description="Engine logo, name, environment and host: sidebar rows, project settings and the main header."
+        description="Engine logo, name, environment and host, with a dot when connected or failed: sidebar rows, project settings and the main header."
       >
         <ul className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
-          {demoConnections.map((connection) => (
+          {demoConnections.map((connection, index) => (
             <li key={connection.id} className="flex">
               <ConnectionSummary
                 engine={connection.engine}
                 name={connectionName(connection)}
                 host={connection.host}
                 environment={connection.environment}
+                status={statuses[index]}
               />
             </li>
           ))}

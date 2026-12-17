@@ -1,16 +1,5 @@
-import {
-  EyeIcon,
-  FolderIcon,
-  FunctionSquareIcon,
-  HashIcon,
-  KeyRoundIcon,
-  LinkIcon,
-  TableIcon,
-  TypeIcon,
-  CalendarIcon,
-  ToggleLeftIcon,
-  BracesIcon,
-} from "lucide-react";
+import { EyeIcon, FolderIcon, FunctionSquareIcon, TableIcon } from "lucide-react";
+import { dataIcons, keyIcons } from "@/features/connections/schema-icons.ts";
 import type { SchemaNode } from "@/features/connections/types.ts";
 
 type DemoColumn = [
@@ -19,15 +8,7 @@ type DemoColumn = [
   kind: "pk" | "fk" | "number" | "text" | "date" | "bool" | "json",
 ];
 
-const columnIcons = {
-  pk: KeyRoundIcon,
-  fk: LinkIcon,
-  number: HashIcon,
-  text: TypeIcon,
-  date: CalendarIcon,
-  bool: ToggleLeftIcon,
-  json: BracesIcon,
-};
+const columnIcons = { ...dataIcons, pk: keyIcons.primary, fk: keyIcons.foreign };
 
 function table(schema: string, name: string, columns: DemoColumn[]): SchemaNode {
   return {

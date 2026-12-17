@@ -10,17 +10,21 @@ Rough order, not dates. Each milestone should end with a usable app.
 
 ## 0.2: Connections
 
-- Projects and environments in a sidebar, with names, icons and colors. Started: the sidebar,
-  drag and drop, project settings and the settings dialog run on demo data.
-- `dbrew-drivers` crate with the `Driver` trait (D-020), PostgreSQL as the first driver.
+- Projects and environments in a sidebar, with names, icons and colors. Done: the sidebar,
+  drag and drop and project settings, saved in the local store.
+- `dbrew-drivers` crate with the `Driver` trait (D-020, D-031), PostgreSQL as the first driver.
+  Done: connect, test, schema tree (schemas, tables, columns, views, functions), refresh,
+  disconnect, reconnect at startup (D-032).
 - Add, edit and test a PostgreSQL connection. Secrets in the keychain. Started: the New
   Connection dialog saves and edits every engine with SSH settings, passwords in the keychain
-  (D-028). A real Test Connection comes with the driver.
+  (D-028). Done for PostgreSQL without SSH: a real Test Connection. Next: SSH tunnels (D-P07),
+  then table data in the main panel.
 - Local SQLite store (D-014). Done: settings, projects and connections.
 
 ## 0.3: Browse
 
-- Schema tree: databases, schemas, tables, columns, indexes.
+- Schema tree: indexes and the other databases of a server (schemas, tables and columns came in
+  0.2).
 - Grid prototype (D-015), then a read-only data grid with sorting, filtering and paging.
 
 ## 0.4: MCP

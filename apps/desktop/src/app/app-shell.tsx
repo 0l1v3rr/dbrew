@@ -7,8 +7,9 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from "@/components/ui/resizable.tsx";
+import { ConnectionSecretsDialog } from "@/features/connections/connection-secrets-dialog.tsx";
 import { ConnectionSidebar } from "@/features/connections/connection-sidebar.tsx";
-import type { ConnectionDialogRequest } from "@/features/connections/types.ts";
+import { type ConnectionDialogRequest, connectionName } from "@/features/connections/types.ts";
 import { useConnectionStore } from "@/features/connections/use-connection-store.ts";
 import { useEngines } from "@/features/engines/use-engines.ts";
 import { ConnectionDialog } from "@/features/connection-dialog/connection-dialog.tsx";
@@ -32,6 +33,8 @@ export function AppShell(): React.JSX.Element {
   const project = store.projects.find((entry) =>
     store.layout[entry.id]?.includes(connectionId ?? ""),
   );
+  const { secretRequest } = store;
+  const asking = secretRequest ? store.connections.get(secretRequest.connectionId) : undefined;
 
   function toggleSidebar(): void {
     if (sidebar.current?.isCollapsed()) {
@@ -124,6 +127,18 @@ export function AppShell(): React.JSX.Element {
         onClose={() => {
           setConnectionDialog(null);
         }}
+      />
+      <ConnectionSecretsDialog
+        fields={secretRequest?.fields ?? null}
+        title={asking ? `Connect to ${connectionName(asking)}` : "Connect"}
+        actionLabel="Connect"
+        onSubmit={(secrets) => {
+          store.dismissSecretRequest();
+          if (secretRequest) {
+            void store.connect(secretRequest.connectionId, secrets);
+          }
+        }}
+        onClose={store.dismissSecretRequest}
       />
     </div>
   );

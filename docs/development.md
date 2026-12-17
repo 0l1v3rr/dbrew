@@ -29,6 +29,7 @@ Linux and Windows need extra system packages, see the
 | `pnpm check`   | Format, lint, typecheck, tests. Run it before every push: there is no CI (D-018).                 |
 | `pnpm format`  | Fix formatting (Prettier and rustfmt).                                                            |
 | `pnpm test`    | Vitest and `cargo test --workspace`.                                                              |
+| `pnpm test:db` | Driver tests against the test databases. Run `pnpm db:up` first.                                  |
 | `pnpm build`   | Release build and installers in `target/release/bundle/`.                                         |
 | `pnpm db:up`   | Start the seeded test databases (Docker) and write the SQLite test file.                          |
 | `pnpm db:down` | Stop them and delete their data.                                                                  |

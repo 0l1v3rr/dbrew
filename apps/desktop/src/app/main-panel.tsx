@@ -9,7 +9,12 @@ import { closeTabs, type TabsState } from "@/components/workspace-tabs/tab-actio
 import { WorkspaceTabMenu } from "@/components/workspace-tabs/workspace-tab-menu.tsx";
 import { WorkspaceTabs } from "@/components/workspace-tabs/workspace-tabs.tsx";
 import { ProjectIcon } from "@/features/connections/project-icon.tsx";
-import { type Connection, connectionName, type Project } from "@/features/connections/types.ts";
+import {
+  type Connection,
+  connectionName,
+  type Project,
+  statusDot,
+} from "@/features/connections/types.ts";
 import { cn } from "@/lib/utils.ts";
 
 const TableView = lazy(async () => ({
@@ -70,6 +75,7 @@ export function MainPanel({
               name={connectionName(connection)}
               host={connection.host}
               environment={connection.environment}
+              status={statusDot(connection.status)}
               className="flex-none"
             />
           </div>

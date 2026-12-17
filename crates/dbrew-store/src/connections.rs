@@ -141,6 +141,67 @@ impl Store {
             .collect()
     }
 
+    pub async fn connection(&self, id: &str) -> Result<Connection, StoreError> {
+        let row: Option<ConnectionRow> = sqlx::query_as(
+            "SELECT id, project_id, name, engine, environment, config \
+             FROM connections WHERE id = ?",
+        )
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await?;
+        row.ok_or_else(|| StoreError::ConnectionNotFound(id.to_owned()))?
+            .into_connection()
+    }
+
+    /// The secrets to connect with: the given ones, plus the saved one for every name left empty.
+    /// A connection that is not stored yet has no `id` and only the given secrets.
+    pub async fn connection_secrets(
+        &self,
+        id: Option<&str>,
+        config: &ConnectionConfig,
+        given: ConnectionSecrets,
+    ) -> Result<ConnectionSecrets, StoreError> {
+        let Some(id) = id else {
+            return Ok(given);
+        };
+        let missing = config
+            .saved_secrets
+            .iter()
+            .filter(|name| given.get(name).is_none())
+            .map(|name| (name.clone(), connection_secret_key(id, name)))
+            .collect();
+        let mut secrets = given;
+        secrets.0.extend(self.get_secrets(missing).await?);
+        Ok(secrets)
+    }
+
+    /// Remembers whether the connection is open, for Reconnect at the next start.
+    pub async fn set_connection_open(&self, id: &str, open: bool) -> Result<(), StoreError> {
+        sqlx::query("UPDATE connections SET is_open = ? WHERE id = ?")
+            .bind(open)
+            .bind(id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    /// The connections to open at startup: the ones left open last time while Reconnect is on.
+    /// With Reconnect off nothing is opened, so nothing stays marked as open either.
+    pub async fn connections_to_reconnect(&self) -> Result<Vec<String>, StoreError> {
+        if self.reconnect().await? {
+            let ids = sqlx::query_scalar(
+                "SELECT id FROM connections WHERE is_open = 1 ORDER BY position, rowid",
+            )
+            .fetch_all(&self.pool)
+            .await?;
+            return Ok(ids);
+        }
+        sqlx::query("UPDATE connections SET is_open = 0")
+            .execute(&self.pool)
+            .await?;
+        Ok(Vec::new())
+    }
+
     pub async fn create_connection(
         &self,
         connection: &ConnectionInput,
@@ -639,6 +700,182 @@ mod tests {
         let connections = store.list_connections().await.unwrap();
 
         assert_eq!(connections.len(), 3);
+    }
+
+    #[tokio::test]
+    async fn rewrites_connections_saved_before_the_engine_specs() {
+        let (store, _) = test_store().await;
+        sqlx::query(
+            "INSERT INTO connections (id, position, engine, config) \
+             VALUES ('a', 0, 'postgres', ?), ('b', 1, 'sqlite', ?), ('c', 2, 'redis', ?)",
+        )
+        .bind(r#"{"kind":"server","host":"localhost","port":5432,"database":"postgres","username":"postgres","savePassword":true,"ssh":{"host":"bastion","port":22,"username":"deploy","auth":{"method":"publicKey","keyPath":"~/.ssh/id_ed25519"},"saveCredentials":true}}"#)
+        .bind(r#"{"kind":"file","path":"/data/blog.sqlite"}"#)
+        .bind(r#"{"kind":"server","host":"cache.internal","port":6379,"database":"2","username":"","savePassword":false,"ssh":null}"#)
+        .execute(&store.pool)
+        .await
+        .unwrap();
+
+        sqlx::query(include_str!(
+            "../migrations/0003_spec_connection_config.sql"
+        ))
+        .execute(&store.pool)
+        .await
+        .unwrap();
+
+        let configs: Vec<serde_json::Value> = store
+            .list_connections()
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|connection| serde_json::to_value(connection.config).unwrap())
+            .collect();
+        assert_eq!(
+            configs,
+            [
+                serde_json::json!({
+                    "endpoint": {
+                        "kind": "server",
+                        "host": "localhost",
+                        "port": 5432,
+                        "ssh": {
+                            "host": "bastion",
+                            "port": 22,
+                            "username": "deploy",
+                            "auth": { "method": "publicKey", "keyPath": "~/.ssh/id_ed25519" }
+                        }
+                    },
+                    "authMethod": "password",
+                    "values": { "database": "postgres", "user": "postgres" },
+                    "savedSecrets": ["password", "ssh-passphrase"]
+                }),
+                serde_json::json!({
+                    "endpoint": { "kind": "file", "path": "/data/blog.sqlite" },
+                    "authMethod": null,
+                    "values": {},
+                    "savedSecrets": []
+                }),
+                serde_json::json!({
+                    "endpoint": {
+                        "kind": "server",
+                        "host": "cache.internal",
+                        "port": 6379,
+                        "ssh": null
+                    },
+                    "authMethod": "password",
+                    "values": { "database": 2, "user": "" },
+                    "savedSecrets": []
+                }),
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn reads_one_connection_by_its_id() {
+        let (store, _) = test_store().await;
+        let created = store
+            .create_connection(&new_connection(None), &secrets())
+            .await
+            .unwrap();
+
+        let found = store.connection(&created.id).await.unwrap();
+
+        assert_eq!(found, created);
+    }
+
+    #[tokio::test]
+    async fn reports_an_unknown_connection_when_reading_one() {
+        let (store, _) = test_store().await;
+
+        let error = store.connection("missing").await.unwrap_err();
+
+        assert!(matches!(error, StoreError::ConnectionNotFound(id) if id == "missing"));
+    }
+
+    #[tokio::test]
+    async fn connects_with_the_saved_password_when_none_is_given() {
+        let (store, _) = test_store().await;
+        let created = store
+            .create_connection(&new_connection(None), &secrets())
+            .await
+            .unwrap();
+
+        let found = store
+            .connection_secrets(
+                Some(&created.id),
+                &created.config,
+                ConnectionSecrets::default(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(found.get("password"), Some("db-secret"));
+    }
+
+    #[tokio::test]
+    async fn prefers_a_given_password_over_the_saved_one() {
+        let (store, _) = test_store().await;
+        let created = store
+            .create_connection(&new_connection(None), &secrets())
+            .await
+            .unwrap();
+        let given = ConnectionSecrets([("password".to_owned(), "typed".to_owned())].into());
+
+        let found = store
+            .connection_secrets(Some(&created.id), &created.config, given)
+            .await
+            .unwrap();
+
+        assert_eq!(found.get("password"), Some("typed"));
+    }
+
+    #[tokio::test]
+    async fn reads_no_saved_secrets_for_a_connection_that_is_not_stored() {
+        let store = locked_store().await;
+
+        let found = store
+            .connection_secrets(None, &new_connection(None).config, secrets())
+            .await
+            .unwrap();
+
+        assert_eq!(found.get("password"), Some("db-secret"));
+    }
+
+    #[tokio::test]
+    async fn reconnects_to_the_open_connections_when_reconnect_is_on() {
+        let (store, _) = test_store().await;
+        let open = store
+            .create_connection(&new_connection(None), &secrets())
+            .await
+            .unwrap();
+        let closed = store
+            .create_connection(&new_connection(None), &secrets())
+            .await
+            .unwrap();
+        store.set_reconnect(true).await.unwrap();
+        store.set_connection_open(&open.id, true).await.unwrap();
+        store.set_connection_open(&closed.id, true).await.unwrap();
+        store.set_connection_open(&closed.id, false).await.unwrap();
+
+        let ids = store.connections_to_reconnect().await.unwrap();
+
+        assert_eq!(ids, [open.id]);
+    }
+
+    #[tokio::test]
+    async fn forgets_the_open_connections_when_reconnect_is_off() {
+        let (store, _) = test_store().await;
+        let open = store
+            .create_connection(&new_connection(None), &secrets())
+            .await
+            .unwrap();
+        store.set_connection_open(&open.id, true).await.unwrap();
+
+        let while_off = store.connections_to_reconnect().await.unwrap();
+        store.set_reconnect(true).await.unwrap();
+        let after_turning_on = store.connections_to_reconnect().await.unwrap();
+
+        assert_eq!((while_off, after_turning_on), (vec![], vec![]));
     }
 
     #[tokio::test]

@@ -129,6 +129,14 @@ pub struct ConnectionInput {
 #[serde(transparent)]
 pub struct ConnectionSecrets(pub BTreeMap<String, String>);
 
+/// What a successful connection test reports back to the user.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ConnectionTest {
+    pub server: String,
+    pub elapsed_ms: u32,
+}
+
 pub const SSH_PASSWORD: &str = "ssh-password";
 pub const SSH_PASSPHRASE: &str = "ssh-passphrase";
 
@@ -222,6 +230,32 @@ impl ConnectionInput {
             .iter()
             .chain(method.into_iter().flat_map(|method| method.fields))
             .collect())
+    }
+}
+
+impl ConnectionConfig {
+    pub fn text(&self, key: &str) -> Option<&str> {
+        match self.values.get(key)? {
+            FieldValue::Text(text) => Some(text),
+            FieldValue::Bool(_) | FieldValue::Number(_) => None,
+        }
+    }
+
+    /// The secret fields the user chose not to save: they are asked for on every connect.
+    pub fn unsaved_secrets(&self, engine: Engine) -> Vec<Field> {
+        let spec = engine.spec();
+        let method = self
+            .auth_method
+            .as_deref()
+            .and_then(|id| spec.auth_method(id));
+        spec.fields
+            .iter()
+            .chain(method.into_iter().flat_map(|method| method.fields))
+            .filter(|field| {
+                field.kind == FieldKind::Secret && !self.saved_secrets.contains(field.key)
+            })
+            .copied()
+            .collect()
     }
 }
 
@@ -639,6 +673,32 @@ mod tests {
                 field.kind
             );
         }
+    }
+
+    #[test]
+    fn asks_for_the_secrets_that_are_not_saved() {
+        let saved = server(None);
+        let unsaved = saving(server(None), &[]);
+
+        let keys = |config: &ConnectionConfig| -> Vec<_> {
+            config
+                .unsaved_secrets(Engine::Postgres)
+                .iter()
+                .map(|field| field.key)
+                .collect()
+        };
+
+        assert_eq!((keys(&saved), keys(&unsaved)), (vec![], vec!["password"]));
+    }
+
+    #[test]
+    fn reads_only_text_values_as_text() {
+        let config = with_value("index", FieldValue::Number(3));
+
+        assert_eq!(
+            (config.text("database"), config.text("index")),
+            (Some("shop"), None)
+        );
     }
 
     #[test]

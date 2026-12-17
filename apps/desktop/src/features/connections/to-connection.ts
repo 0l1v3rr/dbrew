@@ -25,5 +25,6 @@ export function toConnection(stored: StoredConnection): Connection {
     environment: stored.environment ?? undefined,
     config,
     schema: [],
+    status: "disconnected",
   };
 }

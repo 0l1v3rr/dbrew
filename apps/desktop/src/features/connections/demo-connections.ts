@@ -132,6 +132,7 @@ function demo(
       environment: stored.environment ?? null,
     }),
     schema,
+    status: "connected",
   };
 }
 

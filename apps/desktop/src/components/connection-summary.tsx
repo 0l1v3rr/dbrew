@@ -8,7 +8,13 @@ export type ConnectionSummaryProps = {
   name: string;
   host: string;
   environment?: Environment;
+  status?: "connected" | "failed";
   className?: string;
+};
+
+const statusDots = {
+  connected: { label: "Connected", className: "bg-success" },
+  failed: { label: "Connection failed", className: "bg-destructive" },
 };
 
 export function ConnectionSummary({
@@ -16,8 +22,11 @@ export function ConnectionSummary({
   name,
   host,
   environment,
+  status,
   className,
 }: ConnectionSummaryProps): React.JSX.Element {
+  const dot = status && statusDots[status];
+
   return (
     <span className={cn("flex min-w-0 flex-1 items-center gap-2", className)}>
       <EngineIcon engine={engine} />
@@ -31,8 +40,17 @@ export function ConnectionSummary({
             />
           )}
         </span>
-        <span className="truncate text-left font-mono text-[11px] text-muted-foreground">
-          {host}
+        <span className="flex min-w-0 items-center gap-1.5">
+          {dot && (
+            <span
+              role="img"
+              aria-label={dot.label}
+              className={cn("size-1.5 shrink-0 rounded-full", dot.className)}
+            />
+          )}
+          <span className="truncate text-left font-mono text-[11px] text-muted-foreground">
+            {host}
+          </span>
         </span>
       </span>
     </span>

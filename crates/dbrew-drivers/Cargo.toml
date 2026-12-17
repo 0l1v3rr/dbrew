@@ -1,0 +1,21 @@
+[package]
+name = "dbrew-drivers"
+description = "Built-in database drivers for DBrew"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+dbrew-core.workspace = true
+async-trait = "0.1"
+sqlx = { workspace = true, features = ["postgres", "derive", "tls-rustls-ring-webpki"] }
+thiserror.workspace = true
+tokio = { workspace = true, features = ["sync", "time"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt"] }
+
+[lints]
+workspace = true

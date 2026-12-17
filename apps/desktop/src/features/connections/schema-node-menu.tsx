@@ -20,9 +20,14 @@ import { copyText } from "@/lib/copy-text.ts";
 export type SchemaNodeMenuProps = {
   node: SchemaNode;
   onOpen?: (node: SchemaNode) => void;
+  onRefresh?: () => void;
 };
 
-export function SchemaNodeMenu({ node, onOpen }: SchemaNodeMenuProps): React.JSX.Element {
+export function SchemaNodeMenu({
+  node,
+  onOpen,
+  onRefresh,
+}: SchemaNodeMenuProps): React.JSX.Element {
   const isTable = node.kind === "table";
   const refreshable = isTable || node.kind === "folder";
 
@@ -64,7 +69,7 @@ export function SchemaNodeMenu({ node, onOpen }: SchemaNodeMenuProps): React.JSX
         <>
           <ContextMenuSeparator />
           <ContextMenuGroup>
-            <ContextMenuItem>
+            <ContextMenuItem onClick={onRefresh}>
               <RefreshCwIcon />
               Refresh
             </ContextMenuItem>

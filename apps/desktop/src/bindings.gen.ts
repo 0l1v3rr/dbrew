@@ -16,8 +16,19 @@ export const commands = {
 	updateConnection: (id: string, connection: ConnectionInput_Deserialize, secrets: ConnectionSecrets, options?: InvokeOptions) => __TAURI_INVOKE<Connection_Serialize>("update_connection", { id, connection, secrets }, options),
 	deleteConnection: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_connection", { id }, options),
 	arrangeConnections: (groups: ConnectionGroup_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<null>("arrange_connections", { groups }, options),
+	/**
+	 * Tests the settings as they are in the dialog. `id` is the connection being edited: a secret
+	 * left empty then falls back to the saved one.
+	 */
+	testConnection: (id: string | null, connection: ConnectionInput_Deserialize, secrets: ConnectionSecrets, options?: InvokeOptions) => __TAURI_INVOKE<ConnectionTest>("test_connection", { id, connection, secrets }, options),
+	openConnection: (id: string, secrets: ConnectionSecrets | null, options?: InvokeOptions) => __TAURI_INVOKE<OpenOutcome_Serialize>("open_connection", { id, secrets }, options),
+	closeConnection: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("close_connection", { id }, options),
+	loadSchema: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<SchemaNode_Serialize[]>("load_schema", { id }, options),
+	connectionsToReconnect: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("connections_to_reconnect", undefined, options),
 	getTheme: (options?: InvokeOptions) => __TAURI_INVOKE<Theme>("get_theme", undefined, options),
 	setTheme: (theme: Theme, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_theme", { theme }, options),
+	getReconnect: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("get_reconnect", undefined, options),
+	setReconnect: (reconnect: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_reconnect", { reconnect }, options),
 };
 
 /** Built-in Tauri events */
@@ -76,6 +87,8 @@ export type ChoiceOption = {
 	label: string,
 };
 
+export type ColumnKey = "primary" | "foreign";
+
 export type CommandError = {
 	message: string,
 };
@@ -130,6 +143,12 @@ export type ConnectionInput_Serialize = {
 
 export type ConnectionSecrets = { [key in string]: string };
 
+/**  What a successful connection test reports back to the user. */
+export type ConnectionTest = {
+	server: string,
+	elapsedMs: number,
+};
+
 export type Connection_Deserialize = {
 	id: string,
 	projectId?: string | null,
@@ -147,6 +166,9 @@ export type Connection_Serialize = {
 	environment: Environment | null,
 	config: ConnectionConfig_Serialize,
 };
+
+/**  The family a column type belongs to, so the UI can show it without knowing the engine's types. */
+export type DataKind = "number" | "text" | "date" | "bool" | "json" | "other";
 
 export type Endpoint = Endpoint_Serialize | Endpoint_Deserialize;
 
@@ -226,6 +248,16 @@ export type FileEndpoint = {
 	path: string,
 };
 
+export type OpenOutcome = OpenOutcome_Serialize | OpenOutcome_Deserialize;
+
+export type OpenOutcome_Deserialize = { status: "connected" } | 
+/**  The connection has secrets that are not saved: ask for them and open it again. */
+{ status: "secretsNeeded"; fields: Field_Deserialize[] };
+
+export type OpenOutcome_Serialize = { status: "connected" } | 
+/**  The connection has secrets that are not saved: ask for them and open it again. */
+{ status: "secretsNeeded"; fields: Field_Serialize[] };
+
 export type Project = Project_Serialize | Project_Deserialize;
 
 export type Project_Deserialize = {
@@ -240,6 +272,35 @@ export type Project_Serialize = {
 	name: string,
 	url: string | null,
 	icon: string | null,
+};
+
+/**  One node of a connection's schema tree, as every driver reports it. */
+export type SchemaNode = SchemaNode_Serialize | SchemaNode_Deserialize;
+
+export type SchemaNodeKind = SchemaNodeKind_Serialize | SchemaNodeKind_Deserialize;
+
+export type SchemaNodeKind_Deserialize = { type: "schema" } | { type: "folder" } | { type: "table" } | { type: "view" } | { type: "function" } | { type: "column"; data: DataKind; key?: ColumnKey | null };
+
+export type SchemaNodeKind_Serialize = { type: "schema" } | { type: "folder" } | { type: "table" } | { type: "view" } | { type: "function" } | { type: "column"; data: DataKind; key: ColumnKey | null };
+
+/**  One node of a connection's schema tree, as every driver reports it. */
+export type SchemaNode_Deserialize = {
+	/**  Unique within the connection and stable across refreshes. */
+	id: string,
+	label: string,
+	kind: SchemaNodeKind_Deserialize,
+	detail?: string | null,
+	children: SchemaNode_Deserialize[],
+};
+
+/**  One node of a connection's schema tree, as every driver reports it. */
+export type SchemaNode_Serialize = {
+	/**  Unique within the connection and stable across refreshes. */
+	id: string,
+	label: string,
+	kind: SchemaNodeKind_Serialize,
+	detail: string | null,
+	children: SchemaNode_Serialize[],
 };
 
 export type ServerEndpoint = ServerEndpoint_Serialize | ServerEndpoint_Deserialize;

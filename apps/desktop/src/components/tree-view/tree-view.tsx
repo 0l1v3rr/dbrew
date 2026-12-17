@@ -14,10 +14,15 @@ export type TreeViewProps<T extends TreeNodeOf<T> = TreeNode> = {
   onSelect?: (node: T) => void;
   onActivate?: (node: T) => void;
   defaultExpandedIds?: string[];
+  expandOnClick?: (node: T) => boolean;
   filter?: string;
   contextMenu?: (node: T) => React.ReactNode;
   className?: string;
 };
+
+function expandsOnClick(): boolean {
+  return true;
+}
 
 export function TreeView<T extends TreeNodeOf<T> = TreeNode>({
   nodes,
@@ -26,6 +31,7 @@ export function TreeView<T extends TreeNodeOf<T> = TreeNode>({
   onSelect,
   onActivate,
   defaultExpandedIds = [],
+  expandOnClick = expandsOnClick,
   filter = "",
   contextMenu,
   className,
@@ -133,12 +139,15 @@ export function TreeView<T extends TreeNodeOf<T> = TreeNode>({
           onClick={() => {
             setFocusedId(item.node.id);
             onSelect?.(item.node);
+            if (expandOnClick(item.node)) {
+              setExpanded(item.node.id, !item.expanded);
+            }
           }}
           onDoubleClick={() => {
-            if ((item.node.children ?? []).length > 0) {
-              setExpanded(item.node.id, !item.expanded);
-            } else {
+            if ((item.node.children ?? []).length === 0) {
               onActivate?.(item.node);
+            } else if (!expandOnClick(item.node)) {
+              setExpanded(item.node.id, !item.expanded);
             }
           }}
           onToggle={() => {

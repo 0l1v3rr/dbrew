@@ -16,6 +16,7 @@ function connection(id: string, host: string, name?: string): Connection {
       savedSecrets: [],
     },
     schema: [],
+    status: "disconnected",
   };
 }
 

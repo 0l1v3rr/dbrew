@@ -1,4 +1,5 @@
 use dbrew_core::{Connection, ConnectionGroup, ConnectionInput, ConnectionSecrets};
+use dbrew_drivers::Sessions;
 use dbrew_store::Store;
 use tauri::State;
 
@@ -29,7 +30,12 @@ pub async fn update_connection(
 }
 
 #[tauri::command]
-pub async fn delete_connection(store: State<'_, Store>, id: String) -> Result<(), CommandError> {
+pub async fn delete_connection(
+    store: State<'_, Store>,
+    sessions: State<'_, Sessions>,
+    id: String,
+) -> Result<(), CommandError> {
+    sessions.close(&id).await;
     Ok(store.delete_connection(&id).await?)
 }
 

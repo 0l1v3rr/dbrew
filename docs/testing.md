@@ -8,11 +8,12 @@ does, not how it does it.
 | Layer                 | Tool                           | Where                                     | Runs                                                    |
 | --------------------- | ------------------------------ | ----------------------------------------- | ------------------------------------------------------- |
 | Rust unit             | `cargo test`                   | `#[cfg(test)] mod tests` next to the code | Always                                                  |
-| Rust database         | `cargo test` + test databases  | `crates/<crate>/tests/*.rs`               | Planned, opt-in with `pnpm db:up`                       |
+| Rust database         | `cargo test` + test databases  | `crates/dbrew-drivers/tests/*.rs`         | `pnpm test:db`, needs `pnpm db:up`                      |
 | TS unit and component | Vitest, Testing Library, jsdom | `x.test.ts(x)` next to the file           | Always                                                  |
 | End to end            | WebdriverIO + `tauri-driver`   | `apps/desktop/e2e/`                       | Planned, Linux and Windows CI only (no macOS WebDriver) |
 
-`pnpm test` runs Vitest and `cargo test --workspace`.
+`pnpm test` runs Vitest and `cargo test --workspace`. Database tests are `#[ignore]`d there, so
+`pnpm check` needs no Docker; run `pnpm test:db` whenever you touch a driver.
 
 ## Rules
 
