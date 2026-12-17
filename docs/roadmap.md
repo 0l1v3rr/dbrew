@@ -18,14 +18,15 @@ Rough order, not dates. Each milestone should end with a usable app.
 - Add, edit and test a PostgreSQL connection. Secrets in the keychain. Started: the New
   Connection dialog saves and edits every engine with SSH settings, passwords in the keychain
   (D-028). Done for PostgreSQL: a real Test Connection, also through an SSH tunnel (D-033).
-  Next: table data in the main panel.
 - Local SQLite store (D-014). Done: settings, projects and connections.
 
 ## 0.3: Browse
 
 - Schema tree: indexes and the other databases of a server (schemas, tables and columns came in
   0.2).
-- Grid prototype (D-015), then a read-only data grid with sorting, filtering and paging.
+- Grid prototype (D-015), then a data grid with sorting, filtering and paging. Done for
+  PostgreSQL: the table view with a SQL filter, multi-column sort, column picker, paging and a row
+  limit per tab (D-035 to D-038).
 
 ## 0.4: MCP
 
@@ -34,8 +35,9 @@ Rough order, not dates. Each milestone should end with a usable app.
 
 ## 0.5: Edit
 
-- In-place editing, multi-row changes, copy and paste.
-- Pending changes tray with SQL preview, applied in one transaction.
+- In-place editing, multi-row changes, copy and paste. Done as text editing: edit, add,
+  duplicate and delete rows, saved in one transaction.
+- Next: typed editors (dates, booleans, enums), a pending changes tray with SQL preview.
 
 ## 0.6: SQL and ERD
 

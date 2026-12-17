@@ -65,7 +65,8 @@ update it when the spec or the stored config changes.
   values and the names of the secrets kept in the keychain (engine secret fields and the SSH
   password or passphrase). `ConnectionInput::validate` checks it against
   the spec; the UI builds the same rules with Zod in `connection-draft.ts`.
-- Drivers implement one `Driver` trait (D-016, D-031): `server_version`, `schema`, `close`. The
+- Drivers implement one `Driver` trait (D-016, D-031): `server_version`, `schema`, `table_page`,
+  `apply_changes`, `close`. The
   factory `dbrew_drivers::connect(engine, config, secrets)` is the one place that maps an `Engine`
   to its driver; commands and the MCP server only use the trait. A driver reads `values` into its
   own settings. Today only PostgreSQL has one; the others are `coming_soon` in their spec, so the
@@ -107,17 +108,21 @@ src/
   features/<feature>/      api.ts, components, hooks, tests for one feature
   features/gallery/        Component gallery (#/components, dev builds only) for the design system.
                            It imports from the rest of the app, never the reverse (D-024)
-  features/demo/           Demo data: orders rows for every table tab until drivers run queries,
-                           and the schema tree of the browser build
+  features/demo/           Demo data of the gallery and the browser build: orders rows, schema tree
+  features/table/          The table view of a tab: filter bar, Columns and Sort menus, grid,
+                           bottom bar, api.ts (load_table, save_table; demo rows in the browser)
   components/ui/           shadcn/ui (generated)
-  components/data-grid/    DataGrid on Glide Data Grid, pending changes, cell inspector
-  components/sql-editor/   SqlEditor, CodeViewer, SqlDiffViewer on Monaco (bundled locally)
+  components/data-grid/    DataGrid on Glide Data Grid, pending changes, clipboard, cell, header
+                           and row menus, cell inspector
+  components/sql-editor/   SqlEditor, SqlFilterInput, CodeViewer, SqlDiffViewer on Monaco (bundled
+                           locally)
   components/tree-view/    Keyboard-navigable TreeView for schemas
   components/*.tsx         Other shared app components (WorkspaceTabs, Shortcut, ...)
   features/connections/    Sidebar: projects, connections (connect, refresh, disconnect, schema
                            tree), drag and drop, project settings, api.ts
   features/connection-dialog/ New and Edit Connection dialog: engine picker, tabs, draft validation
-  features/settings/       Settings dialog; the theme and Reconnect are saved in the local store
+  features/settings/       Settings dialog; the theme, Reconnect and the preferences (restore
+                           tabs, row limit, font size) are saved in the local store
   hooks/                   Shared hooks (use-hotkey, use-location-hash, use-dark-mode)
   lib/                     Small shared helpers (cn, copy-text, theme-tokens)
   styles/globals.css       Tailwind and theme tokens
@@ -138,10 +143,12 @@ release; a Vitest test enforces it.
 ## Current State
 
 - `dbrew-core` has the `Engine` enum with an `EngineSpec` per engine, the connection config and its
-  validation, and the `SchemaNode` tree. `dbrew-drivers` has the `Driver` trait, `Sessions` and the
-  PostgreSQL driver (connect, test, schema tree, SSH tunnels; no queries yet).
+  validation, the `SchemaNode` tree and the table types (`table.rs`: `TableQuery`, `TablePage`,
+  `RowChange`). `dbrew-drivers` has the `Driver` trait, `Sessions` and the PostgreSQL driver
+  (connect, test, schema tree, SSH tunnels, table pages and row changes, D-035).
 - `dbrew-store` opens `dbrew.sqlite` in the OS app data folder on startup and runs its migrations
-  (`crates/dbrew-store/migrations`). It holds `settings` (the theme, `reconnect`), `projects` and
+  (`crates/dbrew-store/migrations`). It holds `settings` (the theme, `reconnect`, `preferences`
+  and the open `tabs`, D-037), `projects` and
   `connections` (D-028), with `is_open` marking the connections to reconnect at startup (D-032),
   and `ssh_hosts`, the SSH server keys the user trusted (D-033). Secrets go through the `SecretStore` trait: `Keychain` (the `keyring` crate) in the app,
   `MemorySecrets` in tests. Keychain calls run in `spawn_blocking`. The Tauri shell manages the
@@ -161,7 +168,12 @@ release; a Vitest test enforces it.
   `ConnectionSecretsDialog` (`open_connection` answers `secretsNeeded`), and an SSH server key
   that is not trusted yet in `HostKeyDialog` (`hostKeyNeeded`). With Settings > Reconnect
   on, startup reopens the connections that were open (`connections_to_reconnect`), without asking
-  for secrets or host keys (D-032). Table tabs still show demo rows.
+  for secrets or host keys (D-032).
+- A table or view opens a tab with `features/table/table-view.tsx`: `load_table` reads one page
+  (columns, filter, sort, limit, offset) and `save_table` applies the pending changes in one
+  transaction (D-035, D-036). Every open tab stays mounted and is hidden with CSS, so its filter,
+  sort, columns and unsaved changes survive switching tabs. The open tabs are saved and come back
+  at the next start when Settings > Restore Tabs is on (D-037).
 - New Connection (sidebar menu, a project's menu or `Cmd/Ctrl+Shift+N`) opens a two-step dialog in
   `features/connection-dialog`: pick the engine, then the settings (Main and SSH tabs). Edit
   Connection (right-click a connection) opens the same dialog on the settings step. The form is a
@@ -172,8 +184,9 @@ release; a Vitest test enforces it.
   server version and the time it took, or the database message. When editing, an empty secret
   falls back to the saved one. Rust decides what to ask first (unsaved secrets, an unknown SSH
   server key), the same way as for opening a connection.
-- `Cmd/Ctrl+,` opens the settings dialog (General, Appearance, About, one page per project). Only
-  the theme and Reconnect are saved; the other controls are placeholders.
+- `Cmd/Ctrl+,` opens the settings dialog (General, Appearance, About, one page per project). The
+  theme, Reconnect, Restore Tabs, Row Limit and Font Size are saved; the other controls are
+  placeholders.
 - `#/components` opens the component gallery (dev builds only, linked from Settings > About): every shadcn/ui component, the shared app components,
   the data grid, the SQL editor and a workbench mockup with demo data. Load the grid and editor
   lazily (`React.lazy`): Monaco alone is about 4 MB.

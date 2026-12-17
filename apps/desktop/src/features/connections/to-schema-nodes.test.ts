@@ -1,6 +1,7 @@
-import { KeyRoundIcon, TableIcon } from "lucide-react";
+import { TableIcon } from "lucide-react";
 import { describe, expect, it } from "vitest";
 import type { SchemaNode_Serialize } from "@/bindings.gen.ts";
+import { PrimaryKeyIcon } from "@/components/primary-key-icon.tsx";
 import { toSchemaNodes } from "@/features/connections/to-schema-nodes.ts";
 
 function node(
@@ -27,7 +28,7 @@ describe("toSchemaNodes", () => {
       { ...node("id", { type: "column", data: "number", key: "primary" }), detail: "bigint" },
     ]);
 
-    expect(column).toMatchObject({ kind: "column", icon: KeyRoundIcon, detail: "bigint" });
+    expect(column).toMatchObject({ kind: "column", icon: PrimaryKeyIcon, detail: "bigint" });
   });
 
   it("leaves a node without children as a leaf", () => {

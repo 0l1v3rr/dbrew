@@ -3,8 +3,8 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use dbrew_core::{
-    ConnectionConfig, ConnectionSecrets, ConnectionTest, Endpoint, Engine, Field, SSH_PASSPHRASE,
-    SchemaNode, ServerEndpoint, SshAuth,
+    ConnectionConfig, ConnectionSecrets, ConnectionTest, Endpoint, Engine, Field, RowChange,
+    SSH_PASSPHRASE, SchemaNode, ServerEndpoint, SshAuth, TablePage, TableQuery,
 };
 
 use crate::tunnel::Tunnel;
@@ -35,6 +35,16 @@ pub enum DriverError {
     Ssh(String),
     #[error("the SSH server shows a key that is not trusted: {fingerprint}")]
     UnknownHostKey { fingerprint: String },
+    #[error("table {0} does not exist")]
+    UnknownTable(String),
+    #[error("column {0} does not exist")]
+    UnknownColumn(String),
+    #[error("{0}")]
+    InvalidFilter(&'static str),
+    #[error("{0}")]
+    InvalidChange(&'static str),
+    #[error("a row was changed or deleted in the meantime, so nothing was saved")]
+    RowNotFound,
 }
 
 /// One open connection to a database. Everything outside this crate talks to an engine only
@@ -44,6 +54,10 @@ pub trait Driver: Send + Sync {
     /// The product and version of the server, for example "PostgreSQL 18.1".
     async fn server_version(&self) -> Result<String, DriverError>;
     async fn schema(&self) -> Result<Vec<SchemaNode>, DriverError>;
+    /// One page of the rows of a table. `table` is the id of its schema node.
+    async fn table_page(&self, table: &str, query: &TableQuery) -> Result<TablePage, DriverError>;
+    /// Applies all changes or none of them.
+    async fn apply_changes(&self, table: &str, changes: &[RowChange]) -> Result<(), DriverError>;
     async fn close(&self);
 }
 
@@ -60,6 +74,14 @@ impl Driver for Tunneled {
 
     async fn schema(&self) -> Result<Vec<SchemaNode>, DriverError> {
         self.driver.schema().await
+    }
+
+    async fn table_page(&self, table: &str, query: &TableQuery) -> Result<TablePage, DriverError> {
+        self.driver.table_page(table, query).await
+    }
+
+    async fn apply_changes(&self, table: &str, changes: &[RowChange]) -> Result<(), DriverError> {
+        self.driver.apply_changes(table, changes).await
     }
 
     async fn close(&self) {

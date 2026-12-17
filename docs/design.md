@@ -79,7 +79,9 @@ regardless of theme.
 - Generated files in `src/components/ui/` are not edited by hand; wrap them instead.
 - Review new components in the gallery at `#/components` (dev builds only: Settings > About > Open Gallery).
   Add every new shared component there with realistic database content, its states and edge cases.
-- Shared app components live in `src/components/`: `DataGrid`, `SqlEditor`, `CodeViewer`,
+- Shared app components live in `src/components/`: `DataGrid`, `SqlEditor`, `SqlFilterInput` (one
+  line of SQL for a condition, Enter applies), `OptionSelect` (a small select for a fixed list of
+  text options), `PrimaryKeyIcon` and `ForeignKeyIcon` (the key icons in their colors), `CodeViewer`,
   `SqlDiffViewer`, `TreeView`, `WorkspaceTabs`, `EnvironmentBadge`, `EngineIcon`, `Shortcut`,
   `PasswordInput`, `FormField` (label, control, then error or hint), `TextField` (a `FormField`
   with an `Input`), `SelectField` (a `FormField` with a `Select`), `SwitchField` (label and hint
@@ -90,8 +92,9 @@ regardless of theme.
   top row that drags the window and leaves room for the macOS window buttons), `ConnectionSummary`
   (engine logo, name, environment badge, host in mono, and a `status` dot before the host: green
   connected, red failed), `TooltipIconButton` (an icon button whose
-  one `label` is its tooltip and `aria-label`, with an optional shortcut), `ProductionBanner`,
-  `StatusBar` (the `h-7` footer of a table or query view), `OptionalContextMenu` (wraps a trigger in
+  one `label` is its tooltip and `aria-label`, with an optional shortcut), `ProductionBadge` (a red chip with a tooltip, in the bottom bar of a production connection),
+  `StatusBar` (the footer of a table or query view; `h-7`, the table view makes it `h-9` for its
+  buttons), `OptionalContextMenu` (wraps a trigger in
   a `ContextMenu` only when there is a menu) and `WorkspaceTabMenu` (Close, Close Others, Close All,
   Duplicate, on the pure helpers in `tab-actions.ts`). `ThemeToggle` and `ReconnectSwitch` live in `features/settings`, `ConnectionState` (what a
   connection shows instead of a tree: connecting, failed with Retry, not connected, empty) and
@@ -105,7 +108,7 @@ regardless of theme.
   pointer cursor. One unlayered rule in `globals.css` does this; do not add `cursor-pointer` by hand.
 - **Right-click:** every item you can act on has a context menu with the same actions as its
   dropdown or toolbar (`ContextMenu`). `TreeView` and `WorkspaceTabs` take a `contextMenu` prop; the
-  data grid has its own. Workspace tabs use `WorkspaceTabMenu`. Right-click also selects the item.
+  data grid has three of its own (cell, column header, row number, D-038). Workspace tabs use `WorkspaceTabMenu`. Right-click also selects the item.
 - **Engine logos:** `EngineIcon` shows the full-color brand logo, no tile. A logo that is too dark
   on the dark theme gets a lighter `-dark.svg` variant (today MySQL and MariaDB). Logos are the only place
   raw brand colors are allowed.
@@ -139,6 +142,17 @@ regardless of theme.
   otherwise: title, what gets deleted, the "not reversible" warning, then on `bg-inset` any extras
   (options as checkboxes, the SQL that will run) and one field to type the name, then Cancel and
   the red action, which stays disabled until the name matches.
+- **Table view:** three rows around the grid. Top, `h-9`: a muted filter icon and a mono `WHERE`
+  label, the filter input, an "Enter to apply" hint while the text differs from the applied filter, then icon buttons
+  (Clear Filter, Columns, Sort; a button with something set shows its count). A failed query
+  shows an `Alert` strip under the bar and keeps the last rows. Bottom, `h-9`: Reload | Save,
+  Cancel, "N pending" in `warning` | Add Row, Duplicate, Delete, then the chips: Read-Only (lock in
+  `warning`) and Production (red) | on the right the query time,
+  paging, the row range with the estimate (`1-500 of ~1,234`) and the tab's limit. Sections are
+  split by short vertical separators. Save is the one `default` button, only while there are
+  pending changes. Labels collapse to icons when the panel is narrow (container queries).
+- **Grid selection:** the row number column shows a checkbox on hover and when selected; a
+  selected row or column is tinted with `primary`. Grid text follows Settings > Font Size.
 - **Empty and loading:** `Empty` with one next action; `Skeleton` shaped like the content.
 - **Errors:** an `Alert` or toast with the database message in mono.
 - **Connections:** clicking a closed connection connects and opens it; the chevron becomes a
@@ -160,7 +174,11 @@ regardless of theme.
 - **Tree rows:** one click anywhere on a row opens or closes it (`TreeView`). A row whose click
   does something else (a table opens its tab) passes `expandOnClick` false and opens with its
   chevron or a double-click.
-- **Menu icons** are muted; only a destructive item has a red icon. One unlayered rule in
+- **Keys:** a primary key is `text-primary-key` (gold `KeyRoundIcon`), a foreign key
+  `text-foreign-key` (teal `LinkIcon`), everywhere: tree, grid header, Columns menu, inspector.
+  Use `PrimaryKeyIcon` and `ForeignKeyIcon`, never color a key icon by hand.
+- **Menu icons:** every menu item has an icon (checkbox and radio items have their mark instead);
+  `src/test/menu-icons.test.ts` fails on an item without one. They are muted; only a destructive item has a red icon. One unlayered rule in
   `globals.css` does this for context and dropdown menus; do not color menu icons by hand.
 - **Scrolling:** no overscroll bounce anywhere (`overscroll-none` on every element in
   `globals.css`).

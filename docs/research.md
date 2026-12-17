@@ -40,6 +40,28 @@ The prototype (D-015) is `components/data-grid/`, shown in the gallery with 100k
   names the fonts directly.
 - Cmd+F search is off by default: `keybindings={{ search: true }}`.
 
+Added with the table view (2026-12-17):
+
+- **Clipboard.** Glide listens for `copy`, `cut` and `paste` on `window` and acts only while its
+  canvas has focus; `emit("paste")` needs that too, so it does nothing from a context menu.
+  `keybindings={{ copy: false, cut: false, paste: false }}` turns its listeners off; `DataGrid`
+  has its own (`clipboard-text.ts`) and the menus use `navigator.clipboard`. Not checked in the
+  desktop webview yet: WKWebView may show its own "Paste" bubble for `readText()`. If it does,
+  the fix is `tauri-plugin-clipboard-manager` (a new dependency, ask first).
+- **Blur.** The canvas has an integer CSS size and is drawn at `ceil(devicePixelRatio)`. When its
+  parent starts at a fractional pixel (after dragging the sidebar: `left: 321.906`), the browser
+  resamples the whole canvas and the text turns soft. `PixelSnap` shifts the grid to whole device
+  pixels. Glide reads the pixel ratio only when it draws, so the theme hook also redraws when the
+  ratio changes (another display, zoom).
+- **Render strategy.** Glide picks `double-buffer` for Safari and `single-buffer` otherwise, and
+  its Safari check does not match Tauri's WKWebView. `DataGrid` sets `double-buffer` for any
+  WebKit without Chrome. Not measured in the desktop webview yet.
+- **Right-click.** Glide calls `onCellContextMenu` first and then selects the clicked cell, which
+  would undo a row selection made in the callback; `DataGrid` re-applies it in a microtask. A
+  right-click on a header selects nothing by itself.
+- A menu closes with focus on the page body; `finalFocus` on the menu popup gives it back to the
+  canvas, so the keyboard keeps working.
+
 ## Engine Logos (2026-12-16)
 
 - The full-color logos come from [devicon](https://devicon.dev) 2.18.0 (`icons/<name>/<name>-original.svg`,
@@ -89,6 +111,18 @@ Monaco via `@monaco-editor/react` (D-023).
   token and the `.sql` and `.redis` postfixes.
 - Monaco has one global theme, built from the CSS tokens (hex via canvas), so all editors switch
   together.
+- A one-line input (`SqlFilterInput`) is a normal editor with line numbers and scrollbars off,
+  Enter bound to submit (unless the suggest widget is open) and pasted line
+  breaks replaced by spaces. Completion providers are global per language, so each one answers
+  only for its own model.
+- `editor.addCommand` registers a global keybinding: with several editors, the last one wins and
+  its handler runs whichever editor has focus. Use `editor.addAction` with `keybindings`, which
+  is scoped to its editor (`editorId`).
+- A completion list is cached while the word is typed; `incomplete: true` makes Monaco ask the
+  provider again on every key, so the filter input can drop a suggestion that equals the typed
+  word and Enter applies instead of accepting it.
+- Monaco 0.58 types through the EditContext API, so browser automation that sets the value of a
+  textarea does not work; send key presses.
 
 ## Connection Settings of 50 Databases (2026-12)
 

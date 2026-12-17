@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyPendingChanges,
+  arrangeRows,
   countPendingChanges,
   emptyPendingChanges,
   listPendingChanges,
@@ -48,7 +49,7 @@ describe("pendingChangesReducer", () => {
 
   it("writes edits of an inserted row into the row itself", () => {
     const changes = reduce(
-      { type: "insert", row: row("new", null) },
+      { type: "insert", rows: [row("new", null)] },
       { type: "edit", edits: [{ rowKey: "new", columnId: "name", value: "Ken", original: null }] },
     );
 
@@ -59,7 +60,7 @@ describe("pendingChangesReducer", () => {
 
   it("removes an inserted row instead of marking it deleted", () => {
     const changes = reduce(
-      { type: "insert", row: row("new") },
+      { type: "insert", rows: [row("new")] },
       { type: "delete", rowKeys: ["new"] },
     );
 
@@ -90,11 +91,22 @@ describe("pendingChangesReducer", () => {
           { rowKey: "1", columnId: "id", value: "9", original: "1" },
         ],
       },
-      { type: "insert", row: row("new") },
+      { type: "insert", rows: [row("new")] },
       { type: "delete", rowKeys: ["2"] },
     );
 
     expect(countPendingChanges(changes)).toBe(3);
+  });
+
+  it("forgets every change of a row", () => {
+    const changes = reduce(
+      { type: "edit", edits: [{ rowKey: "1", columnId: "name", value: "Grace", original: "Ada" }] },
+      { type: "insert", rows: [row("new")] },
+      { type: "delete", rowKeys: ["2"] },
+      { type: "forget", rowKeys: ["1", "new", "2"] },
+    );
+
+    expect(countPendingChanges(changes)).toBe(0);
   });
 
   it("clears everything on discard", () => {
@@ -109,12 +121,47 @@ describe("applyPendingChanges", () => {
     const changes = reduce(
       { type: "edit", edits: [{ rowKey: "1", columnId: "name", value: "Grace", original: "Ada" }] },
       { type: "delete", rowKeys: ["2"] },
-      { type: "insert", row: row("3", "Ken") },
+      { type: "insert", rows: [row("3", "Ken")] },
     );
 
     expect(applyPendingChanges([row("1"), row("2")], changes)).toEqual([
       { key: "1", values: { id: "1", name: "Grace" } },
       { key: "3", values: { id: "3", name: "Ken" } },
     ]);
+  });
+});
+
+describe("arrangeRows", () => {
+  const keys = (rows: readonly DataRow[]): string[] => rows.map((entry) => entry.key);
+
+  it("puts a new row without an anchor at the end", () => {
+    expect(keys(arrangeRows([row("1"), row("2")], [row("new")]))).toEqual(["1", "2", "new"]);
+  });
+
+  it("puts a new row right below its anchor", () => {
+    const inserted = [{ ...row("copy"), after: "1" }];
+
+    expect(keys(arrangeRows([row("1"), row("2")], inserted))).toEqual(["1", "copy", "2"]);
+  });
+
+  it("keeps a chain of copies in order", () => {
+    const inserted = [
+      { ...row("a"), after: "2" },
+      { ...row("b"), after: "a" },
+    ];
+
+    expect(keys(arrangeRows([row("1"), row("2"), row("3")], inserted))).toEqual([
+      "1",
+      "2",
+      "a",
+      "b",
+      "3",
+    ]);
+  });
+
+  it("moves a new row to the end when its anchor is no longer loaded", () => {
+    const inserted = [{ ...row("copy"), after: "gone" }];
+
+    expect(keys(arrangeRows([row("1")], inserted))).toEqual(["1", "copy"]);
   });
 });

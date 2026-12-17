@@ -1,0 +1,135 @@
+import type {
+  DataKind,
+  RowChange,
+  TableColumn,
+  TablePage_Serialize,
+  TableQuery_Deserialize,
+} from "@/bindings.gen.ts";
+import type { ColumnType } from "@/components/data-grid/types.ts";
+import { filterRows, generateOrders, orderColumns, sortRows } from "@/features/demo/demo-orders.ts";
+
+type DemoRow = ReturnType<typeof generateOrders>[number];
+
+const kinds: Record<ColumnType, DataKind> = {
+  text: "text",
+  number: "number",
+  boolean: "bool",
+  json: "json",
+  datetime: "date",
+  uuid: "other",
+};
+
+const dataTypes: Record<ColumnType, string> = {
+  text: "text",
+  number: "numeric(12,2)",
+  boolean: "boolean",
+  json: "jsonb",
+  datetime: "timestamptz",
+  uuid: "uuid",
+};
+
+const columns: TableColumn[] = orderColumns.map((column) => ({
+  name: column.id,
+  ident: column.id,
+  dataType: dataTypes[column.type],
+  kind: kinds[column.type],
+  primaryKey: column.primaryKey === true,
+  foreignKey: false,
+  nullable: column.id === "notes",
+  hasDefault: column.primaryKey === true || column.id === "created_at",
+  generated: false,
+}));
+
+const tables = new Map<string, DemoRow[]>();
+
+function rowsOf(table: string): DemoRow[] {
+  let rows = tables.get(table);
+  if (!rows) {
+    rows = generateOrders(1_234, table.length);
+    tables.set(table, rows);
+  }
+  return rows;
+}
+
+const equals = /^(\w+) = '(.*)'$/;
+const isNull = /^(\w+) IS NULL$/;
+
+function filtered(rows: readonly DemoRow[], filter: string): readonly DemoRow[] {
+  const conditions = filter
+    .replaceAll(/[()]/g, "")
+    .split(/\s+AND\s+/i)
+    .map((part) => {
+      const [, column, value] = equals.exec(part.trim()) ?? isNull.exec(part.trim()) ?? [];
+      return column === undefined ? null : { column, value: value?.replaceAll("''", "'") ?? null };
+    });
+
+  if (filter.trim() === "" || conditions.includes(null)) {
+    return filterRows(rows, filter);
+  }
+  return rows.filter((row) =>
+    conditions.every(
+      (condition) => condition && (row.values[condition.column] ?? null) === condition.value,
+    ),
+  );
+}
+
+export async function loadDemoTable(
+  table: string,
+  query: TableQuery_Deserialize,
+): Promise<TablePage_Serialize> {
+  await new Promise((resolve) => setTimeout(resolve, 250));
+
+  if (query.filter.includes(";")) {
+    throw new Error("A filter is one condition: remove the semicolon.");
+  }
+
+  const names = query.columns ?? columns.map((column) => column.name);
+  const matching = sortRows(
+    filtered(rowsOf(table), query.filter),
+    query.sort.map((entry) => ({
+      columnId: entry.column,
+      direction: entry.descending ? "desc" : "asc",
+    })),
+  );
+  const rows = matching.slice(query.offset, query.offset + query.limit);
+
+  return {
+    columns,
+    rows: rows.map((row) => ({
+      key: [row.key],
+      values: names.map((name) => row.values[name] ?? null),
+    })),
+    hasMore: matching.length > query.offset + query.limit,
+    estimatedRows: rowsOf(table).length,
+    readOnly: table.endsWith("revenue_by_day")
+      ? "view"
+      : table.endsWith("audit.events")
+        ? "noPermission"
+        : null,
+  };
+}
+
+export function saveDemoTable(table: string, changes: readonly RowChange[]): void {
+  let rows = rowsOf(table);
+
+  for (const change of changes) {
+    if (change.kind === "insert") {
+      const id = change.values.id ?? crypto.randomUUID();
+      rows = [...rows, { key: id, values: { ...change.values, id } }];
+      continue;
+    }
+
+    const [id] = change.key;
+    if (!rows.some((row) => row.key === id)) {
+      throw new Error("a row was changed or deleted in the meantime, so nothing was saved");
+    }
+    rows =
+      change.kind === "delete"
+        ? rows.filter((row) => row.key !== id)
+        : rows.map((row) =>
+            row.key === id ? { key: row.key, values: { ...row.values, ...change.values } } : row,
+          );
+  }
+
+  tables.set(table, rows);
+}

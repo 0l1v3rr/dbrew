@@ -1,0 +1,191 @@
+import {
+  CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CopyPlusIcon,
+  LockIcon,
+  PlusIcon,
+  RotateCwIcon,
+  Trash2Icon,
+  Undo2Icon,
+} from "lucide-react";
+import type { ReadOnlyReason } from "@/bindings.gen.ts";
+import { OptionSelect } from "@/components/option-select.tsx";
+import { ProductionBadge } from "@/components/production-badge.tsx";
+import { StatusBar } from "@/components/status-bar.tsx";
+import { TooltipIconButton } from "@/components/tooltip-icon-button.tsx";
+import { Badge } from "@/components/ui/badge.tsx";
+import { Separator } from "@/components/ui/separator.tsx";
+import { Spinner } from "@/components/ui/spinner.tsx";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx";
+import { rowLimits } from "@/features/settings/preferences-store.ts";
+
+export type TableFooterProps = {
+  loading: boolean;
+  saving: boolean;
+  pendingCount: number;
+  selectedCount: number;
+  readOnly: ReadOnlyReason | null;
+  production: boolean;
+  rows: string;
+  milliseconds: number | null;
+  limit: number;
+  hasPrevious: boolean;
+  hasNext: boolean;
+  onReload: () => void;
+  onSave: () => void;
+  onCancel: () => void;
+  onAddRow: () => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+  onLimitChange: (limit: number) => void;
+  onPrevious: () => void;
+  onNext: () => void;
+};
+
+const readOnlyReasons: Record<ReadOnlyReason, string> = {
+  view: "A view cannot be edited.",
+  noPrimaryKey: "This table has no primary key, so its rows cannot be told apart.",
+  noPermission: "This database user may only read this table.",
+};
+
+const divider = (
+  <Separator orientation="vertical" className="mx-1 data-vertical:h-4 data-vertical:self-center" />
+);
+
+export function TableFooter({
+  loading,
+  saving,
+  pendingCount,
+  selectedCount,
+  readOnly,
+  production,
+  rows,
+  milliseconds,
+  limit,
+  hasPrevious,
+  hasNext,
+  onReload,
+  onSave,
+  onCancel,
+  onAddRow,
+  onDuplicate,
+  onDelete,
+  onLimitChange,
+  onPrevious,
+  onNext,
+}: TableFooterProps): React.JSX.Element {
+  const locked = readOnly !== null;
+  const noSelection = locked || selectedCount === 0;
+  const selected = selectedCount === 1 ? "Row" : `${selectedCount.toLocaleString()} Rows`;
+  const limits = [...new Set([...rowLimits, limit])].sort((a, b) => a - b);
+
+  return (
+    <StatusBar className="@container h-9 [scrollbar-width:none] gap-0.5 overflow-x-auto px-1.5">
+      <TooltipIconButton
+        label="Reload"
+        shortcut={["mod", "r"]}
+        size="icon-xs"
+        disabled={loading}
+        onClick={onReload}
+      >
+        {loading ? <Spinner /> : <RotateCwIcon />}
+      </TooltipIconButton>
+      {divider}
+      <TooltipIconButton
+        label="Save Changes"
+        shortcut={["mod", "s"]}
+        size="xs"
+        variant={pendingCount > 0 ? "default" : "ghost"}
+        disabled={pendingCount === 0 || saving}
+        onClick={onSave}
+      >
+        {saving ? <Spinner data-icon="inline-start" /> : <CheckIcon data-icon="inline-start" />}
+        <span className="@max-2xl:hidden">Save</span>
+      </TooltipIconButton>
+      <TooltipIconButton
+        label="Cancel Changes"
+        size="xs"
+        disabled={pendingCount === 0 || saving}
+        onClick={onCancel}
+      >
+        <Undo2Icon data-icon="inline-start" />
+        <span className="@max-2xl:hidden">Cancel</span>
+      </TooltipIconButton>
+      {pendingCount > 0 && (
+        <span className="px-1.5 font-medium whitespace-nowrap text-warning">
+          {pendingCount.toLocaleString()} <span className="@max-2xl:hidden">pending</span>
+        </span>
+      )}
+      {divider}
+      <TooltipIconButton label="Add Row" size="xs" disabled={locked} onClick={onAddRow}>
+        <PlusIcon data-icon="inline-start" />
+        <span className="@max-4xl:hidden">Add Row</span>
+      </TooltipIconButton>
+      <TooltipIconButton
+        label={noSelection ? "Duplicate Rows" : `Duplicate ${selected}`}
+        size="xs"
+        disabled={noSelection}
+        onClick={onDuplicate}
+      >
+        <CopyPlusIcon data-icon="inline-start" />
+        <span className="@max-4xl:hidden">Duplicate</span>
+      </TooltipIconButton>
+      <TooltipIconButton
+        label={noSelection ? "Delete Rows" : `Delete ${selected}`}
+        size="xs"
+        disabled={noSelection}
+        onClick={onDelete}
+      >
+        <Trash2Icon data-icon="inline-start" />
+        <span className="@max-4xl:hidden">Delete</span>
+      </TooltipIconButton>
+      {readOnly && (
+        <Tooltip>
+          <TooltipTrigger render={<Badge variant="outline" className="ml-1.5" />}>
+            <LockIcon data-icon="inline-start" className="text-warning" />
+            <span className="@max-2xl:hidden">Read-Only</span>
+          </TooltipTrigger>
+          <TooltipContent>{readOnlyReasons[readOnly]}</TooltipContent>
+        </Tooltip>
+      )}
+      {production && <ProductionBadge className="ml-1.5" />}
+      <div className="ml-auto flex shrink-0 items-center gap-0.5">
+        {milliseconds !== null && (
+          <span className="px-1.5 whitespace-nowrap @max-4xl:hidden">{milliseconds} ms</span>
+        )}
+        {divider}
+        <TooltipIconButton
+          label="Previous Rows"
+          size="icon-xs"
+          disabled={!hasPrevious || loading}
+          onClick={onPrevious}
+        >
+          <ChevronLeftIcon />
+        </TooltipIconButton>
+        <span className="px-1 whitespace-nowrap text-foreground">{rows}</span>
+        <TooltipIconButton
+          label="Next Rows"
+          size="icon-xs"
+          disabled={!hasNext || loading}
+          onClick={onNext}
+        >
+          <ChevronRightIcon />
+        </TooltipIconButton>
+        {divider}
+        <OptionSelect
+          label="Row limit"
+          className="min-w-0 gap-1 border-transparent px-1.5 text-xs shadow-none data-[size=sm]:h-6 dark:bg-transparent"
+          options={limits.map((value) => ({
+            label: `Limit ${value.toLocaleString()}`,
+            value: String(value),
+          }))}
+          value={String(limit)}
+          onValueChange={(value) => {
+            onLimitChange(Number(value));
+          }}
+        />
+      </div>
+    </StatusBar>
+  );
+}

@@ -3,6 +3,8 @@ import {
   DownloadIcon,
   EyeIcon,
   FileCodeIcon,
+  FileJsonIcon,
+  FileSpreadsheetIcon,
   FilterIcon,
   MoreHorizontalIcon,
   PanelRightIcon,
@@ -225,9 +227,18 @@ export function OverlaysSection(): React.JSX.Element {
                   </DropdownMenuSubTrigger>
                   <DropdownMenuSubContent>
                     <DropdownMenuGroup>
-                      <DropdownMenuItem>CSV</DropdownMenuItem>
-                      <DropdownMenuItem>JSON</DropdownMenuItem>
-                      <DropdownMenuItem>SQL INSERT</DropdownMenuItem>
+                      <DropdownMenuItem>
+                        <FileSpreadsheetIcon />
+                        CSV
+                      </DropdownMenuItem>
+                      <DropdownMenuItem>
+                        <FileJsonIcon />
+                        JSON
+                      </DropdownMenuItem>
+                      <DropdownMenuItem>
+                        <FileCodeIcon />
+                        SQL INSERT
+                      </DropdownMenuItem>
                     </DropdownMenuGroup>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>

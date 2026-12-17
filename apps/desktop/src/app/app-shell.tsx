@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { usePanelRef } from "react-resizable-panels";
-import { MainPanel, type TableTab } from "@/app/main-panel.tsx";
-import type { TabsState } from "@/components/workspace-tabs/tab-actions.ts";
+import { MainPanel } from "@/app/main-panel.tsx";
+import { useSavedTabs } from "@/app/use-saved-tabs.ts";
+import { closeTabs } from "@/components/workspace-tabs/tab-actions.ts";
 import {
   ResizableHandle,
   ResizablePanel,
@@ -26,7 +27,14 @@ export function AppShell(): React.JSX.Element {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [settingsPage, setSettingsPage] = useState<SettingsPageId | null>(null);
   const [activeConnectionId, setActiveConnectionId] = useState<string | null>("shop-dev");
-  const [tabs, setTabs] = useState<TabsState<TableTab>>({ tabs: [], activeId: null });
+  const [savedTabs, setTabs] = useSavedTabs();
+  const tabs = useMemo(
+    () =>
+      store.loaded
+        ? closeTabs(savedTabs, (tab) => store.connections.has(tab.connectionId))
+        : savedTabs,
+    [savedTabs, store.loaded, store.connections],
+  );
 
   const activeTab = tabs.tabs.find((tab) => tab.id === tabs.activeId);
   const connectionId = activeTab?.connectionId ?? activeConnectionId;
@@ -106,10 +114,13 @@ export function AppShell(): React.JSX.Element {
           <MainPanel
             tabs={tabs}
             connection={connection}
+            connections={store.connections}
             project={project}
             sidebarCollapsed={sidebarCollapsed}
             onExpandSidebar={toggleSidebar}
             onTabsChange={setTabs}
+            onConnect={(id) => void store.connect(id)}
+            onRefreshConnection={(id) => void store.refresh(id)}
           />
         </ResizablePanel>
       </ResizablePanelGroup>

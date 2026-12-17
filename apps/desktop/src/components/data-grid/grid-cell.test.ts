@@ -1,7 +1,6 @@
-import { GridCellKind, type EditableGridCell } from "@glideapps/glide-data-grid";
 import { describe, expect, it } from "vitest";
 import {
-  fromEditedCell,
+  fromCellText,
   isValidCellText,
   toGridCell,
   type CellOptions,
@@ -11,15 +10,12 @@ import type { ColumnType, DataGridColumn } from "@/components/data-grid/types.ts
 const options: CellOptions = {
   editable: true,
   edited: false,
+  inserted: false,
   styles: { null: { textDark: "gray" }, edited: { bgCell: "yellow" } },
 };
 
 function column(type: ColumnType): DataGridColumn {
   return { id: "value", title: "value", type };
-}
-
-function textCell(data: string): EditableGridCell {
-  return { kind: GridCellKind.Text, data, displayData: data, allowOverlay: true };
 }
 
 describe("toGridCell", () => {
@@ -33,24 +29,34 @@ describe("toGridCell", () => {
     });
   });
 
-  it("right-aligns numbers", () => {
-    const cell = toGridCell(42.5, column("number"), options);
+  it("shows that an empty cell of a new row gets the column default", () => {
+    const cell = toGridCell(
+      null,
+      { ...column("number"), hasDefault: true },
+      { ...options, inserted: true },
+    );
 
-    expect(cell).toMatchObject({ displayData: "42.5", contentAlign: "right" });
+    expect(cell).toMatchObject({ displayData: "default" });
   });
 
-  it("shows JSON on one line but keeps the original text for editing", () => {
+  it("right-aligns numbers and keeps them as the text the database sent", () => {
+    const cell = toGridCell("12345678901234567890.10", column("number"), options);
+
+    expect(cell).toMatchObject({ data: "12345678901234567890.10", contentAlign: "right" });
+  });
+
+  it("shows multi-line text on one line but keeps the original for editing", () => {
     const text = '{\n  "source": "web"\n}';
 
     const cell = toGridCell(text, column("json"), options);
 
-    expect(cell).toMatchObject({ displayData: '{"source":"web"}', data: text });
+    expect(cell).toMatchObject({ displayData: '{ "source": "web" }', data: text });
   });
 
-  it("renders booleans as checkboxes", () => {
-    const cell = toGridCell(true, column("boolean"), options);
+  it("shows booleans as text", () => {
+    const cell = toGridCell("true", column("boolean"), options);
 
-    expect(cell).toMatchObject({ kind: GridCellKind.Boolean, data: true });
+    expect(cell).toMatchObject({ displayData: "true" });
   });
 
   it("tints edited cells", () => {
@@ -64,38 +70,37 @@ describe("toGridCell", () => {
 
     expect(cell).toMatchObject({ readonly: true });
   });
+
+  it("makes the cells of a read-only column read-only", () => {
+    const cell = toGridCell("Ada", { ...column("text"), readOnly: true }, options);
+
+    expect(cell).toMatchObject({ readonly: true });
+  });
 });
 
-describe("fromEditedCell", () => {
-  it.each([
-    ["12.50", 12.5],
-    ["-3", -3],
-    ["", null],
-  ])("turns %j in a number column into %j", (text, expected) => {
-    expect(fromEditedCell(textCell(text), column("number"))).toBe(expected);
+describe("fromCellText", () => {
+  it("keeps text as typed", () => {
+    expect(fromCellText(" 12.50 ", column("number"))).toBe(" 12.50 ");
   });
 
-  it("rejects text that is not a number in a number column", () => {
-    expect(fromEditedCell(textCell("abc"), column("number"))).toBeUndefined();
+  it("keeps an empty string in a text column", () => {
+    expect(fromCellText("", column("text"))).toBe("");
   });
 
-  it("keeps text as typed in a text column", () => {
-    expect(fromEditedCell(textCell(" Ada "), column("text"))).toBe(" Ada ");
-  });
-
-  it("reads a cleared checkbox as NULL", () => {
-    const cell: EditableGridCell = { kind: GridCellKind.Boolean, data: null, allowOverlay: false };
-
-    expect(fromEditedCell(cell, column("boolean"))).toBeNull();
-  });
+  it.each(["number", "boolean", "json", "datetime", "uuid"] satisfies ColumnType[])(
+    "reads an empty %s cell as NULL",
+    (type) => {
+      expect(fromCellText("", column(type))).toBeNull();
+    },
+  );
 });
 
 describe("isValidCellText", () => {
   it.each([
-    ["number", "1e3", true],
-    ["number", "1,5", false],
     ["json", '{"a":1}', true],
     ["json", "{a:1}", false],
+    ["json", "", true],
+    ["number", "not checked here", true],
     ["text", "anything", true],
   ] satisfies [ColumnType, string, boolean][])("checks %s input %j", (type, text, expected) => {
     expect(isValidCellText(text, column(type))).toBe(expected);

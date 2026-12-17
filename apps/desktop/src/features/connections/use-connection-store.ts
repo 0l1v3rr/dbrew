@@ -15,6 +15,7 @@ export type ConnectionStore = {
   projects: Project[];
   connections: ReadonlyMap<string, Connection>;
   layout: ConnectionLayout;
+  loaded: boolean;
   setProjects: React.Dispatch<React.SetStateAction<Project[]>>;
   setLayout: React.Dispatch<React.SetStateAction<ConnectionLayout>>;
   addProject: () => Promise<string>;
@@ -56,6 +57,7 @@ export function useConnectionStore(): ConnectionStore {
   const [secretRequest, setSecretRequest] = useState<SecretRequest | null>(null);
   const [hostKeyRequest, setHostKeyRequest] = useState<HostKeyRequest | null>(null);
   const [restoredIds, setRestoredIds] = useState<readonly string[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const queue = useRef(Promise.resolve());
 
   const patch = useCallback((id: string, changes: Partial<Connection>): void => {
@@ -102,6 +104,7 @@ export function useConnectionStore(): ConnectionStore {
         setProjects(workspace.projects);
         setLayout(workspace.layout);
         setConnections(new Map(workspace.connections.map((entry) => [entry.id, entry])));
+        setLoaded(true);
         const ids = await api.connectionsToReconnect();
         if (isActive()) {
           setRestoredIds(ids);
@@ -136,6 +139,7 @@ export function useConnectionStore(): ConnectionStore {
     projects,
     connections,
     layout,
+    loaded,
     setProjects,
     setLayout,
     addProject: async () => {

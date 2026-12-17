@@ -66,3 +66,18 @@ One line per lesson: date, what happened, the rule now. Newest first.
   and the `.pub` file as the key, and the errors ("ConnectFailed", "Could not read key") did not
   say why. With a tunnel the host is looked up on the SSH server: say so next to the field and in
   the error, and translate library errors into what the user should change.
+- 2026-12-17: Table pages select `column::text AS column`, and `ORDER BY column` then sorted the
+  text (10 before 9). In PostgreSQL an output name wins over a column name in ORDER BY: qualify
+  sort columns with the table (`ORDER BY t.column`).
+- 2026-12-17: Writes cast with `format_type(atttypid, NULL)`, which gives `character` for
+  `char(2)` and cut values to one character. Cast to the schema-qualified type name and let the
+  column apply its own length.
+- 2026-12-17: Enter in the filter bar did nothing once a second tab was open: Monaco's
+  `addCommand` is global, so the last mounted input took Enter for all of them. I had tested
+  with one tab only. Test per-tab features with two tabs open; bind editor keys with `addAction`.
+- 2026-12-17: Duplicating a row of `all_types` failed on Save: its `id` is `GENERATED ALWAYS AS
+IDENTITY`, which refuses any value, and we only treated generated columns as read-only. Test
+  writes against the edge-case tables of [test-data.md](test-data.md), not only `shop`.
+- 2026-12-17: The grid looked blurry "sometimes". A canvas that starts at a fractional pixel is
+  resampled by the browser; any resizable panel can cause it. Measure `getBoundingClientRect()`
+  before blaming fonts; see [research.md](research.md#glide-data-grid-notes-2026-12-16).

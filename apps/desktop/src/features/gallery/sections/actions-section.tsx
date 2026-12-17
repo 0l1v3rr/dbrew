@@ -4,6 +4,8 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   DownloadIcon,
+  FastForwardIcon,
+  GaugeIcon,
   PlayIcon,
   PlusIcon,
   RefreshCwIcon,
@@ -116,18 +118,23 @@ export function ActionsSection(): React.JSX.Element {
                 <DropdownMenuContent align="end">
                   <DropdownMenuGroup>
                     <DropdownMenuItem>
+                      <PlayIcon />
                       Run Statement
                       <DropdownMenuShortcut>
                         <Shortcut keys={["mod", "enter"]} />
                       </DropdownMenuShortcut>
                     </DropdownMenuItem>
                     <DropdownMenuItem>
+                      <FastForwardIcon />
                       Run Script
                       <DropdownMenuShortcut>
                         <Shortcut keys={["mod", "shift", "enter"]} />
                       </DropdownMenuShortcut>
                     </DropdownMenuItem>
-                    <DropdownMenuItem>Explain Analyze</DropdownMenuItem>
+                    <DropdownMenuItem>
+                      <GaugeIcon />
+                      Explain Analyze
+                    </DropdownMenuItem>
                   </DropdownMenuGroup>
                 </DropdownMenuContent>
               </DropdownMenu>

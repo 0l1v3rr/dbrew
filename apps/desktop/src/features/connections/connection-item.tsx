@@ -86,7 +86,7 @@ export function ConnectionItem({
   const otherProjects = projects.filter((project) => project.id !== groupId);
 
   function openTable(node: SchemaNode): void {
-    if (node.kind === "table") {
+    if (node.kind === "table" || node.kind === "view") {
       onOpenNode(node);
     }
   }
@@ -217,7 +217,7 @@ export function ConnectionItem({
           label={`${name} schema`}
           selectedId={selectedNodeId}
           defaultExpandedIds={schema.length === 1 ? schema.map((node) => node.id) : []}
-          expandOnClick={(node) => node.kind !== "table"}
+          expandOnClick={(node) => node.kind !== "table" && node.kind !== "view"}
           onSelect={openTable}
           onActivate={openTable}
           contextMenu={(node) => (

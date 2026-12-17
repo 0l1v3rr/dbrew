@@ -2,11 +2,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use std::sync::Arc;
+
 use dbrew_core::{
     ColumnKey, Connection, ConnectionConfig, ConnectionSecrets, DataKind, Endpoint, Engine,
-    FieldValue, SchemaNode, SchemaNodeKind, ServerEndpoint,
+    FieldValue, ReadOnlyReason, RowChange, SchemaNode, SchemaNodeKind, ServerEndpoint, TablePage,
+    TableQuery, TableSort,
 };
-use dbrew_drivers::{DriverError, Sessions, connect, test};
+use dbrew_drivers::{Driver, DriverError, Sessions, connect, test};
 
 fn config(port: u16, user: &str, database: &str) -> ConnectionConfig {
     ConnectionConfig {
@@ -190,5 +193,339 @@ async fn keeps_a_session_until_it_is_closed() {
     assert_eq!(
         (while_open, after_close),
         (Ok(3), Err(DriverError::NotConnected("c1".to_owned())))
+    );
+}
+
+async fn driver_of(config: &ConnectionConfig) -> Arc<dyn Driver> {
+    connect(Engine::Postgres, config, &password("dbrew"), None)
+        .await
+        .unwrap()
+}
+
+fn rows(limit: u32) -> TableQuery {
+    TableQuery {
+        columns: None,
+        filter: String::new(),
+        sort: Vec::new(),
+        limit,
+        offset: 0,
+    }
+}
+
+async fn page_of(
+    config: &ConnectionConfig,
+    table: &str,
+    query: &TableQuery,
+) -> Result<TablePage, DriverError> {
+    let driver = driver_of(config).await;
+    let page = driver.table_page(table, query).await;
+    driver.close().await;
+    page
+}
+
+fn cells(page: &TablePage) -> Vec<Vec<Option<&str>>> {
+    page.rows
+        .iter()
+        .map(|row| row.values.iter().map(Option::as_deref).collect())
+        .collect()
+}
+
+fn texts(entries: &[(&str, Option<&str>)]) -> BTreeMap<String, Option<String>> {
+    entries
+        .iter()
+        .map(|(name, value)| ((*name).to_owned(), value.map(str::to_owned)))
+        .collect()
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn loads_the_first_rows_of_a_table_in_key_order() {
+    let page = page_of(&shop(), "public.page_views", &rows(3))
+        .await
+        .unwrap();
+
+    let keys: Vec<_> = page.rows.iter().map(|row| row.key.join(",")).collect();
+    assert_eq!(
+        (keys, page.has_more, page.estimated_rows, page.read_only),
+        (
+            vec!["1".to_owned(), "2".to_owned(), "3".to_owned()],
+            true,
+            Some(100_000.0),
+            None
+        )
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn describes_the_columns_of_a_table() {
+    let page = page_of(&shop(), "public.customers", &rows(1))
+        .await
+        .unwrap();
+
+    let id = &page.columns[0];
+    let country = &page.columns[3];
+    assert_eq!(
+        (
+            id.name.as_str(),
+            id.primary_key,
+            id.has_default,
+            id.kind,
+            country.data_type.as_str(),
+            country.nullable
+        ),
+        ("id", true, true, DataKind::Number, "character(2)", true)
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn treats_an_identity_that_is_generated_always_as_read_only() {
+    let page = page_of(&shop(), "public.all_types", &rows(1))
+        .await
+        .unwrap();
+
+    let id = &page.columns[0];
+    assert_eq!((id.generated, id.has_default), (true, true));
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn marks_foreign_key_columns() {
+    let page = page_of(&shop(), "public.orders", &rows(1)).await.unwrap();
+
+    let foreign: Vec<&str> = page
+        .columns
+        .iter()
+        .filter(|column| column.foreign_key)
+        .map(|column| column.name.as_str())
+        .collect();
+    assert_eq!(foreign, ["customer_id"]);
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn filters_sorts_and_reads_only_the_asked_columns() {
+    let query = TableQuery {
+        columns: Some(vec!["email".to_owned()]),
+        filter: "id <= 3 AND email LIKE 'customer%'".to_owned(),
+        sort: vec![TableSort {
+            column: "id".to_owned(),
+            descending: true,
+        }],
+        ..rows(2)
+    };
+
+    let page = page_of(&shop(), "public.customers", &query).await.unwrap();
+
+    assert_eq!(
+        (cells(&page), page.rows[0].key.clone(), page.has_more),
+        (
+            vec![
+                vec![Some("customer3@example.com")],
+                vec![Some("customer2@example.com")]
+            ],
+            vec!["3".to_owned()],
+            true
+        )
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn opens_a_table_with_an_awkward_name() {
+    let page = page_of(&shop(), "public.\"Weird Names\"", &rows(5)).await;
+
+    assert!(page.is_ok(), "{page:?}");
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn reports_a_filter_the_server_does_not_understand() {
+    let query = TableQuery {
+        filter: "no_such_column = 1".to_owned(),
+        ..rows(5)
+    };
+
+    let error = page_of(&shop(), "public.customers", &query)
+        .await
+        .unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "column \"no_such_column\" does not exist"
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn refuses_a_filter_with_a_second_statement() {
+    let query = TableQuery {
+        filter: "id = 1; DELETE FROM customers".to_owned(),
+        ..rows(5)
+    };
+
+    let error = page_of(&shop(), "public.customers", &query)
+        .await
+        .unwrap_err();
+
+    assert!(matches!(error, DriverError::InvalidFilter(_)), "{error:?}");
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn a_filter_cannot_write() {
+    let query = TableQuery {
+        filter: "nextval('invoice_number_seq') > 0".to_owned(),
+        ..rows(5)
+    };
+
+    let error = page_of(&shop(), "public.customers", &query)
+        .await
+        .unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "cannot execute nextval() in a read-only transaction"
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn reports_a_table_that_does_not_exist() {
+    let error = page_of(&shop(), "public.missing", &rows(5))
+        .await
+        .unwrap_err();
+
+    assert_eq!(
+        error,
+        DriverError::UnknownTable("public.missing".to_owned())
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn says_why_rows_cannot_be_edited() {
+    let read_only = config(54320, "dbrew_readonly", "shop");
+
+    let reasons = [
+        page_of(&shop(), "reporting.customer_revenue", &rows(1)).await,
+        page_of(&shop(), "public.audit_log", &rows(1)).await,
+        page_of(&read_only, "public.customers", &rows(1)).await,
+    ]
+    .map(|page| page.unwrap().read_only);
+
+    assert_eq!(
+        reasons,
+        [
+            Some(ReadOnlyReason::View),
+            Some(ReadOnlyReason::NoPrimaryKey),
+            Some(ReadOnlyReason::NoPermission)
+        ]
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn inserts_updates_and_deletes_a_row() {
+    let driver = driver_of(&shop()).await;
+    let table = "public.customers";
+    let mine = |email: &str| TableQuery {
+        columns: Some(vec!["full_name".to_owned(), "country".to_owned()]),
+        filter: format!("email = '{email}'"),
+        ..rows(5)
+    };
+    let email = "driver-test@example.com";
+
+    let insert = RowChange::Insert {
+        values: texts(&[("email", Some(email)), ("full_name", Some("O'Brien"))]),
+    };
+    driver.apply_changes(table, &[insert]).await.unwrap();
+    let inserted = driver.table_page(table, &mine(email)).await.unwrap();
+    let key = inserted.rows[0].key.clone();
+    let update = RowChange::Update {
+        key: key.clone(),
+        values: texts(&[("full_name", Some("Updated")), ("country", Some("HU"))]),
+    };
+    driver.apply_changes(table, &[update]).await.unwrap();
+    let updated = driver.table_page(table, &mine(email)).await.unwrap();
+    let delete = RowChange::Delete { key };
+    driver.apply_changes(table, &[delete]).await.unwrap();
+    let deleted = driver.table_page(table, &mine(email)).await.unwrap();
+    driver.close().await;
+
+    assert_eq!(
+        (cells(&inserted), cells(&updated), deleted.rows.len()),
+        (
+            vec![vec![Some("O'Brien"), None]],
+            vec![vec![Some("Updated"), Some("HU")]],
+            0
+        )
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn saves_nothing_when_one_change_fails() {
+    let driver = driver_of(&shop()).await;
+    let table = "public.customers";
+    let first = TableQuery {
+        columns: Some(vec!["full_name".to_owned()]),
+        filter: "id = 1".to_owned(),
+        ..rows(1)
+    };
+    let before = driver.table_page(table, &first).await.unwrap();
+
+    let changes = [
+        RowChange::Update {
+            key: vec!["1".to_owned()],
+            values: texts(&[("full_name", Some("Should Not Stay"))]),
+        },
+        RowChange::Delete {
+            key: vec!["-1".to_owned()],
+        },
+    ];
+    let error = driver.apply_changes(table, &changes).await.unwrap_err();
+    let after = driver.table_page(table, &first).await.unwrap();
+    driver.close().await;
+
+    assert_eq!(
+        (error, cells(&after)),
+        (DriverError::RowNotFound, cells(&before))
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn reports_a_value_the_column_does_not_take() {
+    let driver = driver_of(&shop()).await;
+    let change = RowChange::Update {
+        key: vec!["1".to_owned()],
+        values: texts(&[("country", Some("HUN"))]),
+    };
+
+    let error = driver
+        .apply_changes("public.customers", &[change])
+        .await
+        .unwrap_err();
+    driver.close().await;
+
+    assert_eq!(error.to_string(), "value too long for type character(2)");
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn reads_a_value_of_every_type_as_text() {
+    let query = TableQuery {
+        filter: "label = 'typical'".to_owned(),
+        ..rows(1)
+    };
+
+    let page = page_of(&shop(), "public.all_types", &query).await.unwrap();
+
+    let values = &page.rows[0].values;
+    assert!(
+        values.len() == page.columns.len() && values.iter().all(Option::is_some),
+        "{values:?}"
     );
 }

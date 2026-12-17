@@ -61,9 +61,12 @@ export function TreeViewItem({
         />
       </span>
       {Icon && <Icon className="size-4 shrink-0 text-muted-foreground" />}
-      <span className="truncate">{node.label}</span>
+      <span className={cn("min-w-0 truncate", node.detail && "text-[13px]")}>{node.label}</span>
       {node.detail && (
-        <span className="ml-auto shrink-0 pl-2 font-mono text-xs text-muted-foreground">
+        <span
+          title={node.detail}
+          className="ml-auto max-w-1/2 min-w-8 shrink-[100] truncate pl-2 font-mono text-[11px] text-muted-foreground"
+        >
           {node.detail}
         </span>
       )}

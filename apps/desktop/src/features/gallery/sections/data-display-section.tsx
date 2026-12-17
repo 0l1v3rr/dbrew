@@ -1,4 +1,6 @@
-import { ClockIcon, FileCodeIcon, KeyRoundIcon, LinkIcon } from "lucide-react";
+import { ClockIcon, FileCodeIcon } from "lucide-react";
+import { ForeignKeyIcon } from "@/components/foreign-key-icon.tsx";
+import { PrimaryKeyIcon } from "@/components/primary-key-icon.tsx";
 import { ConnectionSummary } from "@/components/connection-summary.tsx";
 import {
   Accordion,
@@ -104,10 +106,10 @@ export function DataDisplaySection(): React.JSX.Element {
                 <TableCell className="pl-5">
                   <span className="flex items-center gap-2">
                     {row.key === "pk" && (
-                      <KeyRoundIcon className="size-3.5 text-warning" aria-label="Primary key" />
+                      <PrimaryKeyIcon className="size-3.5" aria-label="Primary key" />
                     )}
                     {row.key === "fk" && (
-                      <LinkIcon className="size-3.5 text-primary" aria-label="Foreign key" />
+                      <ForeignKeyIcon className="size-3.5" aria-label="Foreign key" />
                     )}
                     {row.column}
                   </span>

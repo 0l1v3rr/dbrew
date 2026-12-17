@@ -1,9 +1,4 @@
-import {
-  GridCellKind,
-  type EditableGridCell,
-  type GridCell,
-  type Theme,
-} from "@glideapps/glide-data-grid";
+import { GridCellKind, type GridCell, type Theme } from "@glideapps/glide-data-grid";
 import type { CellValue, DataGridColumn } from "@/components/data-grid/types.ts";
 
 export type CellStyles = {
@@ -14,10 +9,12 @@ export type CellStyles = {
 export type CellOptions = {
   editable: boolean;
   edited: boolean;
+  inserted: boolean;
   styles: CellStyles;
 };
 
-const numericPattern = /^-?\d+(\.\d+)?([eE][-+]?\d+)?$/;
+const maxDisplayLength = 300;
+const lineBreaks = /\s*[\r\n]+\s*/g;
 
 export function formatJson(text: string, indent?: number): string {
   try {
@@ -28,16 +25,12 @@ export function formatJson(text: string, indent?: number): string {
   }
 }
 
-export function displayValue(value: CellValue, column: DataGridColumn): string {
+export function displayValue(value: CellValue, column: DataGridColumn, inserted: boolean): string {
   if (value === null) {
-    return "NULL";
+    return inserted && column.hasDefault ? "default" : "NULL";
   }
 
-  if (column.type === "json" && typeof value === "string") {
-    return formatJson(value);
-  }
-
-  return String(value);
+  return value.slice(0, maxDisplayLength).replace(lineBreaks, " ");
 }
 
 export function toGridCell(
@@ -45,71 +38,33 @@ export function toGridCell(
   column: DataGridColumn,
   options: CellOptions,
 ): GridCell {
-  const themeOverride = {
-    ...(value === null ? options.styles.null : undefined),
-    ...(options.edited ? options.styles.edited : undefined),
-  };
-
-  if (column.type === "boolean") {
-    return {
-      kind: GridCellKind.Boolean,
-      data: typeof value === "boolean" ? value : null,
-      allowOverlay: false,
-      readonly: !options.editable,
-      themeOverride,
-    };
-  }
-
   return {
     kind: GridCellKind.Text,
-    data: value === null ? "" : String(value),
-    displayData: displayValue(value, column),
+    data: value ?? "",
+    displayData: displayValue(value, column, options.inserted),
     allowOverlay: true,
-    readonly: !options.editable,
+    readonly: !options.editable || column.readOnly === true,
     contentAlign: column.type === "number" ? "right" : undefined,
-    themeOverride,
+    themeOverride: {
+      ...(value === null ? options.styles.null : undefined),
+      ...(options.edited ? options.styles.edited : undefined),
+    },
   };
 }
 
 export function isValidCellText(text: string, column: DataGridColumn): boolean {
-  if (column.type === "number") {
-    return text.trim() === "" || numericPattern.test(text.trim());
+  if (column.type !== "json" || text === "") {
+    return true;
   }
 
-  if (column.type === "json") {
-    try {
-      JSON.parse(text);
-      return true;
-    } catch {
-      return false;
-    }
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
   }
-
-  return true;
 }
 
-export function fromEditedCell(
-  cell: EditableGridCell,
-  column: DataGridColumn,
-): CellValue | undefined {
-  switch (cell.kind) {
-    case GridCellKind.Boolean:
-      return typeof cell.data === "boolean" ? cell.data : null;
-    case GridCellKind.Text:
-      if (column.type === "number") {
-        const text = cell.data.trim();
-        if (text === "") {
-          return null;
-        }
-        return numericPattern.test(text) ? Number(text) : undefined;
-      }
-      return cell.data;
-    case GridCellKind.Number:
-      return cell.data ?? null;
-    case GridCellKind.Image:
-    case GridCellKind.Markdown:
-    case GridCellKind.Uri:
-    case GridCellKind.Custom:
-      return undefined;
-  }
+export function fromCellText(text: string, column: DataGridColumn): CellValue {
+  return text === "" && column.type !== "text" ? null : text;
 }

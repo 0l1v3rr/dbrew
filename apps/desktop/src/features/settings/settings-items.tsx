@@ -1,8 +1,10 @@
 import { InfoIcon, PaletteIcon, SlidersHorizontalIcon } from "lucide-react";
 import { Switch } from "@/components/ui/switch.tsx";
 import { ColorSchemePicker } from "@/features/settings/color-scheme-picker.tsx";
-import { OptionSelect } from "@/features/settings/option-select.tsx";
+import { PreferenceSelect } from "@/features/settings/preference-select.tsx";
+import { rowLimits } from "@/features/settings/preferences-store.ts";
 import { ReconnectSwitch } from "@/features/settings/reconnect-switch.tsx";
+import { RestoreTabsSwitch } from "@/features/settings/restore-tabs-switch.tsx";
 
 export type SettingsPageId = "general" | "appearance" | "about" | `project:${string}`;
 
@@ -27,7 +29,7 @@ export const settingsItems: SettingsItem[] = [
     section: "Startup",
     title: "Restore Tabs",
     description: "Reopen the tabs of your last session when DBrew starts.",
-    control: <Switch defaultChecked aria-label="Restore tabs" />,
+    control: <RestoreTabsSwitch />,
   },
   {
     page: "general",
@@ -41,12 +43,15 @@ export const settingsItems: SettingsItem[] = [
     page: "general",
     section: "Data",
     title: "Row Limit",
-    description: "Rows loaded at once in tables and query results.",
+    description: "Rows a table loads at once. Each tab can change it for itself.",
     control: (
-      <OptionSelect
+      <PreferenceSelect
+        name="rowLimit"
         label="Row limit"
-        defaultValue="500"
-        options={["100", "500", "1000", "5000"].map((value) => ({ label: value, value }))}
+        options={rowLimits.map((limit) => ({
+          label: limit.toLocaleString(),
+          value: String(limit),
+        }))}
       />
     ),
   },
@@ -76,11 +81,11 @@ export const settingsItems: SettingsItem[] = [
     page: "appearance",
     section: "Editor",
     title: "Font Size",
-    description: "Text size in the SQL editor and the data grid.",
+    description: "Text size in the data grid and its filter.",
     control: (
-      <OptionSelect
+      <PreferenceSelect
+        name="fontSize"
         label="Font size"
-        defaultValue="13"
         options={["12", "13", "14", "15", "16"].map((value) => ({ label: `${value} px`, value }))}
       />
     ),

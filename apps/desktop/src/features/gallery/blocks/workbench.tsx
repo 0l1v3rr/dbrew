@@ -4,7 +4,7 @@ import { ConnectionSummary } from "@/components/connection-summary.tsx";
 import { DataGrid } from "@/components/data-grid/data-grid.tsx";
 import { usePendingChanges } from "@/components/data-grid/use-pending-changes.ts";
 import { EnvironmentBadge } from "@/components/environment-badge.tsx";
-import { ProductionBanner } from "@/components/production-banner.tsx";
+import { ProductionBadge } from "@/components/production-badge.tsx";
 import { Shortcut } from "@/components/shortcut.tsx";
 import { SqlEditor, type SqlEditorHandle } from "@/components/sql-editor/sql-editor.tsx";
 import { StatusBar } from "@/components/status-bar.tsx";
@@ -102,7 +102,6 @@ export function Workbench(): React.JSX.Element {
         />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        {production && <ProductionBanner />}
         <WorkspaceTabs
           tabs={tabs.tabs}
           activeId={tabs.activeId}
@@ -180,6 +179,7 @@ export function Workbench(): React.JSX.Element {
             Connected
           </span>
           <span>PostgreSQL 17.2</span>
+          {production && <ProductionBadge />}
           <span className="ml-auto">{rows.length.toLocaleString()} rows</span>
           {pending.count > 0 && <span className="text-warning">{pending.count} pending</span>}
         </StatusBar>

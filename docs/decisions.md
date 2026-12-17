@@ -195,7 +195,7 @@ driver, PostgreSQL, on 2026-12-17.
 - **Schema tree.** A driver returns `SchemaNode { id, label, kind, detail, children }`. `kind` is
   a closed set (schema, folder, table, view, function, column with a `DataKind` and a key); the
   driver picks the shape, so the UI draws any engine's tree without knowing the engine. Node ids
-  are the engine's own quoted names (`public.orders`) and are not stored anywhere.
+  are the engine's own quoted names (`public.orders`); only the saved tabs store them (D-037).
 - **Connecting.** One plain connection first, so a refused port or a wrong password fails at once
   with the real message, then a lazy pool (max 4). 10 s timeout. TLS with rustls, `sslmode=prefer`
   and no `.pgpass` or `PG*` environment variables: only what the user typed counts. TLS settings
@@ -242,6 +242,63 @@ item in the New Connection menu, each with a Coming Soon badge, so users see wha
 `dbrew_drivers::connect` refuses such an engine before it opens a tunnel. Saved connections of
 such an engine can still be edited. Only PostgreSQL is selectable today; MariaDB is listed as its
 own engine (same fields as MySQL, port 3306). Oliver asked for this on 2026-12-17.
+
+**D-035: Table data is text end to end.** Set with the table view on 2026-12-17.
+
+- **Reading.** `Driver::table_page(table, TableQuery)` returns every value as the text the engine
+  shows for it (PostgreSQL: `column::text`), plus the row's primary key values. The grid shows
+  and edits text only: no checkboxes, no number parsing in the UI. A new engine type needs no UI
+  work.
+- **Writing.** `Driver::apply_changes(table, [RowChange])` binds the text and lets the engine cast
+  it to the column's type (PostgreSQL: `$1::schema.type`), all in one transaction. A row is found
+  by its whole primary key; when an update or delete matches no row, nothing is saved
+  (`RowNotFound`). An insert sends only the values that are set, so defaults apply.
+- **Empty means NULL** for every column that is not text; a text column keeps the empty string and
+  has Set NULL in the cell menu. JSON is checked in the editor; everything else is the database's
+  job, and its message is shown.
+- **Editable** only when the relation is a table, has a primary key and the user may INSERT,
+  UPDATE and DELETE. Otherwise the page says why (`ReadOnlyReason`) and the UI disables every edit
+  action. A generated column and an identity that is `GENERATED ALWAYS` are read-only columns
+  (`generated`); the database fills them.
+- **Order.** Without a chosen sort a page is ordered by the primary key, so paging is stable.
+- **Row count** is the engine's estimate (PostgreSQL: `pg_class.reltuples`), shown with `~`. An
+  exact count is never run unasked: it can take minutes on a large table.
+
+**D-036: The row filter is raw SQL, checked and run read-only.** The filter bar takes what comes
+after `WHERE`, because users know SQL and a filter builder is slower. The driver refuses a filter
+that is more than one condition (a semicolon, a comment, unbalanced parentheses or quotes; the
+check knows strings, quoted names and dollar quoting) and wraps the rest in parentheses. A page
+is read in a read-only transaction, so even a filter that calls a function cannot write. The
+filter input is Monaco with the generic `sql` language and the table's columns as completions, so
+the UI knows no engine. Set on 2026-12-17.
+
+**D-037: Preferences and open tabs live in the settings table.** `preferences` is one JSON value
+(`restoreTabs`, `rowLimit`, `fontSize`); a missing field gets its default, so adding one needs no
+migration. `tabs` holds the open table tabs (connection id, node id, title) and the active one.
+With Restore Tabs off, startup opens no tabs. A tab whose connection is gone is dropped. The row
+limit of a tab starts from the setting and is changed per tab without touching the setting. Set
+on 2026-12-17.
+
+**D-038: Grid interaction.** Oliver's spec of 2026-12-17.
+
+- **Selecting.** A click on a column header selects the column; sorting is in the header's menu
+  and the Sort button (several columns, numbered arrows). Rows are selected with the row number
+  column (checkbox, tinted row); Duplicate and Delete act on those rows, not on a cell range.
+- **Menus.** Cell: Copy, Paste, Set NULL, Filter by This Value. Header: sort, Copy Column Name,
+  Copy Values, Pin, Hide. Row number: Copy, Duplicate, Delete or Restore. A right-click selects
+  what it hits first.
+- **Pending changes.** Edits, added and duplicated rows wait for Save (`Cmd/Ctrl+S`) and survive
+  a reload, a new filter, sort or page. A duplicate goes right below the selection and leaves out
+  generated columns and a primary key that has a default.
+- **Delete Rows** asks with `ConfirmDeleteDialog` and deletes at once, not as a pending change.
+  Rows that were never saved are just removed.
+- **Columns and Sort** are popovers with Apply: nothing reloads until Apply. The primary key is
+  pinned by default. Columns drag only up and down; Sort picks a column with a combobox.
+- **Keys** have their own colors (`primary-key` gold, `foreign-key` teal), used wherever a key
+  is shown. `TableColumn` says whether a column is part of a foreign key. Oliver asked for this
+  on 2026-12-17.
+- **Clipboard.** The grid handles copy, cut and paste itself (tab-separated text, NULL as empty),
+  because Glide's own handling needs the canvas focused and breaks behind a menu.
 
 ## Proposed
 

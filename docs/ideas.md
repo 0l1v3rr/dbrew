@@ -27,6 +27,23 @@ Format: `- **Name:** one sentence. (date, who)`
 - **Saved SSH tunnels:** name a bastion once (in Settings or a project) and pick it in the SSH tab,
   for several databases behind one server. Until then each connection has its own settings
   (D-033). (2026-12-17, Oliver)
+- **SQL preview before Save:** show the statements the pending changes will run, with the
+  `SqlDiffViewer`. (2026-12-17, Claude)
+- **Confirm on production:** Save and Delete on a prod connection ask first and show the SQL.
+  (2026-12-17, Claude)
+- **Exact row count:** click the `~1,234` estimate to run `count(*)` for the current filter.
+  (2026-12-17, Claude)
+- **Unsaved tabs:** a dot on a tab with pending changes and a question before closing it or
+  quitting. (2026-12-17, Claude)
+- **Typed cell editors:** date picker, boolean and enum selects, a JSON editor in the cell
+  inspector. Today everything is text (D-035). (2026-12-17, Claude)
+- **Filter history:** the last filters per table with arrow up, and saved filters per project.
+  (2026-12-17, Claude)
+- **Export and copy as:** the current rows or selection as CSV, JSON or INSERT statements.
+  (2026-12-17, Claude)
+- **Table view extras:** column statistics for a selection (sum, average, distinct) in the bottom
+  bar, auto refresh every N seconds, remember columns and sort per table, a Structure tab next to
+  Data. (2026-12-17, Claude)
 - **SSH extras:** read `~/.ssh/known_hosts` and `~/.ssh/config`, jump hosts, the SSH agent on
   Windows, one SSH session shared by the connections of a bastion, a list of trusted servers to
   review and forget. (2026-12-17, Claude)

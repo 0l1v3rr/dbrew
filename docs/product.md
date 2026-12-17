@@ -50,13 +50,15 @@ use AI coding tools such as Claude Code.
 
 - Schema tree: databases, schemas, tables, views, columns, indexes, foreign keys.
 - Table structure view.
-- Data view with sorting, filtering and paging.
+- Data view with sorting, filtering and paging: a raw SQL filter (what comes after WHERE), sort
+  by several columns, hide, reorder and pin columns, a row limit per tab.
 
 ### Data Grid
 
 - Spreadsheet-like, as good as AG Grid: in-place editing, multi-row editing, range selection,
   copy and paste (also to and from spreadsheets).
-- Create, update and delete rows.
+- Create, update, duplicate and delete rows. Values are edited as text (D-035).
+- A view, a table without a primary key or a read-only database user is shown read-only.
 
 ### Safe Changes
 

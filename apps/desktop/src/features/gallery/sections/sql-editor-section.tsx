@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { EnvironmentBadge } from "@/components/environment-badge.tsx";
 import { Shortcut } from "@/components/shortcut.tsx";
 import { CodeViewer } from "@/components/sql-editor/code-viewer.tsx";
+import { SqlFilterInput } from "@/components/sql-editor/sql-filter-input.tsx";
 import type { SqlTable } from "@/components/sql-editor/sql-completions.ts";
 import { SqlDiffViewer } from "@/components/sql-editor/sql-diff-viewer.tsx";
 import {
@@ -121,6 +122,39 @@ const tableAfter = `CREATE TABLE orders (
   created_at timestamptz NOT NULL DEFAULT now()
 );`;
 
+const filterColumns = [
+  { name: "id", insertText: "id", detail: "bigint" },
+  { name: "status", insertText: "status", detail: "text" },
+  { name: "total", insertText: "total", detail: "numeric(10,2)" },
+  { name: "created_at", insertText: "created_at", detail: "timestamptz" },
+];
+
+function FilterInputExample(): React.JSX.Element {
+  const [filter, setFilter] = useState("");
+  const [applied, setApplied] = useState("");
+
+  return (
+    <div className="flex flex-col">
+      <div className="flex h-9 items-center gap-2 border-b pl-3">
+        <span className="font-mono text-xs font-medium text-muted-foreground">WHERE</span>
+        <SqlFilterInput
+          className="flex-1"
+          aria-label="Filter rows"
+          placeholder="id = 12 AND status = 'paid'"
+          height={35}
+          value={filter}
+          columns={filterColumns}
+          onChange={setFilter}
+          onSubmit={setApplied}
+        />
+      </div>
+      <div className="truncate px-3 py-1.5 font-mono text-xs text-muted-foreground">
+        {applied === "" ? "No filter applied" : `Applied: ${applied}`}
+      </div>
+    </div>
+  );
+}
+
 function QueryEditorExample(): React.JSX.Element {
   const editorRef = useRef<SqlEditorHandle>(null);
   const [dialect, setDialect] = useState<SqlLanguage>("pgsql");
@@ -217,6 +251,13 @@ export function SqlEditorSection(): React.JSX.Element {
         className="overflow-hidden p-0"
       >
         <QueryEditorExample />
+      </GalleryExample>
+      <GalleryExample
+        title="Filter Input"
+        description="SqlFilterInput: one line of SQL for a WHERE condition. Completes column names, Enter applies."
+        className="overflow-hidden p-0"
+      >
+        <FilterInputExample />
       </GalleryExample>
       <div className="grid gap-6 lg:grid-cols-2">
         <GalleryExample

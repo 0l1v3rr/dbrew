@@ -2,13 +2,16 @@ use std::collections::HashMap;
 
 use async_trait::async_trait;
 use dbrew_core::{
-    ColumnKey, ConnectionConfig, ConnectionSecrets, DataKind, Endpoint, SchemaNode, SchemaNodeKind,
-    ServerEndpoint,
+    ColumnKey, ConnectionConfig, ConnectionSecrets, DataKind, Endpoint, RowChange, SchemaNode,
+    SchemaNodeKind, ServerEndpoint, TablePage, TableQuery,
 };
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions, PgSslMode};
 use sqlx::{ConnectOptions, Connection, PgPool};
 
 use crate::{CONNECT_TIMEOUT, Driver, DriverError};
+
+mod condition;
+mod table;
 
 macro_rules! user_schemas {
     () => {
@@ -177,6 +180,14 @@ impl Driver for Postgres {
         let columns = sqlx::query_as(COLUMNS).fetch_all(&self.pool).await?;
         let functions = sqlx::query_as(FUNCTIONS).fetch_all(&self.pool).await?;
         Ok(tree(schemas, relations, columns, functions))
+    }
+
+    async fn table_page(&self, table: &str, query: &TableQuery) -> Result<TablePage, DriverError> {
+        table::page(&self.pool, table, query).await
+    }
+
+    async fn apply_changes(&self, table: &str, changes: &[RowChange]) -> Result<(), DriverError> {
+        table::apply(&self.pool, table, changes).await
     }
 
     async fn close(&self) {

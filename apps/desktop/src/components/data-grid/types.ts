@@ -1,6 +1,6 @@
 export type ColumnType = "text" | "number" | "boolean" | "json" | "datetime" | "uuid";
 
-export type CellValue = string | number | boolean | null;
+export type CellValue = string | null;
 
 export type DataGridColumn = {
   id: string;
@@ -8,11 +8,18 @@ export type DataGridColumn = {
   type: ColumnType;
   width?: number;
   primaryKey?: boolean;
+  foreignKey?: boolean;
+  readOnly?: boolean;
+  hasDefault?: boolean;
 };
 
 export type DataRow = {
   key: string;
   values: Readonly<Record<string, CellValue>>;
+};
+
+export type InsertedRow = DataRow & {
+  after?: string;
 };
 
 export type CellEdit = {
@@ -22,13 +29,21 @@ export type CellEdit = {
   original: CellValue;
 };
 
-export type SortState = {
+export type SortEntry = {
   columnId: string;
   direction: "asc" | "desc";
-} | null;
+};
+
+export type SortState = readonly SortEntry[];
+
+export type DataGridCell = {
+  row: DataRow;
+  column: DataGridColumn;
+  value: CellValue;
+};
 
 export type DataGridSelection = {
-  cell: { row: DataRow; column: DataGridColumn; value: CellValue } | null;
+  cell: DataGridCell | null;
   cellCount: number;
   rowKeys: readonly string[];
 };

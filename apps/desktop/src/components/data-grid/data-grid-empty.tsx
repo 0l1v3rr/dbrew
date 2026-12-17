@@ -9,13 +9,17 @@ import {
 } from "@/components/ui/empty.tsx";
 
 export type DataGridEmptyProps = {
+  top: number;
   message: string;
   action?: React.ReactNode;
 };
 
-export function DataGridEmpty({ message, action }: DataGridEmptyProps): React.JSX.Element {
+export function DataGridEmpty({ top, message, action }: DataGridEmptyProps): React.JSX.Element {
   return (
-    <Empty className="pointer-events-none absolute inset-x-0 top-8 bottom-0 gap-3 rounded-none border-none bg-background p-4">
+    <Empty
+      style={{ top }}
+      className="pointer-events-none absolute inset-x-0 bottom-0 gap-3 rounded-none border-none bg-background p-4"
+    >
       <EmptyHeader className="gap-1">
         <EmptyMedia variant="icon" className="mb-1 size-9 text-muted-foreground">
           <SearchXIcon />

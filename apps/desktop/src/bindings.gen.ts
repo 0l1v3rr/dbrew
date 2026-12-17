@@ -25,11 +25,17 @@ export const commands = {
 	openConnection: (id: string, secrets: ConnectionSecrets | null, trustedHostKey: string | null, options?: InvokeOptions) => __TAURI_INVOKE<OpenOutcome_Serialize>("open_connection", { id, secrets, trustedHostKey }, options),
 	closeConnection: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("close_connection", { id }, options),
 	loadSchema: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<SchemaNode_Serialize[]>("load_schema", { id }, options),
+	loadTable: (id: string, table: string, query: TableQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TablePage_Serialize>("load_table", { id, table, query }, options),
+	saveTable: (id: string, table: string, changes: RowChange[], options?: InvokeOptions) => __TAURI_INVOKE<null>("save_table", { id, table, changes }, options),
 	connectionsToReconnect: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("connections_to_reconnect", undefined, options),
 	getTheme: (options?: InvokeOptions) => __TAURI_INVOKE<Theme>("get_theme", undefined, options),
 	setTheme: (theme: Theme, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_theme", { theme }, options),
 	getReconnect: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("get_reconnect", undefined, options),
 	setReconnect: (reconnect: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_reconnect", { reconnect }, options),
+	getPreferences: (options?: InvokeOptions) => __TAURI_INVOKE<Preferences_Serialize>("get_preferences", undefined, options),
+	setPreferences: (preferences: Preferences_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_preferences", { preferences }, options),
+	tabsToRestore: (options?: InvokeOptions) => __TAURI_INVOKE<SavedTabs_Serialize>("tabs_to_restore", undefined, options),
+	setTabs: (tabs: SavedTabs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_tabs", { tabs }, options),
 };
 
 /** Built-in Tauri events */
@@ -276,6 +282,32 @@ export type OpenOutcome_Serialize = { status: "connected" } |
 /**  Ask whether to trust the SSH server, then open it again with the fingerprint. */
 { status: "hostKeyNeeded"; hostKey: HostKey };
 
+/**
+ *  The settings that are plain values. A field that is missing in the stored JSON gets its
+ *  default, so new fields can be added freely.
+ */
+export type Preferences = Preferences_Serialize | Preferences_Deserialize;
+
+/**
+ *  The settings that are plain values. A field that is missing in the stored JSON gets its
+ *  default, so new fields can be added freely.
+ */
+export type Preferences_Deserialize = {
+	restoreTabs?: boolean,
+	rowLimit?: number,
+	fontSize?: number,
+};
+
+/**
+ *  The settings that are plain values. A field that is missing in the stored JSON gets its
+ *  default, so new fields can be added freely.
+ */
+export type Preferences_Serialize = {
+	restoreTabs: boolean,
+	rowLimit: number,
+	fontSize: number,
+};
+
 export type Project = Project_Serialize | Project_Deserialize;
 
 export type Project_Deserialize = {
@@ -290,6 +322,34 @@ export type Project_Serialize = {
 	name: string,
 	url: string | null,
 	icon: string | null,
+};
+
+export type ReadOnlyReason = "view" | "noPrimaryKey" | "noPermission";
+
+/**
+ *  One change to a table. Values are text, like the ones a page returns; a column that is left
+ *  out of an insert gets its default.
+ */
+export type RowChange = { kind: "insert"; values: { [key in string]: string | null } } | { kind: "update"; key: string[]; values: { [key in string]: string | null } } | { kind: "delete"; key: string[] };
+
+/**  A table tab of the main panel, kept so the next start can open it again. */
+export type SavedTab = {
+	id: string,
+	title: string,
+	connectionId: string,
+	nodeId: string,
+};
+
+export type SavedTabs = SavedTabs_Serialize | SavedTabs_Deserialize;
+
+export type SavedTabs_Deserialize = {
+	tabs: SavedTab[],
+	activeId?: string | null,
+};
+
+export type SavedTabs_Serialize = {
+	tabs: SavedTab[],
+	activeId: string | null,
 };
 
 /**  One node of a connection's schema tree, as every driver reports it. */
@@ -342,6 +402,91 @@ export type SshTunnel = {
 	port: number,
 	username: string,
 	auth: SshAuth,
+};
+
+/**
+ *  A column of a table as the data view needs it. `ident` is the name quoted for the engine,
+ *  ready to be typed into a filter.
+ */
+export type TableColumn = {
+	name: string,
+	ident: string,
+	dataType: string,
+	kind: DataKind,
+	primaryKey: boolean,
+	foreignKey: boolean,
+	nullable: boolean,
+	hasDefault: boolean,
+	/**
+	 *  The database always computes the value (a generated column or an identity that is
+	 *  `GENERATED ALWAYS`), so it cannot be written.
+	 */
+	generated: boolean,
+};
+
+/**  `columns` are all columns of the table; the values of a row follow the columns of the query. */
+export type TablePage = TablePage_Serialize | TablePage_Deserialize;
+
+/**  `columns` are all columns of the table; the values of a row follow the columns of the query. */
+export type TablePage_Deserialize = {
+	columns: TableColumn[],
+	rows: TableRow[],
+	hasMore: boolean,
+	estimatedRows?: number | null,
+	readOnly?: ReadOnlyReason | null,
+};
+
+/**  `columns` are all columns of the table; the values of a row follow the columns of the query. */
+export type TablePage_Serialize = {
+	columns: TableColumn[],
+	rows: TableRow[],
+	hasMore: boolean,
+	estimatedRows: number | null,
+	readOnly: ReadOnlyReason | null,
+};
+
+/**
+ *  Which rows of a table to load. `columns` are the columns to read, in order; `None` reads all
+ *  of them. `filter` is a condition as written after `WHERE`, or empty.
+ */
+export type TableQuery = TableQuery_Serialize | TableQuery_Deserialize;
+
+/**
+ *  Which rows of a table to load. `columns` are the columns to read, in order; `None` reads all
+ *  of them. `filter` is a condition as written after `WHERE`, or empty.
+ */
+export type TableQuery_Deserialize = {
+	columns?: string[] | null,
+	filter: string,
+	sort: TableSort[],
+	limit: number,
+	offset: number,
+};
+
+/**
+ *  Which rows of a table to load. `columns` are the columns to read, in order; `None` reads all
+ *  of them. `filter` is a condition as written after `WHERE`, or empty.
+ */
+export type TableQuery_Serialize = {
+	columns: string[] | null,
+	filter: string,
+	sort: TableSort[],
+	limit: number,
+	offset: number,
+};
+
+/**
+ *  One row: every value as the text the engine shows for it. `key` holds the primary key
+ *  values, in the order of the key columns, and is empty for a table without one.
+ */
+export type TableRow = {
+	key: string[],
+	values: (string | null)[],
+};
+
+export type TableSort = {
+	column: string,
+	descending: boolean,
 };
 
 export type TestOutcome = TestOutcome_Serialize | TestOutcome_Deserialize;

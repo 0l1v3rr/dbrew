@@ -3,6 +3,7 @@ pub mod engine;
 pub mod project;
 pub mod schema;
 pub mod settings;
+pub mod table;
 
 pub use connection::{
     Connection, ConnectionConfig, ConnectionInput, ConnectionSecrets, ConnectionTest, Endpoint,
@@ -15,4 +16,7 @@ pub use engine::{
 };
 pub use project::{ConnectionGroup, EmptyProjectName, Project, project_name};
 pub use schema::{ColumnKey, DataKind, SchemaNode, SchemaNodeKind};
-pub use settings::{Theme, UnknownTheme};
+pub use settings::{Preferences, SavedTab, SavedTabs, Theme, UnknownTheme};
+pub use table::{
+    ReadOnlyReason, RowChange, TableColumn, TablePage, TableQuery, TableRow, TableSort,
+};

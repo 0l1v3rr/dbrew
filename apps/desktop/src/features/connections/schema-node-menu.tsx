@@ -1,11 +1,4 @@
-import {
-  CopyIcon,
-  EyeIcon,
-  FileCodeIcon,
-  FilterIcon,
-  RefreshCwIcon,
-  Trash2Icon,
-} from "lucide-react";
+import { CopyIcon, EyeIcon, FileCodeIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
 import { Shortcut } from "@/components/shortcut.tsx";
 import {
   ContextMenuGroup,
@@ -35,25 +28,19 @@ export function SchemaNodeMenu({
     <>
       <ContextMenuGroup>
         <ContextMenuLabel className="font-mono text-xs">{node.id}</ContextMenuLabel>
-        {isTable && (
-          <>
-            <ContextMenuItem onClick={() => onOpen?.(node)}>
-              <EyeIcon />
-              Open
-              <ContextMenuShortcut>
-                <Shortcut keys={["enter"]} />
-              </ContextMenuShortcut>
-            </ContextMenuItem>
-            <ContextMenuItem>
-              <FileCodeIcon />
-              Query in New Tab
-            </ContextMenuItem>
-          </>
+        {(isTable || node.kind === "view") && (
+          <ContextMenuItem onClick={() => onOpen?.(node)}>
+            <EyeIcon />
+            Open
+            <ContextMenuShortcut>
+              <Shortcut keys={["enter"]} />
+            </ContextMenuShortcut>
+          </ContextMenuItem>
         )}
-        {node.kind === "column" && (
+        {isTable && (
           <ContextMenuItem>
-            <FilterIcon />
-            Filter by {node.label}
+            <FileCodeIcon />
+            Query in New Tab
           </ContextMenuItem>
         )}
         <ContextMenuItem

@@ -14,7 +14,7 @@ export function DataGridSection(): React.JSX.Element {
     >
       <GalleryExample
         title="Editable Table"
-        description="Double-click or type to edit. Delete sets NULL, Cmd+F searches, right-click for more. Click a header to sort, drag its edge to resize."
+        description="Double-click or type to edit. Delete sets NULL, Cmd+F searches. Cells, column headers and row numbers each have their own right-click menu; sort from the header menu, drag a header edge to resize."
         className="p-0"
       >
         <OrdersTable />

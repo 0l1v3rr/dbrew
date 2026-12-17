@@ -70,7 +70,7 @@ export function OrdersTable(): React.JSX.Element {
   const [seed, setSeed] = useState(1);
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState("");
-  const [sort, setSort] = useState<SortState>(null);
+  const [sort, setSort] = useState<SortState>([]);
   const [selection, setSelection] = useState<DataGridSelection>({
     cell: null,
     cellCount: 0,
@@ -108,20 +108,22 @@ export function OrdersTable(): React.JSX.Element {
 
   const addRow = (): void => {
     const id = crypto.randomUUID();
-    pending.insert({
-      key: `new-${id}`,
-      values: {
-        id,
-        customer: "",
-        email: "",
-        status: "pending",
-        total: 0,
-        paid: false,
-        metadata: "{}",
-        created_at: `${new Date().toISOString().slice(0, 19).replace("T", " ")}+00`,
-        notes: null,
+    pending.insert([
+      {
+        key: `new-${id}`,
+        values: {
+          id,
+          customer: "",
+          email: "",
+          status: "pending",
+          total: "0.00",
+          paid: "false",
+          metadata: "{}",
+          created_at: `${new Date().toISOString().slice(0, 19).replace("T", " ")}+00`,
+          notes: null,
+        },
       },
-    });
+    ]);
   };
 
   const save = (): void => {

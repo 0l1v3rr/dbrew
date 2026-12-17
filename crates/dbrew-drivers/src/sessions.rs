@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use dbrew_core::{Connection, ConnectionSecrets, SchemaNode};
+use dbrew_core::{Connection, ConnectionSecrets, RowChange, SchemaNode, TablePage, TableQuery};
 use tokio::sync::RwLock;
 
 use crate::{Driver, DriverError, connect};
@@ -40,14 +40,34 @@ impl Sessions {
     }
 
     pub async fn schema(&self, id: &str) -> Result<Vec<SchemaNode>, DriverError> {
-        let driver = self
-            .open
+        self.driver(id).await?.schema().await
+    }
+
+    pub async fn table_page(
+        &self,
+        id: &str,
+        table: &str,
+        query: &TableQuery,
+    ) -> Result<TablePage, DriverError> {
+        self.driver(id).await?.table_page(table, query).await
+    }
+
+    pub async fn apply_changes(
+        &self,
+        id: &str,
+        table: &str,
+        changes: &[RowChange],
+    ) -> Result<(), DriverError> {
+        self.driver(id).await?.apply_changes(table, changes).await
+    }
+
+    async fn driver(&self, id: &str) -> Result<Arc<dyn Driver>, DriverError> {
+        self.open
             .read()
             .await
             .get(id)
             .cloned()
-            .ok_or_else(|| DriverError::NotConnected(id.to_owned()))?;
-        driver.schema().await
+            .ok_or_else(|| DriverError::NotConnected(id.to_owned()))
     }
 }
 

@@ -12,6 +12,8 @@
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-primary-key: var(--primary-key);
+  --color-foreign-key: var(--foreign-key);
   --color-brand: var(--brand);
   --color-inset: var(--inset);
   --color-syntax-plain: var(--syntax-plain);
@@ -83,6 +85,8 @@
   --destructive: oklch(0.577 0.245 27.325);
   --success: oklch(0.527 0.154 150.069);
   --warning: oklch(0.666 0.179 58.318);
+  --primary-key: oklch(0.68 0.15 85);
+  --foreign-key: oklch(0.58 0.12 200);
   --brand: oklch(0.707 0.165 254.624);
   --inset: oklch(0.985 0 0);
   --syntax-plain: #383a42;
@@ -132,6 +136,8 @@
   --destructive: oklch(0.704 0.191 22.216);
   --success: oklch(0.696 0.17 162.48);
   --warning: oklch(0.769 0.188 70.08);
+  --primary-key: oklch(0.84 0.15 88);
+  --foreign-key: oklch(0.76 0.12 200);
   --brand: oklch(0.707 0.165 254.624);
   --inset: oklch(0.175 0.005 285.823);
   --syntax-plain: #abb2bf;
@@ -214,4 +220,22 @@
 /* The toast portal mounts before dialog portals, so with equal z-index an open dialog covered and blurred toasts. */
 [data-slot="toast-viewport"] {
   z-index: 60;
+}
+
+/* Glide Data Grid scrolls a native div; its scrollbar matches the thin ScrollArea of the sidebar. */
+.dvn-scroller::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.dvn-scroller::-webkit-scrollbar-track,
+.dvn-scroller::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.dvn-scroller::-webkit-scrollbar-thumb {
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background-clip: padding-box;
+  background-color: var(--border);
 }

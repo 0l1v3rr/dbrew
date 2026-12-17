@@ -1,6 +1,11 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { commands, type Theme } from "@/bindings.gen.ts";
+import {
+  commands,
+  type Preferences_Serialize,
+  type SavedTabs_Serialize,
+  type Theme,
+} from "@/bindings.gen.ts";
 
 export async function loadTheme(): Promise<Theme> {
   if (!isTauri()) {
@@ -35,4 +40,30 @@ export async function openExternal(url: string): Promise<void> {
   }
 
   await openUrl(url);
+}
+
+export const defaultPreferences: Preferences_Serialize = {
+  restoreTabs: true,
+  rowLimit: 500,
+  fontSize: 13,
+};
+
+export async function loadPreferences(): Promise<Preferences_Serialize> {
+  return isTauri() ? commands.getPreferences() : defaultPreferences;
+}
+
+export async function savePreferences(preferences: Preferences_Serialize): Promise<void> {
+  if (isTauri()) {
+    await commands.setPreferences(preferences);
+  }
+}
+
+export async function loadTabsToRestore(): Promise<SavedTabs_Serialize> {
+  return isTauri() ? commands.tabsToRestore() : { tabs: [], activeId: null };
+}
+
+export async function saveTabs(tabs: SavedTabs_Serialize): Promise<void> {
+  if (isTauri()) {
+    await commands.setTabs(tabs);
+  }
 }

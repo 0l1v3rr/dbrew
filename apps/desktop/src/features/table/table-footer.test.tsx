@@ -1,0 +1,89 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { TableFooter, type TableFooterProps } from "@/features/table/table-footer.tsx";
+
+function renderFooter(overrides: Partial<TableFooterProps> = {}): TableFooterProps {
+  const props: TableFooterProps = {
+    loading: false,
+    saving: false,
+    pendingCount: 0,
+    selectedCount: 0,
+    readOnly: null,
+    production: false,
+    rows: "1-500 of ~1,234",
+    milliseconds: 12,
+    limit: 500,
+    hasPrevious: false,
+    hasNext: true,
+    onReload: vi.fn(),
+    onSave: vi.fn(),
+    onCancel: vi.fn(),
+    onAddRow: vi.fn(),
+    onDuplicate: vi.fn(),
+    onDelete: vi.fn(),
+    onLimitChange: vi.fn(),
+    onPrevious: vi.fn(),
+    onNext: vi.fn(),
+    ...overrides,
+  };
+  render(<TableFooter {...props} />);
+  return props;
+}
+
+describe("TableFooter", () => {
+  it("disables Save and Cancel without pending changes", () => {
+    renderFooter();
+
+    expect(screen.getByRole("button", { name: "Save Changes" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancel Changes" })).toBeDisabled();
+  });
+
+  it("shows the pending count and saves", () => {
+    const props = renderFooter({ pendingCount: 3 });
+
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    expect(screen.getByText("3")).toBeInTheDocument();
+    expect(props.onSave).toHaveBeenCalledOnce();
+  });
+
+  it("disables Duplicate and Delete without selected rows", () => {
+    renderFooter();
+
+    expect(screen.getByRole("button", { name: "Duplicate Rows" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Delete Rows" })).toBeDisabled();
+  });
+
+  it("names the selected rows in Duplicate and Delete", () => {
+    const props = renderFooter({ selectedCount: 2 });
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete 2 Rows" }));
+
+    expect(screen.getByRole("button", { name: "Duplicate 2 Rows" })).toBeEnabled();
+    expect(props.onDelete).toHaveBeenCalledOnce();
+  });
+
+  it("disables every edit action for a read-only table", () => {
+    renderFooter({ readOnly: "noPermission", selectedCount: 1, pendingCount: 0 });
+
+    expect(screen.getByRole("button", { name: "Add Row" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Duplicate Rows" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Delete Rows" })).toBeDisabled();
+    expect(screen.getByText("Read-Only")).toBeInTheDocument();
+  });
+
+  it("marks a production connection", () => {
+    renderFooter({ production: true });
+
+    expect(screen.getByText("Production")).toBeInTheDocument();
+  });
+
+  it("pages only where there are rows", () => {
+    const props = renderFooter();
+
+    fireEvent.click(screen.getByRole("button", { name: "Next Rows" }));
+
+    expect(screen.getByRole("button", { name: "Previous Rows" })).toBeDisabled();
+    expect(props.onNext).toHaveBeenCalledOnce();
+  });
+});

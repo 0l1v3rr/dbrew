@@ -1,4 +1,4 @@
-import { CopyIcon, KeyRoundIcon, MousePointerClickIcon } from "lucide-react";
+import { CopyIcon, MousePointerClickIcon } from "lucide-react";
 import { lazy, Suspense } from "react";
 import { formatJson } from "@/components/data-grid/grid-cell.ts";
 import type { DataGridSelection } from "@/components/data-grid/types.ts";
@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/empty.tsx";
 import { ScrollArea } from "@/components/ui/scroll-area.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
+import { ForeignKeyIcon } from "@/components/foreign-key-icon.tsx";
+import { PrimaryKeyIcon } from "@/components/primary-key-icon.tsx";
 
 const CodeViewer = lazy(async () => ({
   default: (await import("@/components/sql-editor/code-viewer.tsx")).CodeViewer,
@@ -38,12 +40,7 @@ export function CellInspector({ cell }: CellInspectorProps): React.JSX.Element {
   }
 
   const { column, value } = cell;
-  const text =
-    value === null
-      ? null
-      : column.type === "json" && typeof value === "string"
-        ? formatJson(value, 2)
-        : String(value);
+  const text = value !== null && column.type === "json" ? formatJson(value, 2) : value;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -52,8 +49,14 @@ export function CellInspector({ cell }: CellInspectorProps): React.JSX.Element {
         <Badge variant="secondary">{column.type}</Badge>
         {column.primaryKey && (
           <Badge variant="outline">
-            <KeyRoundIcon data-icon="inline-start" />
+            <PrimaryKeyIcon data-icon="inline-start" />
             Primary Key
+          </Badge>
+        )}
+        {column.foreignKey && (
+          <Badge variant="outline">
+            <ForeignKeyIcon data-icon="inline-start" />
+            Foreign Key
           </Badge>
         )}
         <Button

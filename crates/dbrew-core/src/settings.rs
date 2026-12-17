@@ -39,9 +39,94 @@ impl FromStr for Theme {
     }
 }
 
+/// The settings that are plain values. A field that is missing in the stored JSON gets its
+/// default, so new fields can be added freely.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Preferences {
+    pub restore_tabs: bool,
+    pub row_limit: u32,
+    pub font_size: u8,
+}
+
+impl Preferences {
+    pub const MAX_ROW_LIMIT: u32 = 10_000;
+    pub const FONT_SIZES: std::ops::RangeInclusive<u8> = 10..=20;
+
+    /// The same preferences with every value inside its allowed range.
+    #[must_use]
+    pub fn clamped(self) -> Self {
+        Self {
+            restore_tabs: self.restore_tabs,
+            row_limit: self.row_limit.clamp(1, Self::MAX_ROW_LIMIT),
+            font_size: self
+                .font_size
+                .clamp(*Self::FONT_SIZES.start(), *Self::FONT_SIZES.end()),
+        }
+    }
+}
+
+impl Default for Preferences {
+    fn default() -> Self {
+        Self {
+            restore_tabs: true,
+            row_limit: 500,
+            font_size: 13,
+        }
+    }
+}
+
+/// A table tab of the main panel, kept so the next start can open it again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedTab {
+    pub id: String,
+    pub title: String,
+    pub connection_id: String,
+    pub node_id: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedTabs {
+    pub tabs: Vec<SavedTab>,
+    pub active_id: Option<String>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fills_in_preferences_that_were_not_stored() {
+        let preferences: Preferences = serde_json::from_str(r#"{"rowLimit":1000}"#).unwrap();
+
+        assert_eq!(
+            preferences,
+            Preferences {
+                row_limit: 1000,
+                ..Preferences::default()
+            }
+        );
+    }
+
+    #[test]
+    fn clamps_preferences_to_their_ranges() {
+        let preferences = Preferences {
+            restore_tabs: false,
+            row_limit: 0,
+            font_size: 99,
+        };
+
+        assert_eq!(
+            preferences.clamped(),
+            Preferences {
+                restore_tabs: false,
+                row_limit: 1,
+                font_size: 20,
+            }
+        );
+    }
 
     #[test]
     fn round_trips_every_theme_through_its_name() {

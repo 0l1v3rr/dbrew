@@ -1,4 +1,4 @@
-import { CopyIcon, XIcon } from "lucide-react";
+import { CopyIcon, CopyXIcon, ListXIcon, XIcon } from "lucide-react";
 import {
   ContextMenuGroup,
   ContextMenuItem,
@@ -37,6 +37,7 @@ export function WorkspaceTabMenu<T extends { id: string; title: string }>({
             onChange(closeTabs(state, (other) => other.id === tab.id));
           }}
         >
+          <CopyXIcon />
           Close Others
         </ContextMenuItem>
         <ContextMenuItem
@@ -44,6 +45,7 @@ export function WorkspaceTabMenu<T extends { id: string; title: string }>({
             onChange(closeTabs(state, () => false));
           }}
         >
+          <ListXIcon />
           Close All
         </ContextMenuItem>
       </ContextMenuGroup>

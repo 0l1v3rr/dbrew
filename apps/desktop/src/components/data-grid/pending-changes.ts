@@ -1,16 +1,17 @@
-import type { CellEdit, CellValue, DataRow } from "@/components/data-grid/types.ts";
+import type { CellEdit, CellValue, DataRow, InsertedRow } from "@/components/data-grid/types.ts";
 
 export type PendingChanges = {
   edits: ReadonlyMap<string, Readonly<Record<string, CellValue>>>;
-  inserted: readonly DataRow[];
+  inserted: readonly InsertedRow[];
   deleted: ReadonlySet<string>;
 };
 
 export type PendingChangesAction =
   | { type: "edit"; edits: readonly CellEdit[] }
-  | { type: "insert"; row: DataRow }
+  | { type: "insert"; rows: readonly InsertedRow[] }
   | { type: "delete"; rowKeys: readonly string[] }
   | { type: "restore"; rowKeys: readonly string[] }
+  | { type: "forget"; rowKeys: readonly string[] }
   | { type: "discard" };
 
 export type PendingChange =
@@ -39,7 +40,7 @@ function applyEdits(state: PendingChanges, edits: readonly CellEdit[]): PendingC
 
     if (index !== undefined && insertedRow) {
       inserted[index] = {
-        key: insertedRow.key,
+        ...insertedRow,
         values: { ...insertedRow.values, [edit.columnId]: edit.value },
       };
       continue;
@@ -69,7 +70,7 @@ export function pendingChangesReducer(
     case "edit":
       return applyEdits(state, action.edits);
     case "insert":
-      return { ...state, inserted: [...state.inserted, action.row] };
+      return { ...state, inserted: [...state.inserted, ...action.rows] };
     case "delete": {
       const keys = new Set(action.rowKeys);
       const deleted = new Set(state.deleted);
@@ -95,9 +96,48 @@ export function pendingChangesReducer(
 
       return { ...state, deleted };
     }
+    case "forget": {
+      const keys = new Set(action.rowKeys);
+      return {
+        edits: new Map([...state.edits].filter(([rowKey]) => !keys.has(rowKey))),
+        inserted: state.inserted.filter((row) => !keys.has(row.key)),
+        deleted: new Set([...state.deleted].filter((rowKey) => !keys.has(rowKey))),
+      };
+    }
     case "discard":
       return emptyPendingChanges;
   }
+}
+
+export function arrangeRows(
+  rows: readonly DataRow[],
+  inserted: readonly InsertedRow[],
+): readonly DataRow[] {
+  if (inserted.length === 0) {
+    return rows;
+  }
+
+  const known = new Set([...rows, ...inserted].map((row) => row.key));
+  const followers = new Map<string, InsertedRow[]>();
+  const last: InsertedRow[] = [];
+
+  for (const row of inserted) {
+    if (row.after !== undefined && row.after !== row.key && known.has(row.after)) {
+      followers.set(row.after, [...(followers.get(row.after) ?? []), row]);
+    } else {
+      last.push(row);
+    }
+  }
+
+  const arranged: DataRow[] = [];
+  const pending: DataRow[] = [...rows, ...last].reverse();
+
+  for (let row = pending.pop(); row !== undefined; row = pending.pop()) {
+    arranged.push(row);
+    pending.push(...[...(followers.get(row.key) ?? [])].reverse());
+  }
+
+  return arranged;
 }
 
 export function resolveCellValue(
@@ -144,5 +184,5 @@ export function applyPendingChanges(rows: readonly DataRow[], changes: PendingCh
       return rowEdits ? { key: row.key, values: { ...row.values, ...rowEdits } } : row;
     });
 
-  return [...kept, ...changes.inserted];
+  return [...arrangeRows(kept, changes.inserted)];
 }

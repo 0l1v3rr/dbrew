@@ -2,7 +2,7 @@ use std::path::Path;
 use std::str::FromStr;
 use std::sync::Arc;
 
-use dbrew_core::{EmptyProjectName, InvalidConnection, Theme};
+use dbrew_core::{EmptyProjectName, InvalidConnection, Preferences, SavedTabs, Theme};
 use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
 
@@ -23,6 +23,8 @@ static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
 
 const THEME_KEY: &str = "theme";
 const RECONNECT_KEY: &str = "reconnect";
+const PREFERENCES_KEY: &str = "preferences";
+const TABS_KEY: &str = "tabs";
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
@@ -48,6 +50,8 @@ pub enum StoreError {
     },
     #[error("could not serialize the connection: {0}")]
     Serialize(#[source] serde_json::Error),
+    #[error("could not serialize the setting: {0}")]
+    SerializeSetting(#[source] serde_json::Error),
     #[error(transparent)]
     Secret(#[from] SecretError),
     #[error("the keychain task failed: {0}")]
@@ -111,6 +115,50 @@ impl Store {
             .await
     }
 
+    pub async fn preferences(&self) -> Result<Preferences, StoreError> {
+        let preferences: Preferences = self.json_setting(PREFERENCES_KEY).await?;
+        Ok(preferences.clamped())
+    }
+
+    pub async fn set_preferences(&self, preferences: Preferences) -> Result<(), StoreError> {
+        self.set_json_setting(PREFERENCES_KEY, &preferences.clamped())
+            .await
+    }
+
+    /// The tabs to open at startup: the ones of the last session while Restore Tabs is on.
+    pub async fn tabs_to_restore(&self) -> Result<SavedTabs, StoreError> {
+        if self.preferences().await?.restore_tabs {
+            self.json_setting(TABS_KEY).await
+        } else {
+            Ok(SavedTabs::default())
+        }
+    }
+
+    pub async fn set_tabs(&self, tabs: &SavedTabs) -> Result<(), StoreError> {
+        self.set_json_setting(TABS_KEY, tabs).await
+    }
+
+    async fn json_setting<T: Default + serde::de::DeserializeOwned>(
+        &self,
+        key: &'static str,
+    ) -> Result<T, StoreError> {
+        match self.setting(key).await? {
+            None => Ok(T::default()),
+            Some(value) => {
+                serde_json::from_str(&value).map_err(|_| StoreError::InvalidSetting { key, value })
+            }
+        }
+    }
+
+    async fn set_json_setting<T: serde::Serialize>(
+        &self,
+        key: &str,
+        value: &T,
+    ) -> Result<(), StoreError> {
+        let json = serde_json::to_string(value).map_err(StoreError::SerializeSetting)?;
+        self.set_setting(key, &json).await
+    }
+
     async fn setting(&self, key: &str) -> Result<Option<String>, StoreError> {
         let value = sqlx::query_scalar("SELECT value FROM settings WHERE key = ?")
             .bind(key)
@@ -137,7 +185,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use dbrew_core::{
-        ConnectionConfig, ConnectionInput, Endpoint, Engine, FieldValue, ServerEndpoint,
+        ConnectionConfig, ConnectionInput, Endpoint, Engine, FieldValue, SavedTab, ServerEndpoint,
     };
 
     use super::*;
@@ -205,6 +253,70 @@ mod tests {
         store.set_reconnect(true).await.unwrap();
 
         assert_eq!((default, store.reconnect().await.unwrap()), (false, true));
+    }
+
+    #[tokio::test]
+    async fn starts_with_the_default_preferences() {
+        let (store, _) = test_store().await;
+
+        assert_eq!(store.preferences().await.unwrap(), Preferences::default());
+    }
+
+    #[tokio::test]
+    async fn keeps_saved_preferences_inside_their_ranges() {
+        let (store, _) = test_store().await;
+        let saved = Preferences {
+            restore_tabs: false,
+            row_limit: 1000,
+            font_size: 200,
+        };
+
+        store.set_preferences(saved).await.unwrap();
+
+        assert_eq!(
+            store.preferences().await.unwrap(),
+            Preferences {
+                font_size: 20,
+                ..saved
+            }
+        );
+    }
+
+    fn one_tab() -> SavedTabs {
+        SavedTabs {
+            tabs: vec![SavedTab {
+                id: "c1:public.orders".to_owned(),
+                title: "orders".to_owned(),
+                connection_id: "c1".to_owned(),
+                node_id: "public.orders".to_owned(),
+            }],
+            active_id: Some("c1:public.orders".to_owned()),
+        }
+    }
+
+    #[tokio::test]
+    async fn restores_the_tabs_of_the_last_session() {
+        let (store, _) = test_store().await;
+
+        store.set_tabs(&one_tab()).await.unwrap();
+
+        assert_eq!(store.tabs_to_restore().await.unwrap(), one_tab());
+    }
+
+    #[tokio::test]
+    async fn restores_no_tabs_while_restore_tabs_is_off() {
+        let (store, _) = test_store().await;
+        store.set_tabs(&one_tab()).await.unwrap();
+
+        store
+            .set_preferences(Preferences {
+                restore_tabs: false,
+                ..Preferences::default()
+            })
+            .await
+            .unwrap();
+
+        assert_eq!(store.tabs_to_restore().await.unwrap(), SavedTabs::default());
     }
 
     #[tokio::test]

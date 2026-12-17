@@ -1,5 +1,6 @@
 import { FilterIcon, SearchIcon } from "lucide-react";
 import { useState } from "react";
+import { OptionSelect } from "@/components/option-select.tsx";
 import { Shortcut } from "@/components/shortcut.tsx";
 import { Checkbox } from "@/components/ui/checkbox.tsx";
 import {
@@ -45,6 +46,11 @@ const tables = [
 
 const columns = ["id", "customer_id", "status", "total", "created_at"];
 
+const limitOptions = ["100", "500", "1000", "5000"].map((value) => ({
+  value,
+  label: `Limit ${Number(value).toLocaleString("en-US")}`,
+}));
+
 const exportFormats = [
   { value: "csv", label: "CSV", description: "Comma separated, with a header row." },
   { value: "json", label: "JSON", description: "An array of objects." },
@@ -53,6 +59,7 @@ const exportFormats = [
 
 export function InputsSection(): React.JSX.Element {
   const [rowLimit, setRowLimit] = useState(500);
+  const [limit, setLimit] = useState("500");
 
   return (
     <GallerySection
@@ -128,6 +135,17 @@ export function InputsSection(): React.JSX.Element {
               </ComboboxList>
             </ComboboxContent>
           </Combobox>
+        </GalleryExample>
+        <GalleryExample
+          title="Option Select"
+          description="OptionSelect: a small select for a fixed list of text options."
+        >
+          <OptionSelect
+            label="Row limit"
+            options={limitOptions}
+            value={limit}
+            onValueChange={setLimit}
+          />
         </GalleryExample>
         <GalleryExample title="Textarea">
           <Field>

@@ -1,5 +1,6 @@
 use dbrew_core::{
-    ConnectionConfig, ConnectionInput, ConnectionSecrets, ConnectionTest, Field, SchemaNode,
+    ConnectionConfig, ConnectionInput, ConnectionSecrets, ConnectionTest, Field, RowChange,
+    SchemaNode, TablePage, TableQuery,
 };
 use dbrew_drivers::{DriverError, Sessions};
 use dbrew_store::Store;
@@ -162,6 +163,26 @@ pub async fn load_schema(
     id: String,
 ) -> Result<Vec<SchemaNode>, CommandError> {
     Ok(sessions.schema(&id).await?)
+}
+
+#[tauri::command]
+pub async fn load_table(
+    sessions: State<'_, Sessions>,
+    id: String,
+    table: String,
+    query: TableQuery,
+) -> Result<TablePage, CommandError> {
+    Ok(sessions.table_page(&id, &table, &query).await?)
+}
+
+#[tauri::command]
+pub async fn save_table(
+    sessions: State<'_, Sessions>,
+    id: String,
+    table: String,
+    changes: Vec<RowChange>,
+) -> Result<(), CommandError> {
+    Ok(sessions.apply_changes(&id, &table, &changes).await?)
 }
 
 #[tauri::command]

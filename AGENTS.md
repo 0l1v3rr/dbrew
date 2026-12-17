@@ -127,19 +127,20 @@ right Markdown file without being asked. If you are not sure it is worth keeping
 belongs, ask. Keep every doc short, current and true: fix or delete outdated text when you see it,
 and follow current practice for the tools we use. Before you finish, check:
 
-| If you...                               | Update                                   |
-| --------------------------------------- | ---------------------------------------- |
-| changed something a user can notice     | `unreleased` in `changelog.json`         |
-| added or moved folders, crates, layers  | `docs/architecture.md`, Repository Map   |
-| changed UI patterns, tokens or brand    | `docs/design.md`                         |
-| made a technical or product decision    | `docs/decisions.md`                      |
-| had an idea that is out of scope now    | `docs/ideas.md`                          |
-| finished or re-planned a milestone      | `docs/roadmap.md`                        |
-| changed setup, commands or tooling      | `docs/development.md`, this file, README |
-| changed product scope or a feature spec | `docs/product.md`                        |
-| changed how or what we test             | `docs/testing.md`                        |
-| learned something about tools or libs   | `docs/research.md`                       |
-| made a mistake worth not repeating      | `docs/DEV-LESSONS.md`                    |
+| If you...                                | Update                                                    |
+| ---------------------------------------- | --------------------------------------------------------- |
+| changed something a user can notice      | `unreleased` in `changelog.json`                          |
+| added or moved folders, crates, layers   | `docs/architecture.md`, Repository Map                    |
+| changed UI patterns, tokens or brand     | `docs/design.md`                                          |
+| made a technical or product decision     | `docs/decisions.md`                                       |
+| had an idea that is out of scope now     | `docs/ideas.md`                                           |
+| finished or re-planned a milestone       | `docs/roadmap.md`                                         |
+| changed setup, commands or tooling       | `docs/development.md`, this file, README                  |
+| changed `compose.yaml` or `docker/seed/` | test logins in `docs/development.md`, `docs/test-data.md` |
+| changed product scope or a feature spec  | `docs/product.md`                                         |
+| changed how or what we test              | `docs/testing.md`                                         |
+| learned something about tools or libs    | `docs/research.md`                                        |
+| made a mistake worth not repeating       | `docs/DEV-LESSONS.md`                                     |
 
 ## Definition of Done
 

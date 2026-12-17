@@ -41,6 +41,9 @@ does, not how it does it.
   outside the desktop app).
 - Type mapping between database values and the grid, per engine, against the test databases.
 - SQL generation for pending changes, including quoting and NULLs.
+- The table view through its pure parts (`table-rows.ts`, `table-columns.ts`, `pending-changes.ts`,
+  `clipboard-text.ts`), its hook and its bottom bar. The grid itself draws on a canvas, which
+  jsdom does not have: check it in the running app.
 - MCP permission checks: a forbidden action must be refused.
 - Anything that touches secrets: they must never appear in logs, errors or MCP output.
 

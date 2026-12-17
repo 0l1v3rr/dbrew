@@ -25,11 +25,17 @@ pub fn builder() -> Builder<tauri::Wry> {
             commands::sessions::open_connection,
             commands::sessions::close_connection,
             commands::sessions::load_schema,
+            commands::sessions::load_table,
+            commands::sessions::save_table,
             commands::sessions::connections_to_reconnect,
             commands::settings::get_theme,
             commands::settings::set_theme,
             commands::settings::get_reconnect,
             commands::settings::set_reconnect,
+            commands::settings::get_preferences,
+            commands::settings::set_preferences,
+            commands::settings::tabs_to_restore,
+            commands::settings::set_tabs,
         ])
 }
 

@@ -13,16 +13,27 @@ import {
   type Item,
 } from "@glideapps/glide-data-grid";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { fromEditedCell, isValidCellText, toGridCell } from "@/components/data-grid/grid-cell.ts";
+import { CellMenu } from "@/components/data-grid/cell-menu.tsx";
+import { fromClipboardText, toClipboardText } from "@/components/data-grid/clipboard-text.ts";
 import { headerIconName, headerIcons } from "@/components/data-grid/column-icons.ts";
+import { DataGridEmpty } from "@/components/data-grid/data-grid-empty.tsx";
+import { DataGridLoading } from "@/components/data-grid/data-grid-loading.tsx";
+import { fromCellText, isValidCellText, toGridCell } from "@/components/data-grid/grid-cell.ts";
+import { defaultFontSize } from "@/components/data-grid/grid-theme.ts";
+import { HeaderMenu } from "@/components/data-grid/header-menu.tsx";
 import {
+  arrangeRows,
   emptyPendingChanges,
   isCellEdited,
   resolveCellValue,
   type PendingChanges,
 } from "@/components/data-grid/pending-changes.ts";
+import { PixelSnap } from "@/components/data-grid/pixel-snap.tsx";
+import { RowMenu } from "@/components/data-grid/row-menu.tsx";
 import type {
   CellEdit,
+  CellValue,
+  DataGridCell,
   DataGridColumn,
   DataGridSelection,
   DataRow,
@@ -32,15 +43,10 @@ import { useGridTheme } from "@/components/data-grid/use-grid-theme.ts";
 import {
   ContextMenu,
   ContextMenuContent,
-  ContextMenuGroup,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuShortcut,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu.tsx";
-import { DataGridEmpty } from "@/components/data-grid/data-grid-empty.tsx";
-import { DataGridLoading } from "@/components/data-grid/data-grid-loading.tsx";
-import { Shortcut } from "@/components/shortcut.tsx";
+import { toast } from "@/components/ui/toast.tsx";
+import { errorMessage } from "@/lib/error-message.ts";
 import { cn } from "@/lib/utils.ts";
 
 export type DataGridProps = {
@@ -49,7 +55,9 @@ export type DataGridProps = {
   pendingChanges?: PendingChanges;
   loading?: boolean;
   freezeColumns?: number;
+  firstRowNumber?: number;
   sort?: SortState;
+  fontSize?: number;
   emptyMessage?: string;
   emptyAction?: React.ReactNode;
   className?: string;
@@ -57,11 +65,19 @@ export type DataGridProps = {
   onEdit?: (edits: readonly CellEdit[]) => void;
   onDeleteRows?: (rowKeys: readonly string[]) => void;
   onRestoreRows?: (rowKeys: readonly string[]) => void;
+  onDuplicateRows?: (rowKeys: readonly string[]) => void;
+  onFilterByCell?: (cell: DataGridCell) => void;
+  onPinColumn?: (columnId: string, pinned: boolean) => void;
+  onHideColumn?: (columnId: string) => void;
   onSelectionChange?: (selection: DataGridSelection) => void;
 };
 
-const rowHeight = 30;
-const headerHeight = 32;
+type MenuTarget = { kind: "cell" } | { kind: "rows" } | { kind: "header"; index: number };
+
+type Block = {
+  columns: readonly number[];
+  rows: readonly number[];
+};
 
 const defaultWidths: Record<DataGridColumn["type"], number> = {
   text: 180,
@@ -71,6 +87,8 @@ const defaultWidths: Record<DataGridColumn["type"], number> = {
   datetime: 200,
   uuid: 290,
 };
+
+const emptySort: SortState = [];
 
 const emptySelection: GridSelection = {
   columns: CompactSelection.empty(),
@@ -84,33 +102,37 @@ const blankCell: GridCell = {
   allowOverlay: false,
 };
 
-function selectedRowIndexes(selection: GridSelection): number[] {
-  const indexes = new Set(selection.rows.toArray());
+const userAgent = navigator.userAgent;
+const isWebKit = userAgent.includes("AppleWebKit") && !/Chrome|Chromium|Edg\//.test(userAgent);
+
+function sequence(start: number, length: number): number[] {
+  return Array.from({ length }, (_, index) => start + index);
+}
+
+function selectedBlock(
+  selection: GridSelection,
+  columnCount: number,
+  rowCount: number,
+): Block | null {
   const range = selection.current?.range;
 
   if (range) {
-    for (let row = range.y; row < range.y + range.height; row++) {
-      indexes.add(row);
-    }
+    return { columns: sequence(range.x, range.width), rows: sequence(range.y, range.height) };
   }
-
-  return [...indexes].sort((a, b) => a - b);
+  if (selection.rows.length > 0) {
+    return { columns: sequence(0, columnCount), rows: selection.rows.toArray() };
+  }
+  if (selection.columns.length > 0) {
+    return { columns: selection.columns.toArray(), rows: sequence(0, rowCount) };
+  }
+  return null;
 }
 
-function selectedCells(selection: GridSelection): Item[] {
-  const range = selection.current?.range;
-
-  if (!range) {
-    return [];
-  }
-
-  const cells: Item[] = [];
-  for (let row = range.y; row < range.y + range.height; row++) {
-    for (let col = range.x; col < range.x + range.width; col++) {
-      cells.push([col, row]);
-    }
-  }
-  return cells;
+function cellSelection(col: number, row: number): GridSelection {
+  return {
+    ...emptySelection,
+    current: { cell: [col, row], range: { x: col, y: row, width: 1, height: 1 }, rangeStack: [] },
+  };
 }
 
 function ensureOverlayPortal(): void {
@@ -123,11 +145,13 @@ function ensureOverlayPortal(): void {
   document.body.append(portal);
 }
 
-function nextSort(sort: SortState, columnId: string): SortState {
-  if (sort?.columnId !== columnId) {
-    return { columnId, direction: "asc" };
+function writeClipboard(text: string | null): void {
+  if (text === null) {
+    return;
   }
-  return sort.direction === "asc" ? { columnId, direction: "desc" } : null;
+  navigator.clipboard.writeText(text).catch((error: unknown) => {
+    toast.add({ title: "Could not copy", description: errorMessage(error), type: "error" });
+  });
 }
 
 export function DataGrid({
@@ -136,7 +160,9 @@ export function DataGrid({
   pendingChanges = emptyPendingChanges,
   loading = false,
   freezeColumns = 0,
-  sort = null,
+  firstRowNumber = 1,
+  sort = emptySort,
+  fontSize = defaultFontSize,
   emptyMessage = "There are no rows to show.",
   emptyAction,
   className,
@@ -144,22 +170,52 @@ export function DataGrid({
   onEdit,
   onDeleteRows,
   onRestoreRows,
+  onDuplicateRows,
+  onFilterByCell,
+  onPinColumn,
+  onHideColumn,
   onSelectionChange,
 }: DataGridProps): React.JSX.Element {
-  const gridTheme = useGridTheme();
+  const gridTheme = useGridTheme(fontSize);
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<DataEditorRef>(null);
+  const menuTargeted = useRef(false);
+  const keepSelection = useRef(false);
   const [selection, setSelection] = useState<GridSelection>(emptySelection);
   const [widths, setWidths] = useState<Record<string, number>>({});
+  const [menu, setMenu] = useState<MenuTarget | null>(null);
+  const [revealed, setRevealed] = useState<Item | null>(null);
+  const [shown, setShown] = useState({ columns, rows, inserted: pendingChanges.inserted });
   const editable = onEdit !== undefined;
+  const rowHeight = Math.round(fontSize * 2.3);
 
   const displayRows = useMemo(
-    () => (pendingChanges.inserted.length === 0 ? rows : [...rows, ...pendingChanges.inserted]),
+    () => arrangeRows(rows, pendingChanges.inserted),
     [rows, pendingChanges.inserted],
   );
   const insertedKeys = useMemo(
     () => new Set(pendingChanges.inserted.map((row) => row.key)),
     [pendingChanges.inserted],
   );
+
+  if (shown.columns !== columns || shown.rows !== rows) {
+    setShown({ columns, rows, inserted: pendingChanges.inserted });
+    setSelection(emptySelection);
+  } else if (shown.inserted !== pendingChanges.inserted) {
+    setShown({ columns, rows, inserted: pendingChanges.inserted });
+    const known = new Set(shown.inserted.map((row) => row.key));
+    const added = pendingChanges.inserted.find((row) => !known.has(row.key));
+    const rowIndex = added ? displayRows.findIndex((row) => row.key === added.key) : -1;
+
+    if (rowIndex !== -1) {
+      const col = Math.max(
+        0,
+        columns.findIndex((column) => !column.readOnly),
+      );
+      setSelection(cellSelection(col, rowIndex));
+      setRevealed([col, rowIndex]);
+    }
+  }
 
   const gridColumns = useMemo<GridColumn[]>(
     () =>
@@ -168,8 +224,13 @@ export function DataGrid({
         title: column.title,
         width: widths[column.id] ?? column.width ?? defaultWidths[column.type],
         icon: headerIconName(column),
+        themeOverride: column.primaryKey
+          ? gridTheme.keys.primary
+          : column.foreignKey
+            ? gridTheme.keys.foreign
+            : undefined,
       })),
-    [columns, widths],
+    [columns, widths, gridTheme],
   );
 
   const getCellContent = useCallback(
@@ -184,10 +245,11 @@ export function DataGrid({
       return toGridCell(resolveCellValue(pendingChanges, dataRow, column.id), column, {
         editable: editable && !pendingChanges.deleted.has(dataRow.key),
         edited: isCellEdited(pendingChanges, dataRow.key, column.id),
+        inserted: insertedKeys.has(dataRow.key),
         styles: gridTheme.cells,
       });
     },
-    [columns, displayRows, pendingChanges, editable, gridTheme],
+    [columns, displayRows, pendingChanges, editable, insertedKeys, gridTheme],
   );
 
   const getRowThemeOverride = useCallback(
@@ -208,54 +270,172 @@ export function DataGrid({
   );
 
   const toEdit = useCallback(
-    ([col, row]: Item, value: EditableGridCell | null): CellEdit | undefined => {
+    ([col, row]: Item, value: CellValue): CellEdit | undefined => {
       const column = columns[col];
       const dataRow = displayRows[row];
-      if (!column || !dataRow) {
-        return undefined;
-      }
-      const next = value === null ? null : fromEditedCell(value, column);
-      if (next === undefined) {
+      if (!column || !dataRow || column.readOnly || pendingChanges.deleted.has(dataRow.key)) {
         return undefined;
       }
       return {
         rowKey: dataRow.key,
         columnId: column.id,
-        value: next,
+        value,
         original: dataRow.values[column.id] ?? null,
       };
     },
-    [columns, displayRows],
+    [columns, displayRows, pendingChanges.deleted],
   );
 
-  const onCellsEdited = useCallback(
-    (items: readonly EditListItem[]) => {
-      const edits = items
-        .map((item) => toEdit(item.location, item.value))
+  const applyEdits = useCallback(
+    (cells: readonly [Item, CellValue][]) => {
+      const edits = cells
+        .map(([location, value]) => toEdit(location, value))
         .filter((edit) => edit !== undefined);
       if (edits.length > 0) {
         onEdit?.(edits);
       }
-      return true;
     },
     [toEdit, onEdit],
   );
 
+  const onCellsEdited = useCallback(
+    (items: readonly EditListItem[]) => {
+      applyEdits(
+        items.flatMap(({ location, value }): [Item, CellValue][] => {
+          const column = columns[location[0]];
+          return column && value.kind === GridCellKind.Text
+            ? [[location, fromCellText(value.data, column)]]
+            : [];
+        }),
+      );
+      return true;
+    },
+    [applyEdits, columns],
+  );
+
+  const range = selection.current?.range;
+
   const setNull = useCallback(() => {
-    const edits = selectedCells(selection)
-      .map((cell) => toEdit(cell, null))
-      .filter((edit) => edit !== undefined);
-    if (edits.length > 0) {
-      onEdit?.(edits);
+    if (range) {
+      applyEdits(
+        sequence(range.y, range.height).flatMap((row) =>
+          sequence(range.x, range.width).map((col): [Item, CellValue] => [[col, row], null]),
+        ),
+      );
     }
-  }, [selection, toEdit, onEdit]);
+  }, [range, applyEdits]);
+
+  const copyText = useCallback((): string | null => {
+    const block = selectedBlock(selection, columns.length, displayRows.length);
+    if (!block) {
+      return null;
+    }
+    return toClipboardText(
+      block.rows.flatMap((rowIndex) => {
+        const row = displayRows[rowIndex];
+        return row
+          ? [
+              block.columns.flatMap((col) => {
+                const column = columns[col];
+                return column ? [resolveCellValue(pendingChanges, row, column.id)] : [];
+              }),
+            ]
+          : [];
+      }),
+    );
+  }, [selection, columns, displayRows, pendingChanges]);
+
+  const paste = useCallback(
+    (text: string) => {
+      const values = fromClipboardText(text);
+      const single = values.length === 1 && values[0]?.length === 1 ? values[0][0] : undefined;
+
+      if (!range || values.length === 0) {
+        return;
+      }
+
+      const target =
+        single === undefined
+          ? values.flatMap((cells, rowOffset) =>
+              cells.map((value, colOffset): [Item, string] => [
+                [range.x + colOffset, range.y + rowOffset],
+                value,
+              ]),
+            )
+          : sequence(range.y, range.height).flatMap((row) =>
+              sequence(range.x, range.width).map((col): [Item, string] => [[col, row], single]),
+            );
+
+      applyEdits(
+        target.flatMap(([location, value]): [Item, CellValue][] => {
+          const column = columns[location[0]];
+          return column ? [[location, fromCellText(value, column)]] : [];
+        }),
+      );
+    },
+    [range, applyEdits, columns],
+  );
+
+  const pasteFromClipboard = (): void => {
+    navigator.clipboard.readText().then(paste, (error: unknown) => {
+      toast.add({
+        title: "Could not read the clipboard",
+        description: errorMessage(error),
+        type: "error",
+      });
+    });
+  };
+
+  const onClipboard = useEffectEvent((event: ClipboardEvent) => {
+    const focused = document.activeElement;
+    if (
+      !wrapperRef.current?.contains(focused) ||
+      focused instanceof HTMLInputElement ||
+      focused instanceof HTMLTextAreaElement
+    ) {
+      return;
+    }
+
+    if (event.type === "paste") {
+      if (editable) {
+        event.preventDefault();
+        paste(event.clipboardData?.getData("text/plain") ?? "");
+      }
+      return;
+    }
+
+    const text = copyText();
+    if (text === null) {
+      return;
+    }
+    event.preventDefault();
+    event.clipboardData?.setData("text/plain", text);
+    if (event.type === "cut" && editable) {
+      setNull();
+    }
+  });
+
+  useEffect(() => {
+    const listener = (event: ClipboardEvent): void => {
+      onClipboard(event);
+    };
+    window.addEventListener("copy", listener);
+    window.addEventListener("cut", listener);
+    window.addEventListener("paste", listener);
+    return () => {
+      window.removeEventListener("copy", listener);
+      window.removeEventListener("cut", listener);
+      window.removeEventListener("paste", listener);
+    };
+  }, []);
 
   const selectedRowKeys = useMemo(
     () =>
-      selectedRowIndexes(selection)
+      selection.rows
+        .toArray()
         .map((index) => displayRows[index]?.key)
         .filter((key) => key !== undefined),
-    [selection, displayRows],
+    [selection.rows, displayRows],
   );
 
   const activeCell = useMemo(() => {
@@ -273,7 +453,6 @@ export function DataGrid({
   });
 
   useEffect(() => {
-    const range = selection.current?.range;
     emitSelection({
       cell: activeCell,
       cellCount: range
@@ -281,18 +460,16 @@ export function DataGrid({
         : selection.rows.length * columns.length + selection.columns.length * displayRows.length,
       rowKeys: selectedRowKeys,
     });
-  }, [activeCell, selection, selectedRowKeys, columns.length, displayRows.length]);
+  }, [activeCell, range, selection, selectedRowKeys, columns.length, displayRows.length]);
 
   useEffect(ensureOverlayPortal, []);
 
-  const insertedCount = pendingChanges.inserted.length;
-  const previousInserted = useRef(insertedCount);
   useEffect(() => {
-    if (insertedCount > previousInserted.current) {
-      editorRef.current?.scrollTo(0, displayRows.length - 1);
+    if (revealed) {
+      editorRef.current?.scrollTo(revealed[0], revealed[1]);
+      editorRef.current?.focus();
     }
-    previousInserted.current = insertedCount;
-  }, [insertedCount, displayRows.length]);
+  }, [revealed]);
 
   const onDelete = useCallback(
     (current: GridSelection) => {
@@ -309,12 +486,15 @@ export function DataGrid({
   const drawHeader = useCallback<DrawHeaderCallback>(
     ({ ctx, column, rect, theme }, drawContent) => {
       drawContent();
-      if (!sort || column.id !== sort.columnId) {
+      const position = sort.findIndex((entry) => entry.columnId === column.id);
+      const entry = sort[position];
+      if (!entry) {
         return;
       }
-      const x = rect.x + rect.width - 14;
+      const numbered = sort.length > 1;
+      const x = rect.x + rect.width - (numbered ? 22 : 14);
       const y = rect.y + rect.height / 2;
-      const tip = sort.direction === "asc" ? -2.5 : 2.5;
+      const tip = entry.direction === "asc" ? -2.5 : 2.5;
       ctx.beginPath();
       ctx.moveTo(x - 3.5, y - tip);
       ctx.lineTo(x, y + tip);
@@ -324,18 +504,14 @@ export function DataGrid({
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       ctx.stroke();
-    },
-    [sort],
-  );
-
-  const onHeaderClicked = useCallback(
-    (col: number) => {
-      const column = columns[col];
-      if (column && onSortChange) {
-        onSortChange(nextSort(sort, column.id));
+      if (numbered) {
+        ctx.font = `600 ${theme.markerFontStyle} ${theme.fontFamily}`;
+        ctx.fillStyle = theme.accentColor;
+        ctx.textAlign = "left";
+        ctx.fillText(String(position + 1), x + 7, y + 0.5);
       }
     },
-    [columns, sort, onSortChange],
+    [sort],
   );
 
   const validateCell = useCallback(
@@ -359,110 +535,197 @@ export function DataGrid({
     );
   }
 
+  const openMenu = (target: MenuTarget): void => {
+    menuTargeted.current = true;
+    setMenu(target);
+  };
+
+  const menuColumn = menu?.kind === "header" ? columns[menu.index] : undefined;
   const allDeleted =
     selectedRowKeys.length > 0 && selectedRowKeys.every((key) => pendingChanges.deleted.has(key));
-  const activeColumn = activeCell?.column;
 
   return (
     <ContextMenu>
-      <ContextMenuTrigger className={cn("relative min-h-0 overflow-hidden", className)}>
-        <DataEditor
-          ref={editorRef}
-          width="100%"
-          height="100%"
-          columns={gridColumns}
-          rows={displayRows.length}
-          getCellContent={getCellContent}
-          getRowThemeOverride={getRowThemeOverride}
-          theme={gridTheme.theme}
-          headerIcons={headerIcons}
-          drawHeader={drawHeader}
-          rowHeight={rowHeight}
-          headerHeight={headerHeight}
-          rowMarkers="clickable-number"
-          freezeColumns={freezeColumns}
-          gridSelection={selection}
-          onGridSelectionChange={setSelection}
-          getCellsForSelection
-          onPaste={editable}
-          onCellsEdited={onCellsEdited}
-          validateCell={validateCell}
-          onDelete={onDelete}
-          fillHandle={editable}
-          keybindings={{ search: true }}
-          cellActivationBehavior="double-click"
-          onHeaderClicked={onHeaderClicked}
-          onColumnResize={(column, size) => {
-            if (column.id !== undefined) {
-              const id = column.id;
-              setWidths((current) => ({ ...current, [id]: size }));
+      <ContextMenuTrigger
+        ref={wrapperRef}
+        className={cn("relative min-h-0 overflow-hidden", className)}
+        onContextMenuCapture={() => {
+          menuTargeted.current = false;
+        }}
+      >
+        <PixelSnap
+          revision={gridTheme}
+          className="size-full"
+          onContextMenu={(event) => {
+            if (!menuTargeted.current) {
+              event.preventDefault();
+              event.stopPropagation();
             }
           }}
-          smoothScrollX
-          smoothScrollY
-        />
-        {displayRows.length === 0 && <DataGridEmpty message={emptyMessage} action={emptyAction} />}
-      </ContextMenuTrigger>
-      <ContextMenuContent className="min-w-48">
-        <ContextMenuGroup>
-          <ContextMenuItem
-            disabled={!selection.current}
-            onClick={() => void editorRef.current?.emit("copy")}
-          >
-            Copy
-            <ContextMenuShortcut>
-              <Shortcut keys={["mod", "c"]} />
-            </ContextMenuShortcut>
-          </ContextMenuItem>
-          {editable && (
-            <ContextMenuItem
-              disabled={!selection.current}
-              onClick={() => void editorRef.current?.emit("paste")}
-            >
-              Paste
-              <ContextMenuShortcut>
-                <Shortcut keys={["mod", "v"]} />
-              </ContextMenuShortcut>
-            </ContextMenuItem>
-          )}
-          <ContextMenuItem
-            disabled={!activeColumn}
-            onClick={() => {
-              if (activeColumn) {
-                void navigator.clipboard.writeText(activeColumn.title);
+        >
+          <DataEditor
+            ref={editorRef}
+            width="100%"
+            height="100%"
+            columns={gridColumns}
+            rows={displayRows.length}
+            getCellContent={getCellContent}
+            getRowThemeOverride={getRowThemeOverride}
+            theme={gridTheme.theme}
+            headerIcons={headerIcons}
+            drawHeader={drawHeader}
+            rowHeight={rowHeight}
+            headerHeight={rowHeight + 2}
+            rowMarkers={{
+              kind: "both",
+              checkboxStyle: "square",
+              startIndex: firstRowNumber,
+              width: 52,
+            }}
+            freezeColumns={freezeColumns}
+            gridSelection={selection}
+            onGridSelectionChange={(next) => {
+              if (!keepSelection.current) {
+                setSelection(next);
               }
             }}
-          >
-            Copy Column Name
-          </ContextMenuItem>
-        </ContextMenuGroup>
-        {editable && (
-          <>
-            <ContextMenuSeparator />
-            <ContextMenuGroup>
-              <ContextMenuItem disabled={!selection.current} onClick={setNull}>
-                Set NULL
-                <ContextMenuShortcut>
-                  <Shortcut keys={["Del"]} />
-                </ContextMenuShortcut>
-              </ContextMenuItem>
-              {allDeleted ? (
-                <ContextMenuItem onClick={() => onRestoreRows?.(selectedRowKeys)}>
-                  Restore Row
-                </ContextMenuItem>
-              ) : (
-                <ContextMenuItem
-                  variant="destructive"
-                  disabled={selectedRowKeys.length === 0}
-                  onClick={() => onDeleteRows?.(selectedRowKeys)}
-                >
-                  {selectedRowKeys.length > 1
-                    ? `Delete ${selectedRowKeys.length.toLocaleString()} Rows`
-                    : "Delete Row"}
-                </ContextMenuItem>
-              )}
-            </ContextMenuGroup>
-          </>
+            getCellsForSelection
+            onCellsEdited={onCellsEdited}
+            validateCell={validateCell}
+            onDelete={onDelete}
+            fillHandle={editable}
+            keybindings={{ search: true, copy: false, cut: false, paste: false }}
+            cellActivationBehavior="double-click"
+            experimental={isWebKit ? { renderStrategy: "double-buffer" } : undefined}
+            onCellContextMenu={([col, row]) => {
+              if (col >= 0 && selection.columns.hasIndex(col)) {
+                openMenu({ kind: "header", index: col });
+                return;
+              }
+              if (col >= 0 && !selection.rows.hasIndex(row)) {
+                openMenu({ kind: "cell" });
+                return;
+              }
+              if (!selection.rows.hasIndex(row)) {
+                setSelection({
+                  ...emptySelection,
+                  rows: CompactSelection.fromSingleSelection(row),
+                });
+                // Glide selects a cell right after this callback, which would undo the row selection.
+                keepSelection.current = true;
+                queueMicrotask(() => {
+                  keepSelection.current = false;
+                });
+              }
+              openMenu({ kind: "rows" });
+            }}
+            onHeaderContextMenu={(col) => {
+              if (col < 0) {
+                return;
+              }
+              if (!selection.columns.hasIndex(col)) {
+                setSelection({
+                  ...emptySelection,
+                  columns: CompactSelection.fromSingleSelection(col),
+                });
+              }
+              openMenu({ kind: "header", index: col });
+            }}
+            onColumnResize={(column, size) => {
+              if (column.id !== undefined) {
+                const id = column.id;
+                setWidths((current) => ({ ...current, [id]: size }));
+              }
+            }}
+            smoothScrollX
+            smoothScrollY
+          />
+        </PixelSnap>
+        {displayRows.length === 0 && (
+          <DataGridEmpty top={rowHeight + 2} message={emptyMessage} action={emptyAction} />
+        )}
+      </ContextMenuTrigger>
+      <ContextMenuContent
+        className="min-w-48"
+        finalFocus={() => wrapperRef.current?.querySelector<HTMLElement>("canvas[tabindex]")}
+      >
+        {menu?.kind === "cell" && (
+          <CellMenu
+            editable={editable}
+            onCopy={() => {
+              writeClipboard(copyText());
+            }}
+            onPaste={pasteFromClipboard}
+            onSetNull={setNull}
+            onFilter={
+              onFilterByCell && activeCell
+                ? () => {
+                    onFilterByCell(activeCell);
+                  }
+                : undefined
+            }
+          />
+        )}
+        {menu?.kind === "rows" && (
+          <RowMenu
+            count={selectedRowKeys.length}
+            onCopy={() => {
+              writeClipboard(copyText());
+            }}
+            onDuplicate={
+              onDuplicateRows &&
+              (() => {
+                onDuplicateRows(selectedRowKeys);
+              })
+            }
+            onDelete={
+              onDeleteRows &&
+              (() => {
+                onDeleteRows(selectedRowKeys);
+              })
+            }
+            onRestore={
+              allDeleted && onRestoreRows
+                ? () => {
+                    onRestoreRows(selectedRowKeys);
+                  }
+                : undefined
+            }
+          />
+        )}
+        {menuColumn && (
+          <HeaderMenu
+            sorted={sort.find((entry) => entry.columnId === menuColumn.id)?.direction}
+            pinned={menu?.kind === "header" && menu.index < freezeColumns}
+            onSort={
+              onSortChange &&
+              ((direction) => {
+                onSortChange(
+                  direction
+                    ? [{ columnId: menuColumn.id, direction }]
+                    : sort.filter((entry) => entry.columnId !== menuColumn.id),
+                );
+              })
+            }
+            onCopyName={() => {
+              writeClipboard(menuColumn.title);
+            }}
+            onCopyValues={() => {
+              writeClipboard(copyText());
+            }}
+            onPin={
+              onPinColumn &&
+              ((pinned) => {
+                onPinColumn(menuColumn.id, pinned);
+              })
+            }
+            onHide={
+              onHideColumn &&
+              (() => {
+                onHideColumn(menuColumn.id);
+              })
+            }
+          />
         )}
       </ContextMenuContent>
     </ContextMenu>

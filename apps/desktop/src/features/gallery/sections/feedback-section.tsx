@@ -7,7 +7,7 @@ import {
   SearchXIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { ProductionBanner } from "@/components/production-banner.tsx";
+import { ProductionBadge } from "@/components/production-badge.tsx";
 import { StatusBar } from "@/components/status-bar.tsx";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -179,17 +179,17 @@ export function FeedbackSection(): React.JSX.Element {
         </GalleryExample>
       </div>
       <GalleryExample
-        title="Production Banner and Status Bar"
-        description="The banner sits under the header of a production connection; the status bar closes a table or query view."
+        title="Production Badge and Status Bar"
+        description="The status bar closes a table or query view. A production connection shows the red Production badge in it."
         className="overflow-hidden p-0"
       >
-        <ProductionBanner />
         <div className="h-24" />
         <StatusBar>
           <span className="flex items-center gap-1.5">
             <CircleIcon className="size-2 fill-success text-success" />
             Connected
           </span>
+          <ProductionBadge />
           <span className="ml-auto">12,408 rows</span>
           <span className="text-warning">3 pending</span>
         </StatusBar>

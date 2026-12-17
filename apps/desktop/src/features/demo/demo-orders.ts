@@ -78,8 +78,8 @@ export function generateOrders(count: number, seed: number): DataRow[] {
         customer: `${first} ${last}`,
         email: `${first}.${last}@example.com`.toLowerCase(),
         status,
-        total: Math.round(random() * 50_000) / 100,
-        paid: status === "pending" ? false : random() < 0.95,
+        total: (Math.round(random() * 50_000) / 100).toFixed(2),
+        paid: String(status === "pending" ? false : random() < 0.95),
         metadata: JSON.stringify({
           source: pick(random, sources, "web"),
           items: Math.floor(random() * 6) + 1,
@@ -100,13 +100,11 @@ export function filterRows(rows: readonly DataRow[], query: string): readonly Da
   }
 
   return rows.filter((row) =>
-    Object.values(row.values).some(
-      (value) => typeof value === "string" && value.toLowerCase().includes(needle),
-    ),
+    Object.values(row.values).some((value) => value?.toLowerCase().includes(needle)),
   );
 }
 
-function compareValues(a: CellValue, b: CellValue, direction: number): number {
+function compareValues(a: CellValue, b: CellValue, numeric: boolean): number {
   if (a === b) {
     return 0;
   }
@@ -116,16 +114,36 @@ function compareValues(a: CellValue, b: CellValue, direction: number): number {
   if (b === null) {
     return -1;
   }
-  return (a < b ? -1 : 1) * direction;
+  if (numeric) {
+    return Number(a) - Number(b);
+  }
+  return a < b ? -1 : 1;
 }
 
-export function sortRows(rows: readonly DataRow[], sort: SortState): readonly DataRow[] {
-  if (!sort) {
+export function sortRows(
+  rows: readonly DataRow[],
+  sort: SortState,
+  columns: readonly DataGridColumn[] = orderColumns,
+): readonly DataRow[] {
+  if (sort.length === 0) {
     return rows;
   }
 
-  const direction = sort.direction === "asc" ? 1 : -1;
-  return [...rows].sort((a, b) =>
-    compareValues(a.values[sort.columnId] ?? null, b.values[sort.columnId] ?? null, direction),
+  const numeric = new Set(
+    columns.filter((column) => column.type === "number").map((column) => column.id),
   );
+
+  return [...rows].sort((a, b) => {
+    for (const { columnId, direction } of sort) {
+      const order = compareValues(
+        a.values[columnId] ?? null,
+        b.values[columnId] ?? null,
+        numeric.has(columnId),
+      );
+      if (order !== 0) {
+        return direction === "asc" ? order : -order;
+      }
+    }
+    return 0;
+  });
 }

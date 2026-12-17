@@ -28,7 +28,7 @@ folder per engine, files run in name order.
 | `invoice_numbers`, `versioned_prices`     |     |       | yes     |        | Sequence, system-versioned table (`FOR SYSTEM_TIME`)            |
 | `products_search`                         |     |       |         | yes    | FTS5 virtual table and its shadow tables                        |
 | `playground` database                     | yes | yes   | yes     |        | Switching databases                                             |
-| `dbrew_readonly` user (password `dbrew`)  | yes | yes   | yes     |        | Permission errors on write                                      |
+| `dbrew_readonly` user (password `dbrew`)  | yes | yes   | yes     |        | Permission errors on write (Redis has an ACL user, see below)   |
 
 `all_types` rows, by `label`:
 

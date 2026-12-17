@@ -4,6 +4,10 @@ import type { Rgba } from "@/lib/theme-tokens.ts";
 
 export type GridTheme = {
   theme: Partial<Theme>;
+  keys: {
+    primary: Partial<Theme>;
+    foreign: Partial<Theme>;
+  };
   cells: CellStyles;
   rows: {
     inserted: Partial<Theme>;
@@ -30,7 +34,9 @@ export function toRgb(color: Rgba): string {
 
 export type TokenReader = (token: string) => Rgba;
 
-export function buildGridTheme(read: TokenReader): GridTheme {
+export const defaultFontSize = 13;
+
+export function buildGridTheme(read: TokenReader, fontSize = defaultFontSize): GridTheme {
   const background = flatten(read("background"), [0, 0, 0, 1]);
   const over = (token: string): Rgba => flatten(read(token), background);
   const foreground = over("foreground");
@@ -48,7 +54,7 @@ export function buildGridTheme(read: TokenReader): GridTheme {
     theme: {
       accentColor: toRgb(primary),
       accentFg: toRgb(primaryForeground),
-      accentLight: toRgb(mix(primary, background, 0.22)),
+      accentLight: toRgb(mix(primary, background, 0.26)),
       textDark: toRgb(foreground),
       textMedium: toRgb(mutedForeground),
       textLight: toRgb(faintText),
@@ -74,16 +80,20 @@ export function buildGridTheme(read: TokenReader): GridTheme {
       cellHorizontalPadding: 10,
       cellVerticalPadding: 3,
       headerIconSize: 15,
-      headerFontStyle: `600 12px ${sansFont},`,
-      baseFontStyle: "12.5px",
-      markerFontStyle: "11px",
+      headerFontStyle: `600 ${String(fontSize - 1)}px ${sansFont},`,
+      baseFontStyle: `${String(fontSize)}px`,
+      markerFontStyle: `${String(fontSize - 2)}px`,
       fontFamily: monoFont,
-      editorFontSize: "12.5px",
+      editorFontSize: `${String(fontSize)}px`,
       lineHeight: 1.4,
       roundingRadius: 4,
     },
+    keys: {
+      primary: { bgIconHeader: toRgb(over("primary-key")) },
+      foreign: { bgIconHeader: toRgb(over("foreign-key")) },
+    },
     cells: {
-      null: { textDark: toRgb(faintText), baseFontStyle: "italic 12.5px" },
+      null: { textDark: toRgb(faintText), baseFontStyle: `italic ${String(fontSize)}px` },
       edited: { bgCell: toRgb(mix(warning, background, 0.18)) },
     },
     rows: {

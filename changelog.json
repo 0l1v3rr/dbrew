@@ -1,6 +1,86 @@
 {
   "unreleased": [
     {
+      "type": "changed",
+      "text": "A production connection shows a red Production chip in the bottom bar instead of a bar above the tabs."
+    },
+    {
+      "type": "changed",
+      "text": "The Read-Only chip has a yellow lock, and column rows in the schema tree use a smaller font so names and types fit."
+    },
+    {
+      "type": "removed",
+      "text": "Filter by column in the schema tree's right-click menu, until it does something."
+    },
+    {
+      "type": "fixed",
+      "text": "An identity column that is GENERATED ALWAYS (for example id) is read-only in the grid, so a duplicated or new row leaves it to the database instead of failing on Save."
+    },
+    {
+      "type": "fixed",
+      "text": "Long column types in the schema tree no longer hide the column name."
+    },
+    {
+      "type": "changed",
+      "text": "Every right-click menu item has an icon, also Close Others and Close All on tabs."
+    },
+    {
+      "type": "fixed",
+      "text": "Pressing Enter in the filter bar applies the filter again when several table tabs are open; before, it could apply the filter of another tab."
+    },
+    {
+      "type": "changed",
+      "text": "Primary keys are gold and foreign keys teal everywhere: the schema tree, grid headers, the Columns menu and the cell inspector."
+    },
+    {
+      "type": "changed",
+      "text": "The grid's right-click menus have icons, the grid has a thin scrollbar like the sidebar, and the Sort menu picks columns with a searchable list."
+    },
+    {
+      "type": "fixed",
+      "text": "The Columns menu scrolls instead of running off the screen on tables with many columns, and dragging a column moves it only up or down."
+    },
+    {
+      "type": "added",
+      "text": "Table data: opening a table or a view shows its real rows. The bottom bar pages through them, shows roughly how many rows the table has and lets each tab pick its own row limit."
+    },
+    {
+      "type": "added",
+      "text": "Filter bar above the grid: type what comes after WHERE (for example status = 'paid' AND total > 100) and press Enter. Column names are completed, and a database error is shown above the rows."
+    },
+    {
+      "type": "added",
+      "text": "Columns and Sort buttons next to the filter: hide, reorder and pin columns, and sort by several columns."
+    },
+    {
+      "type": "added",
+      "text": "Edit rows in the grid: change cells, add a row, duplicate or delete the selected rows, then Save or Cancel in the bottom bar. A view, a table without a primary key or a read-only database user gets a Read-Only badge and no edit actions."
+    },
+    {
+      "type": "added",
+      "text": "Right-click menus in the grid: a cell (Copy, Paste, Set NULL, Filter by This Value), a column header (sort, copy the name or the values, pin, hide) and a row number (copy, duplicate, delete)."
+    },
+    {
+      "type": "added",
+      "text": "Reload in the bottom bar (Cmd/Ctrl+R) reloads the rows and the connection's schema; Cmd/Ctrl+S saves the pending changes."
+    },
+    {
+      "type": "added",
+      "text": "Settings that now work: Restore Tabs, Row Limit and the grid Font Size."
+    },
+    {
+      "type": "fixed",
+      "text": "Copy and paste in the grid work from the right-click menu and the keyboard."
+    },
+    {
+      "type": "fixed",
+      "text": "The grid no longer turns blurry after resizing the sidebar or moving the window to another display."
+    },
+    {
+      "type": "changed",
+      "text": "Clicking a column header selects the column; sorting moved to the header's right-click menu and the Sort button. Selected rows are easier to see."
+    },
+    {
       "type": "added",
       "text": "MariaDB in the engine list. MySQL, MariaDB, SQLite and Redis are marked Coming Soon until their drivers land, so only PostgreSQL can be picked for a new connection."
     },

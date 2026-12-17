@@ -57,16 +57,17 @@ bundle size): `pnpm build`, then open `target/release/bundle/macos/DBrew.app` or
 `pnpm db:up` starts these from `compose.yaml` and writes the SQLite file, each seeded with the
 same `shop` dataset plus edge-case tables; [test-data.md](test-data.md) lists what is in them and
 what to test with it. Ports are unusual on purpose so they do not clash with databases you already
-run. User and password are `dbrew`; `dbrew_readonly` (password `dbrew`) can only read.
+run. These are local test logins, not secrets. Keep this table in step with `compose.yaml` and
+`docker/seed/`: change it in the same change as they do.
 
-| Engine        | Host and port     | Database                                                                |
-| ------------- | ----------------- | ----------------------------------------------------------------------- |
-| PostgreSQL 18 | `localhost:54320` | `shop` (schemas `public`, `reporting`, `inventory`), `playground`       |
-| MySQL 8.4     | `localhost:33061` | `shop`, `reporting`, `playground`                                       |
-| MariaDB 11.8  | `localhost:33062` | `shop`, `reporting`, `playground`                                       |
-| SQLite        | file              | `docker/data/shop.sqlite`                                               |
-| Redis 8       | `localhost:63790` | keys under `shop:*`, databases 1 and 15                                 |
-| SSH bastion   | `localhost:22220` | tunnel to `postgres:5432`, `mysql:3306`, `mariadb:3306` or `redis:6379` |
+| Connection    | Host        | Port    | Database                                                              | User and password                  | Read-only user (password `dbrew`)                    |
+| ------------- | ----------- | ------- | --------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------- |
+| PostgreSQL 18 | `localhost` | `54320` | `shop` (schemas `public`, `reporting`, `inventory`), `playground`     | `dbrew` / `dbrew`                  | `dbrew_readonly`: `public`, `reporting`, `inventory` |
+| MySQL 8.4     | `localhost` | `33061` | `shop`, `reporting`, `playground`                                     | `dbrew` / `dbrew`                  | `dbrew_readonly`: `shop`, `reporting`                |
+| MariaDB 11.8  | `localhost` | `33062` | `shop`, `reporting`, `playground`                                     | `dbrew` / `dbrew`                  | `dbrew_readonly`: `shop`, `reporting`                |
+| SQLite        | file        |         | `docker/data/shop.sqlite`                                             | none                               | none                                                 |
+| Redis 8       | `localhost` | `63790` | index 0 (`shop:*`), 1 and 15 (`playground:*`)                         | no user, no password               | ACL user `dbrew_readonly`: read commands only        |
+| SSH bastion   | `localhost` | `22220` | tunnel to `postgres:5432`, `mysql:3306`, `mariadb:3306`, `redis:6379` | `dbrew` / `dbrew` or a key (below) |                                                      |
 
 To try an SSH tunnel, use the bastion as the SSH server (user `dbrew`) and the name and port the
 bastion sees as the database host, for example `postgres` and `5432`. Not `localhost`: the bastion

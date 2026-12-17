@@ -6,13 +6,15 @@ import {
   FolderIcon,
   FunctionSquareIcon,
   HashIcon,
-  KeyRoundIcon,
-  LinkIcon,
   TableIcon,
   ToggleLeftIcon,
   TypeIcon,
 } from "lucide-react";
 import type { ColumnKey, DataKind } from "@/bindings.gen.ts";
+import { ForeignKeyIcon } from "@/components/foreign-key-icon.tsx";
+import { PrimaryKeyIcon } from "@/components/primary-key-icon.tsx";
+
+type Icon = React.ComponentType<{ className?: string }>;
 
 export const schemaIcons = {
   schema: FolderIcon,
@@ -22,12 +24,12 @@ export const schemaIcons = {
   function: FunctionSquareIcon,
 };
 
-export const keyIcons: Record<ColumnKey, typeof KeyRoundIcon> = {
-  primary: KeyRoundIcon,
-  foreign: LinkIcon,
+export const keyIcons: Record<ColumnKey, Icon> = {
+  primary: PrimaryKeyIcon,
+  foreign: ForeignKeyIcon,
 };
 
-export const dataIcons: Record<DataKind, typeof KeyRoundIcon> = {
+export const dataIcons: Record<DataKind, Icon> = {
   number: HashIcon,
   text: TypeIcon,
   date: CalendarIcon,
