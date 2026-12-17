@@ -2,6 +2,12 @@
 
 One line per lesson: date, what happened, the rule now. Newest first.
 
+- 2026-12-17: `docker compose up --wait` failed because the one-shot `redis-seed` container exited,
+  and `pg_isready` over the socket reported healthy while init scripts were still running. Seed
+  Redis with `docker compose exec` after `up`, and health-check PostgreSQL over TCP
+  (`-h 127.0.0.1`).
+- 2026-12-17: The MySQL image runs init scripts with a non-utf8mb4 client charset, so unicode in
+  seeds was double-encoded ("Data too long"). Start every MySQL seed with `SET NAMES utf8mb4;`.
 - 2026-12-16: An agent ran `git rm --cached` to delete a file and so staged a change, which
   Oliver's rules forbid; it had to be unstaged again. Delete files with plain `rm` and never touch
   the index unless asked.

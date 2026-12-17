@@ -10,9 +10,9 @@ services:
     ports:
       - "54320:5432"
     volumes:
-      - ./docker/seed/postgres.sql:/docker-entrypoint-initdb.d/seed.sql:ro
+      - ./docker/seed/postgres:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U dbrew -d shop"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U dbrew -d shop"]
       interval: 2s
       retries: 30
 
@@ -26,7 +26,7 @@ services:
     ports:
       - "33061:3306"
     volumes:
-      - ./docker/seed/mysql.sql:/docker-entrypoint-initdb.d/seed.sql:ro
+      - ./docker/seed/mysql:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-udbrew", "-pdbrew"]
       interval: 2s
@@ -36,17 +36,9 @@ services:
     image: redis:8
     ports:
       - "63790:6379"
+    volumes:
+      - ./docker/seed/redis.sh:/seed.sh:ro
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s
       retries: 30
-
-  redis-seed:
-    image: redis:8
-    depends_on:
-      redis:
-        condition: service_healthy
-    volumes:
-      - ./docker/seed/redis.sh:/seed.sh:ro
-    entrypoint: ["sh", "/seed.sh"]
-    restart: "no"

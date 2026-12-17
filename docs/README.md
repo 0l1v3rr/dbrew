@@ -14,6 +14,7 @@ the docs change in the same pull request.
 | [ideas.md](ideas.md)                           | Inbox for ideas that are not planned yet                                  |
 | [development.md](development.md)               | Setup, daily commands, debugging, troubleshooting                         |
 | [testing.md](testing.md)                       | Test layers, rules and what must be tested                                |
+| [test-data.md](test-data.md)                   | What the test databases contain and the use cases to test with them       |
 | [research.md](research.md)                     | Similar projects, libraries, name and logo history                        |
 | [releasing.md](releasing.md)                   | How to cut a version                                                      |
 | [DEV-LESSONS.md](DEV-LESSONS.md)               | One line per mistake: what happened, what the rule is now                 |

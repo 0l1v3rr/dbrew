@@ -57,7 +57,7 @@ pnpm install
 pnpm dev        # starts the desktop app with hot reload
 pnpm check      # format, lint, typecheck and tests
 pnpm build      # builds an installable app into target/release/bundle
-pnpm db:up      # optional: seeded PostgreSQL, MySQL and Redis in Docker
+pnpm db:up      # optional: seeded PostgreSQL, MySQL, Redis (Docker) and SQLite
 ```
 
 ## Repository Layout

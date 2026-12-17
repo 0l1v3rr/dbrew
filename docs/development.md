@@ -30,7 +30,7 @@ Linux and Windows need extra system packages, see the
 | `pnpm format`  | Fix formatting (Prettier and rustfmt).                                                            |
 | `pnpm test`    | Vitest and `cargo test --workspace`.                                                              |
 | `pnpm build`   | Release build and installers in `target/release/bundle/`.                                         |
-| `pnpm db:up`   | Start the seeded test databases (Docker).                                                         |
+| `pnpm db:up`   | Start the seeded test databases (Docker) and write the SQLite test file.                          |
 | `pnpm db:down` | Stop them and delete their data.                                                                  |
 
 ## Testing Locally
@@ -53,17 +53,21 @@ bundle size): `pnpm build`, then open `target/release/bundle/macos/DBrew.app` or
 
 ## Test Databases
 
-`pnpm db:up` starts these from `compose.yaml`, each seeded with the same `shop` dataset (1000
-customers, 50 products, 5000 orders, a `reporting.customer_revenue` view). Ports are unusual on
-purpose so they do not clash with databases you already run. User and password are `dbrew`.
+`pnpm db:up` starts these from `compose.yaml` and writes the SQLite file, each seeded with the
+same `shop` dataset plus edge-case tables; [test-data.md](test-data.md) lists what is in them and
+what to test with it. Ports are unusual on purpose so they do not clash with databases you already
+run. User and password are `dbrew`; `dbrew_readonly` (password `dbrew`) can only read.
 
-| Engine        | Host and port     | Database            |
-| ------------- | ----------------- | ------------------- |
-| PostgreSQL 18 | `localhost:54320` | `shop`              |
-| MySQL 8.4     | `localhost:33061` | `shop`, `reporting` |
-| Redis 8       | `localhost:63790` | keys under `shop:*` |
+| Engine        | Host and port     | Database                                                          |
+| ------------- | ----------------- | ----------------------------------------------------------------- |
+| PostgreSQL 18 | `localhost:54320` | `shop` (schemas `public`, `reporting`, `inventory`), `playground` |
+| MySQL 8.4     | `localhost:33061` | `shop`, `reporting`, `playground`                                 |
+| SQLite        | file              | `docker/data/shop.sqlite`                                         |
+| Redis 8       | `localhost:63790` | keys under `shop:*`, databases 1 and 15                           |
 
-Seeds live in `docker/seed/`. `pnpm db:down` deletes everything; the next `db:up` seeds again.
+Seeds live in `docker/seed/`. The SQLite file needs only Node (`node docker/seed/sqlite.mjs`).
+`pnpm db:down` deletes everything; the next `db:up` seeds again. To reseed after changing a seed,
+run `pnpm db:down` first: the containers seed only an empty database.
 
 ## Adding Things
 

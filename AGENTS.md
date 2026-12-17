@@ -27,7 +27,7 @@ The full product picture is in [docs/product.md](docs/product.md).
 | `pnpm format`  | Prettier and rustfmt                                  |
 | `pnpm test`    | Vitest and `cargo test --workspace`                   |
 | `pnpm build`   | Installable app in `target/release/bundle/`           |
-| `pnpm db:up`   | Seeded PostgreSQL, MySQL and Redis in Docker          |
+| `pnpm db:up`   | Seeded PostgreSQL, MySQL, Redis (Docker) and SQLite   |
 | `pnpm db:down` | Stop the test databases and delete their data         |
 | `pnpm icons`   | Regenerate app icons from `assets/brand/app-icon.svg` |
 
@@ -50,7 +50,8 @@ apps/desktop/src-tauri/      Tauri shell: commands, capabilities, config, icons
 crates/dbrew-core/           Domain logic, no Tauri dependency (engines and their specs)
 crates/dbrew-store/          Local SQLite store (settings, projects, connections), keychain, migrations
 assets/brand/                Brand pack (SVGs, PNGs, Liquid Glass .icon)
-docker/seed/                 Seed data for the test databases (compose.yaml)
+docker/seed/                 Seed data for the test databases, one folder per engine
+docker/data/                 Generated SQLite test database (git-ignored)
 docs/                        Knowledge base
 .github/workflows/           release.yml: builds installers when a vX.Y.Z tag is pushed
 .agents/skills/              Agent skills: `release` plus vendored third-party ones (do not edit)
