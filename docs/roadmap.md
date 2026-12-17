@@ -17,8 +17,8 @@ Rough order, not dates. Each milestone should end with a usable app.
   disconnect, reconnect at startup (D-032).
 - Add, edit and test a PostgreSQL connection. Secrets in the keychain. Started: the New
   Connection dialog saves and edits every engine with SSH settings, passwords in the keychain
-  (D-028). Done for PostgreSQL without SSH: a real Test Connection. Next: SSH tunnels (D-P07),
-  then table data in the main panel.
+  (D-028). Done for PostgreSQL: a real Test Connection, also through an SSH tunnel (D-033).
+  Next: table data in the main panel.
 - Local SQLite store (D-014). Done: settings, projects and connections.
 
 ## 0.3: Browse
@@ -44,7 +44,7 @@ Rough order, not dates. Each milestone should end with a usable app.
 
 ## Later
 
-- SSH tunnels, MySQL, SQLite, Redis, themes.
+- MySQL, SQLite, Redis, themes.
 - Auto updates and signed releases (D-P09).
 - Crash and error reporting (D-P10).
 - End-to-end tests on Linux and Windows CI.

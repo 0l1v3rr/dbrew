@@ -59,3 +59,7 @@ One line per lesson: date, what happened, the rule now. Newest first.
 - 2026-12-17: A SQLite migration built `savedSecrets` with a subquery inside `json_object` and
   stored a string, not an array. Wrap JSON subqueries in `json(...)`; see
   [research.md](research.md#sqlx-notes-2026-12-17).
+- 2026-12-17: The first SSH tunnel test failed for the user with `localhost` as the database host
+  and the `.pub` file as the key, and the errors ("ConnectFailed", "Could not read key") did not
+  say why. With a tunnel the host is looked up on the SSH server: say so next to the field and in
+  the error, and translate library errors into what the user should change.

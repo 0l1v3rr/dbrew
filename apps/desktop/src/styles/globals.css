@@ -206,6 +206,11 @@
   color: var(--muted-foreground);
 }
 
+/* A long path or host name in an error wraps instead of running out of the toast. */
+[data-slot="toast-description"] {
+  overflow-wrap: anywhere;
+}
+
 /* The toast portal mounts before dialog portals, so with equal z-index an open dialog covered and blurred toasts. */
 [data-slot="toast-viewport"] {
   z-index: 60;

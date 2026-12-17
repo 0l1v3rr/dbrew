@@ -15,6 +15,7 @@ macro_rules! next_position {
 mod connections;
 mod projects;
 mod secrets;
+mod ssh_hosts;
 
 pub use secrets::{Keychain, MemorySecrets, SecretError, SecretStore, connection_secret_key};
 

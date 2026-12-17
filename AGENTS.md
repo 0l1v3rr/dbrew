@@ -28,7 +28,7 @@ The full product picture is in [docs/product.md](docs/product.md).
 | `pnpm test`    | Vitest and `cargo test --workspace`                   |
 | `pnpm test:db` | Driver tests against the test databases (`db:up`)     |
 | `pnpm build`   | Installable app in `target/release/bundle/`           |
-| `pnpm db:up`   | Seeded PostgreSQL, MySQL, Redis (Docker) and SQLite   |
+| `pnpm db:up`   | Seeded PostgreSQL, MySQL, Redis, SSH bastion, SQLite  |
 | `pnpm db:down` | Stop the test databases and delete their data         |
 | `pnpm icons`   | Regenerate app icons from `assets/brand/app-icon.svg` |
 
@@ -52,8 +52,8 @@ crates/dbrew-core/           Domain logic, no Tauri dependency (engines and thei
 crates/dbrew-store/          Local SQLite store (settings, projects, connections), keychain, migrations
 crates/dbrew-drivers/        Database drivers behind one `Driver` trait, open sessions
 assets/brand/                Brand pack (SVGs, PNGs, Liquid Glass .icon)
-docker/seed/                 Seed data for the test databases, one folder per engine
-docker/data/                 Generated SQLite test database (git-ignored)
+docker/seed/                 Seed data for the test databases, one folder per engine, and the SSH bastion
+docker/data/                 Generated SQLite test database and SSH test keys (git-ignored)
 docs/                        Knowledge base
 .github/workflows/           release.yml: builds installers when a vX.Y.Z tag is pushed
 .agents/skills/              Agent skills: `release` plus vendored third-party ones (do not edit)

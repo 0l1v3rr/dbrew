@@ -4,6 +4,7 @@ import * as api from "@/features/connections/api.ts";
 import {
   type Connection,
   type ConnectionLayout,
+  type HostKeyRequest,
   type Project,
   type SecretRequest,
   UNGROUPED,
@@ -33,15 +34,18 @@ export type ConnectionStore = {
   ) => Promise<Connection>;
   deleteConnection: (id: string) => void;
   secretRequest: SecretRequest | null;
+  hostKeyRequest: HostKeyRequest | null;
   restoredIds: readonly string[];
-  connect: (id: string, secrets?: api.ConnectionSecrets) => Promise<void>;
+  connect: (id: string, secrets?: api.ConnectionSecrets, trustedHostKey?: string) => Promise<void>;
   disconnect: (id: string) => void;
   refresh: (id: string) => Promise<void>;
   dismissSecretRequest: () => void;
+  dismissHostKeyRequest: () => void;
 };
 
 type ConnectOptions = {
   secrets?: api.ConnectionSecrets;
+  trustedHostKey?: string;
   ask: boolean;
 };
 
@@ -50,6 +54,7 @@ export function useConnectionStore(): ConnectionStore {
   const [layout, setLayout] = useState<ConnectionLayout>({});
   const [connections, setConnections] = useState<ReadonlyMap<string, Connection>>(new Map());
   const [secretRequest, setSecretRequest] = useState<SecretRequest | null>(null);
+  const [hostKeyRequest, setHostKeyRequest] = useState<HostKeyRequest | null>(null);
   const [restoredIds, setRestoredIds] = useState<readonly string[]>([]);
   const queue = useRef(Promise.resolve());
 
@@ -61,17 +66,22 @@ export function useConnectionStore(): ConnectionStore {
   }, []);
 
   const open = useCallback(
-    async (id: string, { secrets, ask }: ConnectOptions): Promise<void> => {
+    async (id: string, { secrets, trustedHostKey, ask }: ConnectOptions): Promise<void> => {
       patch(id, { status: "connecting", error: undefined });
       try {
-        const result = await api.openConnection(id, secrets ?? null);
+        const result = await api.openConnection(id, secrets ?? null, trustedHostKey ?? null);
         if (result.status === "connected") {
           patch(id, { status: "connected", schema: result.schema });
           return;
         }
         patch(id, { status: "disconnected" });
-        if (ask) {
+        if (!ask) {
+          return;
+        }
+        if (result.status === "secretsNeeded") {
           setSecretRequest({ connectionId: id, fields: result.fields });
+        } else {
+          setHostKeyRequest({ connectionId: id, hostKey: result.hostKey, secrets });
         }
       } catch (error) {
         patch(id, { status: "failed", error: errorMessage(error), schema: [] });
@@ -241,7 +251,8 @@ export function useConnectionStore(): ConnectionStore {
     },
     secretRequest,
     restoredIds,
-    connect: (id, secrets) => open(id, { secrets, ask: true }),
+    hostKeyRequest,
+    connect: (id, secrets, trustedHostKey) => open(id, { secrets, trustedHostKey, ask: true }),
     disconnect: (id) => {
       patch(id, { status: "disconnected", error: undefined, schema: [] });
       persist(() => api.closeConnection(id), "Could not disconnect");
@@ -261,6 +272,9 @@ export function useConnectionStore(): ConnectionStore {
     },
     dismissSecretRequest: () => {
       setSecretRequest(null);
+    },
+    dismissHostKeyRequest: () => {
+      setHostKeyRequest(null);
     },
   };
 }

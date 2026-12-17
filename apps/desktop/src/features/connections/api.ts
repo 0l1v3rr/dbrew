@@ -4,6 +4,7 @@ import {
   type ConnectionSecrets,
   type ConnectionInput_Deserialize,
   type Field,
+  type HostKey,
 } from "@/bindings.gen.ts";
 import {
   demoConnections,
@@ -24,7 +25,9 @@ export type ConnectionInput = ConnectionInput_Deserialize;
 export type { ConnectionSecrets };
 
 export type OpenResult =
-  { status: "connected"; schema: SchemaNode[] } | { status: "secretsNeeded"; fields: Field[] };
+  | { status: "connected"; schema: SchemaNode[] }
+  | { status: "secretsNeeded"; fields: Field[] }
+  | { status: "hostKeyNeeded"; hostKey: HostKey };
 
 export const DESKTOP_ONLY = "Connecting to a database works only in the desktop app.";
 
@@ -134,13 +137,14 @@ export async function loadSchema(id: string): Promise<SchemaNode[]> {
 export async function openConnection(
   id: string,
   secrets: ConnectionSecrets | null,
+  trustedHostKey: string | null,
 ): Promise<OpenResult> {
   if (!isTauri()) {
     throw new Error(DESKTOP_ONLY);
   }
 
-  const outcome = await commands.openConnection(id, secrets);
-  if (outcome.status === "secretsNeeded") {
+  const outcome = await commands.openConnection(id, secrets, trustedHostKey);
+  if (outcome.status !== "connected") {
     return outcome;
   }
   return { status: "connected", schema: await loadSchema(id) };

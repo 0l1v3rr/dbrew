@@ -10,9 +10,26 @@ authors.workspace = true
 [dependencies]
 dbrew-core.workspace = true
 async-trait = "0.1"
+# The defaults with ring instead of aws-lc-rs: one crypto backend with sqlx, no CMake to build.
+russh = { version = "0.66", default-features = false, features = [
+  "ring",
+  "flate2",
+  "cipher-aes-cbc",
+  "cipher-aes-ctr",
+  "cipher-aes-gcm",
+  "kex-dh",
+  "kex-ecdh",
+  "kex-mlkem",
+  "kex-mlkem-nistp",
+  "key-ecdsa",
+  "key-mldsa",
+  "key-rsa",
+  "key-encryption",
+  "hash-sha1",
+] }
 sqlx = { workspace = true, features = ["postgres", "derive", "tls-rustls-ring-webpki"] }
 thiserror.workspace = true
-tokio = { workspace = true, features = ["sync", "time"] }
+tokio = { workspace = true, features = ["io-util", "net", "rt", "sync", "time"] }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros", "rt"] }

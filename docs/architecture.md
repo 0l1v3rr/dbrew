@@ -69,6 +69,9 @@ update it when the spec or the stored config changes.
   factory `dbrew_drivers::connect(engine, config, secrets)` is the one place that maps an `Engine`
   to its driver; commands and the MCP server only use the trait. A driver reads `values` into its
   own settings. Today only PostgreSQL has one; the others answer "not supported yet".
+- An SSH tunnel is not the driver's business (D-033): `connect` opens it (`tunnel.rs`, `russh`),
+  points the config at the forwarded local port and wraps the driver so closing it closes the
+  tunnel too. Every engine with a server endpoint gets tunnels this way.
 - `Sessions` (managed Tauri state) keeps the open drivers by connection id. `schema` returns a
   generic tree of `SchemaNode`s (`dbrew-core/src/schema.rs`): the driver decides the shape
   (PostgreSQL: schemas, tables with columns, then Views and Functions folders), the UI only maps
@@ -134,10 +137,11 @@ release; a Vitest test enforces it.
 
 - `dbrew-core` has the `Engine` enum with an `EngineSpec` per engine, the connection config and its
   validation, and the `SchemaNode` tree. `dbrew-drivers` has the `Driver` trait, `Sessions` and the
-  PostgreSQL driver (connect, test, schema tree; no SSH tunnel and no queries yet).
+  PostgreSQL driver (connect, test, schema tree, SSH tunnels; no queries yet).
 - `dbrew-store` opens `dbrew.sqlite` in the OS app data folder on startup and runs its migrations
   (`crates/dbrew-store/migrations`). It holds `settings` (the theme, `reconnect`), `projects` and
-  `connections` (D-028), with `is_open` marking the connections to reconnect at startup (D-032). Secrets go through the `SecretStore` trait: `Keychain` (the `keyring` crate) in the app,
+  `connections` (D-028), with `is_open` marking the connections to reconnect at startup (D-032),
+  and `ssh_hosts`, the SSH server keys the user trusted (D-033). Secrets go through the `SecretStore` trait: `Keychain` (the `keyring` crate) in the app,
   `MemorySecrets` in tests. Keychain calls run in `spawn_blocking`. The Tauri shell manages the
   `Store` as state; commands get it with `State<'_, Store>`.
 - Test databases for driver work: `compose.yaml` (see [development.md](development.md));
@@ -152,9 +156,10 @@ release; a Vitest test enforces it.
 - Opening a connection in the sidebar connects it (`open_connection`, then `load_schema`) and
   shows its schema tree; the row shows connecting, connected or failed with the database message
   and Retry. Its menu has Refresh and Disconnect. A secret that is not saved is asked for in
-  `ConnectionSecretsDialog` (`open_connection` answers `secretsNeeded`). With Settings > Reconnect
+  `ConnectionSecretsDialog` (`open_connection` answers `secretsNeeded`), and an SSH server key
+  that is not trusted yet in `HostKeyDialog` (`hostKeyNeeded`). With Settings > Reconnect
   on, startup reopens the connections that were open (`connections_to_reconnect`), without asking
-  for secrets (D-032). Table tabs still show demo rows.
+  for secrets or host keys (D-032). Table tabs still show demo rows.
 - New Connection (sidebar menu, a project's menu or `Cmd/Ctrl+Shift+N`) opens a two-step dialog in
   `features/connection-dialog`: pick the engine, then the settings (Main and SSH tabs). Edit
   Connection (right-click a connection) opens the same dialog on the settings step. The form is a
@@ -163,7 +168,8 @@ release; a Vitest test enforces it.
   paths (SQLite file, SSH key) have a Choose File button that uses `tauri-plugin-dialog` (D-029).
   Test Connection validates the form, then really connects (`test_connection`) and shows the
   server version and the time it took, or the database message. When editing, an empty secret
-  falls back to the saved one.
+  falls back to the saved one. Rust decides what to ask first (unsaved secrets, an unknown SSH
+  server key), the same way as for opening a connection.
 - `Cmd/Ctrl+,` opens the settings dialog (General, Appearance, About, one page per project). Only
   the theme and Reconnect are saved; the other controls are placeholders.
 - `#/components` opens the component gallery (dev builds only, linked from Settings > About): every shadcn/ui component, the shared app components,

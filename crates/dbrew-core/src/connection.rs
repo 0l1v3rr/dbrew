@@ -140,6 +140,9 @@ pub struct ConnectionTest {
 pub const SSH_PASSWORD: &str = "ssh-password";
 pub const SSH_PASSPHRASE: &str = "ssh-passphrase";
 
+const SSH_PASSWORD_FIELD: Field = Field::new(SSH_PASSWORD, "SSH Password", FieldKind::Secret);
+const SSH_PASSPHRASE_FIELD: Field = Field::new(SSH_PASSPHRASE, "Key Passphrase", FieldKind::Secret);
+
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum InvalidConnection {
     #[error("{engine} needs a {expected} connection")]
@@ -193,10 +196,11 @@ impl ConnectionInput {
                 return Err(unknown(key));
             }
         }
-        let ssh_secret = match &self.config.endpoint {
-            Endpoint::Server(ServerEndpoint { ssh: Some(ssh), .. }) => ssh.auth.secret_name(),
-            _ => None,
-        };
+        let ssh_secret = self
+            .config
+            .ssh()
+            .and_then(|ssh| ssh.auth.secret_field())
+            .map(|field| field.key);
         for name in &self.config.saved_secrets {
             let secret = ssh_secret == Some(name.as_str())
                 || fields
@@ -241,16 +245,26 @@ impl ConnectionConfig {
         }
     }
 
-    /// The secret fields the user chose not to save: they are asked for on every connect.
+    pub fn ssh(&self) -> Option<&SshTunnel> {
+        match &self.endpoint {
+            Endpoint::Server(server) => server.ssh.as_ref(),
+            Endpoint::File(_) => None,
+        }
+    }
+
+    /// The secret fields the user chose not to save, of the engine and of the SSH tunnel: they
+    /// are asked for on every connect.
     pub fn unsaved_secrets(&self, engine: Engine) -> Vec<Field> {
         let spec = engine.spec();
         let method = self
             .auth_method
             .as_deref()
             .and_then(|id| spec.auth_method(id));
+        let ssh = self.ssh().and_then(|ssh| ssh.auth.secret_field());
         spec.fields
             .iter()
             .chain(method.into_iter().flat_map(|method| method.fields))
+            .chain(&ssh)
             .filter(|field| {
                 field.kind == FieldKind::Secret && !self.saved_secrets.contains(field.key)
             })
@@ -260,10 +274,10 @@ impl ConnectionConfig {
 }
 
 impl SshAuth {
-    const fn secret_name(&self) -> Option<&'static str> {
+    const fn secret_field(&self) -> Option<Field> {
         match self {
-            SshAuth::Password => Some(SSH_PASSWORD),
-            SshAuth::PublicKey { .. } => Some(SSH_PASSPHRASE),
+            SshAuth::Password => Some(SSH_PASSWORD_FIELD),
+            SshAuth::PublicKey { .. } => Some(SSH_PASSPHRASE_FIELD),
             SshAuth::Agent => None,
         }
     }
@@ -689,6 +703,32 @@ mod tests {
         };
 
         assert_eq!((keys(&saved), keys(&unsaved)), (vec![], vec!["password"]));
+    }
+
+    #[test]
+    fn asks_for_the_ssh_secret_that_is_not_saved() {
+        let cases = [
+            (SshAuth::Password, vec!["password", SSH_PASSWORD]),
+            (
+                SshAuth::PublicKey {
+                    key_path: "~/.ssh/id_ed25519".to_owned(),
+                },
+                vec!["password", SSH_PASSPHRASE],
+            ),
+            (SshAuth::Agent, vec!["password"]),
+        ];
+
+        for (auth, expected) in cases {
+            let config = saving(server(Some(tunnel(auth))), &[]);
+
+            let keys: Vec<_> = config
+                .unsaved_secrets(Engine::Postgres)
+                .iter()
+                .map(|field| field.key)
+                .collect();
+
+            assert_eq!(keys, expected);
+        }
     }
 
     #[test]

@@ -6,7 +6,7 @@ const seedDir = fileURLToPath(new URL("sqlite/", import.meta.url));
 const dataDir = fileURLToPath(new URL("../data/", import.meta.url));
 const target = `${dataDir}shop.sqlite`;
 
-rmSync(dataDir, { recursive: true, force: true });
+rmSync(target, { force: true });
 mkdirSync(dataDir, { recursive: true });
 
 const db = new DatabaseSync(target);

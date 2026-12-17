@@ -3,12 +3,15 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use dbrew_core::{
-    ConnectionConfig, ConnectionSecrets, ConnectionTest, Endpoint, Engine, SchemaNode,
-    ServerEndpoint,
+    ConnectionConfig, ConnectionSecrets, ConnectionTest, Endpoint, Engine, Field, SSH_PASSPHRASE,
+    SchemaNode, ServerEndpoint, SshAuth,
 };
+
+use crate::tunnel::Tunnel;
 
 mod postgres;
 mod sessions;
+mod tunnel;
 
 pub use sessions::Sessions;
 
@@ -18,8 +21,6 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 pub enum DriverError {
     #[error("{0} connections are not supported yet")]
     UnsupportedEngine(&'static str),
-    #[error("SSH tunnels are not supported yet")]
-    UnsupportedSsh,
     #[error("{0}")]
     InvalidSettings(&'static str),
     #[error("no answer from the server after {} seconds", CONNECT_TIMEOUT.as_secs())]
@@ -30,6 +31,10 @@ pub enum DriverError {
     Database(String),
     #[error("connection {0} is not open")]
     NotConnected(String),
+    #[error("SSH: {0}")]
+    Ssh(String),
+    #[error("the SSH server shows a key that is not trusted: {fingerprint}")]
+    UnknownHostKey { fingerprint: String },
 }
 
 /// One open connection to a database. Everything outside this crate talks to an engine only
@@ -42,27 +47,102 @@ pub trait Driver: Send + Sync {
     async fn close(&self);
 }
 
-/// Opens a connection with the driver of the engine. The one place that maps engines to drivers.
+struct Tunneled {
+    driver: Arc<dyn Driver>,
+    tunnel: Tunnel,
+}
+
+#[async_trait]
+impl Driver for Tunneled {
+    async fn server_version(&self) -> Result<String, DriverError> {
+        self.driver.server_version().await
+    }
+
+    async fn schema(&self) -> Result<Vec<SchemaNode>, DriverError> {
+        self.driver.schema().await
+    }
+
+    async fn close(&self) {
+        self.driver.close().await;
+        self.tunnel.close().await;
+    }
+}
+
+/// The secrets to ask the user for before connecting: the ones that are not saved. The key
+/// passphrase is asked for only when the key file has one.
+pub fn secrets_to_ask(engine: Engine, config: &ConnectionConfig) -> Vec<Field> {
+    let mut fields = config.unsaved_secrets(engine);
+    let key_needs_none = config.ssh().is_some_and(|ssh| match &ssh.auth {
+        SshAuth::PublicKey { key_path } => !tunnel::key_is_encrypted(key_path),
+        SshAuth::Password | SshAuth::Agent => false,
+    });
+    if key_needs_none {
+        fields.retain(|field| field.key != SSH_PASSPHRASE);
+    }
+    fields
+}
+
+/// Opens a connection with the driver of the engine, through the SSH tunnel of the config when it
+/// has one. `known_host` is the fingerprint of the SSH server key to accept: any other key fails
+/// with `UnknownHostKey`.
 pub async fn connect(
     engine: Engine,
     config: &ConnectionConfig,
     secrets: &ConnectionSecrets,
+    known_host: Option<&str>,
 ) -> Result<Arc<dyn Driver>, DriverError> {
-    if let Endpoint::Server(ServerEndpoint { ssh: Some(_), .. }) = &config.endpoint {
-        return Err(DriverError::UnsupportedSsh);
+    if !has_driver(engine) {
+        return Err(DriverError::UnsupportedEngine(engine.spec().label));
     }
     let connecting = async {
-        let driver: Arc<dyn Driver> = match engine {
-            Engine::Postgres => Arc::new(postgres::connect(config, secrets).await?),
-            Engine::Mysql | Engine::Sqlite | Engine::Redis => {
-                return Err(DriverError::UnsupportedEngine(engine.spec().label));
-            }
+        let Endpoint::Server(server @ ServerEndpoint { ssh: Some(ssh), .. }) = &config.endpoint
+        else {
+            return direct(engine, config, secrets).await;
         };
-        Ok(driver)
+        let tunnel = Tunnel::open(ssh, secrets, &server.host, server.port, known_host).await?;
+        let local = ConnectionConfig {
+            endpoint: Endpoint::Server(ServerEndpoint {
+                host: "127.0.0.1".to_owned(),
+                port: tunnel.port(),
+                ssh: None,
+            }),
+            ..config.clone()
+        };
+        match direct(engine, &local, secrets).await {
+            Ok(driver) => Ok(Arc::new(Tunneled { driver, tunnel }) as Arc<dyn Driver>),
+            Err(error) => {
+                tunnel.close().await;
+                Err(match error {
+                    DriverError::Unreachable { reason, .. } => DriverError::Unreachable {
+                        address: Tunnel::target(ssh, &server.host, server.port),
+                        reason,
+                    },
+                    other => other,
+                })
+            }
+        }
     };
     tokio::time::timeout(CONNECT_TIMEOUT, connecting)
         .await
         .map_err(|_| DriverError::Timeout)?
+}
+
+const fn has_driver(engine: Engine) -> bool {
+    matches!(engine, Engine::Postgres)
+}
+
+/// The one place that maps engines to drivers.
+async fn direct(
+    engine: Engine,
+    config: &ConnectionConfig,
+    secrets: &ConnectionSecrets,
+) -> Result<Arc<dyn Driver>, DriverError> {
+    match engine {
+        Engine::Postgres => Ok(Arc::new(postgres::connect(config, secrets).await?)),
+        Engine::Mysql | Engine::Sqlite | Engine::Redis => {
+            Err(DriverError::UnsupportedEngine(engine.spec().label))
+        }
+    }
 }
 
 /// Connects, asks the server who it is and disconnects again.
@@ -70,9 +150,10 @@ pub async fn test(
     engine: Engine,
     config: &ConnectionConfig,
     secrets: &ConnectionSecrets,
+    known_host: Option<&str>,
 ) -> Result<ConnectionTest, DriverError> {
     let started = Instant::now();
-    let driver = connect(engine, config, secrets).await?;
+    let driver = connect(engine, config, secrets, known_host).await?;
     let server = driver.server_version().await;
     driver.close().await;
     Ok(ConnectionTest {
@@ -85,7 +166,7 @@ pub async fn test(
 mod tests {
     use std::collections::{BTreeMap, BTreeSet};
 
-    use dbrew_core::{FileEndpoint, SshAuth, SshTunnel};
+    use dbrew_core::{FileEndpoint, SshTunnel};
 
     use super::*;
 
@@ -103,24 +184,54 @@ mod tests {
     }
 
     async fn connect_error(engine: Engine, config: ConnectionConfig) -> DriverError {
-        match connect(engine, &config, &ConnectionSecrets::default()).await {
+        match connect(engine, &config, &ConnectionSecrets::default(), None).await {
             Ok(_) => panic!("connected to {engine:?}"),
             Err(error) => error,
         }
     }
 
-    #[tokio::test]
-    async fn refuses_an_ssh_tunnel_until_tunnels_exist() {
-        let config = server(Some(SshTunnel {
-            host: "bastion".to_owned(),
-            port: 22,
+    fn tunnel(auth: SshAuth) -> SshTunnel {
+        SshTunnel {
+            host: "localhost".to_owned(),
+            port: 1,
             username: "deploy".to_owned(),
-            auth: SshAuth::Agent,
-        }));
+            auth,
+        }
+    }
+
+    #[tokio::test]
+    async fn says_which_ssh_server_it_could_not_reach() {
+        let config = server(Some(tunnel(SshAuth::Agent)));
 
         let error = connect_error(Engine::Postgres, config).await;
 
-        assert_eq!(error, DriverError::UnsupportedSsh);
+        assert!(
+            matches!(&error, DriverError::Unreachable { address, .. } if address == "localhost:1"),
+            "{error:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn opens_no_tunnel_for_an_engine_that_has_no_driver_yet() {
+        let config = server(Some(tunnel(SshAuth::Agent)));
+
+        let error = connect_error(Engine::Mysql, config).await;
+
+        assert_eq!(error.to_string(), "MySQL connections are not supported yet");
+    }
+
+    #[test]
+    fn asks_for_no_passphrase_when_the_key_file_has_none() {
+        let config = server(Some(tunnel(SshAuth::PublicKey {
+            key_path: "/nowhere/id_ed25519".to_owned(),
+        })));
+
+        let keys: Vec<_> = secrets_to_ask(Engine::Postgres, &config)
+            .iter()
+            .map(|field| field.key)
+            .collect();
+
+        assert_eq!(keys, ["password"]);
     }
 
     #[tokio::test]

@@ -138,6 +138,22 @@ Takeaways for the form model:
 - SQLite: a scalar subquery loses the JSON subtype, so `json_object('k', (SELECT json_group_array(...)))`
   stores a string. Wrap the subquery in `json(...)`.
 
+## russh Notes (2026-12-17)
+
+- The default features pull in `aws-lc-rs`, which needs CMake and a C compiler. Turn the defaults
+  off and list them with `ring` instead; sqlx already uses ring.
+- `client::Handler::check_server_key` rejects every key by default. Returning an error of your
+  own type from it is the simplest way to get the fingerprint out of a refused connection.
+- `Handle::channel_open_direct_tcpip` plus `Channel::into_stream` and
+  `tokio::io::copy_bidirectional` is a complete local port forward.
+- `keys::load_secret_key(path, None)` fails with `Error::KeyIsEncrypted` for a key with a
+  passphrase: that is how to know whether to ask for one. It does not expand `~`.
+- RSA keys need `best_supported_rsa_hash()`; with `None` russh signs with SHA-1, which current
+  servers refuse.
+- OpenSSH 9.8+ punishes failed logins per source address (`PerSourcePenalties`): after a wrong
+  password the next connections are dropped for a few seconds, which shows up as a bare
+  "Disconnected". The test bastion turns it off.
+
 ## Name (2026-12-15)
 
 Rejected first: Burrow (did not say "database"), TableTalk and other generic names. From a list

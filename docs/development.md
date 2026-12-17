@@ -31,7 +31,7 @@ Linux and Windows need extra system packages, see the
 | `pnpm test`    | Vitest and `cargo test --workspace`.                                                              |
 | `pnpm test:db` | Driver tests against the test databases. Run `pnpm db:up` first.                                  |
 | `pnpm build`   | Release build and installers in `target/release/bundle/`.                                         |
-| `pnpm db:up`   | Start the seeded test databases (Docker) and write the SQLite test file.                          |
+| `pnpm db:up`   | Start the seeded test databases and the SSH bastion (Docker), write the SQLite file and SSH keys. |
 | `pnpm db:down` | Stop them and delete their data.                                                                  |
 
 ## Testing Locally
@@ -65,6 +65,14 @@ run. User and password are `dbrew`; `dbrew_readonly` (password `dbrew`) can only
 | MySQL 8.4     | `localhost:33061` | `shop`, `reporting`, `playground`                                 |
 | SQLite        | file              | `docker/data/shop.sqlite`                                         |
 | Redis 8       | `localhost:63790` | keys under `shop:*`, databases 1 and 15                           |
+| SSH bastion   | `localhost:22220` | tunnel to `postgres:5432`, `mysql:3306` or `redis:6379`           |
+
+To try an SSH tunnel, use the bastion as the SSH server (user `dbrew`) and the name and port the
+bastion sees as the database host, for example `postgres` and `5432`. Not `localhost`: the bastion
+is its own container, so nothing listens on its port 5432. It accepts the password
+`dbrew` and the keys `db:up` writes to `docker/data/ssh/`: `id_ed25519` (no passphrase) and
+`id_ed25519_passphrase` (passphrase `dbrew`). Rebuilding the bastion image gives it a new host
+key, which is how to see the "key changed" warning.
 
 Seeds live in `docker/seed/`. The SQLite file needs only Node (`node docker/seed/sqlite.mjs`).
 `pnpm db:down` deletes everything; the next `db:up` seeds again. To reseed after changing a seed,

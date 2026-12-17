@@ -21,3 +21,9 @@ Format: `- **Name:** one sentence. (date, who)`
   Connection dialog, and a guide on how to add an engine. (2026-12-16, Oliver)
 - **Engine picker groups:** group the engines (SQL, key-value, files) and add a search once there
   are many. (2026-12-16, Oliver)
+- **Saved SSH tunnels:** name a bastion once (in Settings or a project) and pick it in the SSH tab,
+  for several databases behind one server. Until then each connection has its own settings
+  (D-033). (2026-12-17, Oliver)
+- **SSH extras:** read `~/.ssh/known_hosts` and `~/.ssh/config`, jump hosts, the SSH agent on
+  Windows, one SSH session shared by the connections of a bastion, a list of trusted servers to
+  review and forget. (2026-12-17, Claude)

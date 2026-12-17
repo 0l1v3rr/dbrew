@@ -33,7 +33,7 @@ fn password(value: &str) -> ConnectionSecrets {
 }
 
 async fn schema_of(config: &ConnectionConfig) -> Vec<SchemaNode> {
-    let driver = connect(Engine::Postgres, config, &password("dbrew"))
+    let driver = connect(Engine::Postgres, config, &password("dbrew"), None)
         .await
         .unwrap();
     let schema = driver.schema().await.unwrap();
@@ -42,7 +42,7 @@ async fn schema_of(config: &ConnectionConfig) -> Vec<SchemaNode> {
 }
 
 async fn error_of(config: &ConnectionConfig, secret: &str) -> DriverError {
-    test(Engine::Postgres, config, &password(secret))
+    test(Engine::Postgres, config, &password(secret), None)
         .await
         .unwrap_err()
 }
@@ -57,7 +57,7 @@ fn child<'a>(nodes: &'a [SchemaNode], label: &str) -> &'a SchemaNode {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn reports_the_server_version_when_the_test_succeeds() {
-    let result = test(Engine::Postgres, &shop(), &password("dbrew"))
+    let result = test(Engine::Postgres, &shop(), &password("dbrew"), None)
         .await
         .unwrap();
 
@@ -179,7 +179,7 @@ async fn keeps_a_session_until_it_is_closed() {
         config: shop(),
     };
     sessions
-        .open(&connection, &password("dbrew"))
+        .open(&connection, &password("dbrew"), None)
         .await
         .unwrap();
 

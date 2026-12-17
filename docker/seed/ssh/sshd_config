@@ -1,0 +1,11 @@
+# Test bastion only. StrictModes is off because the keys folder is mounted from the host, and
+# the penalties are off because the tests fail logins on purpose.
+Port 22
+PermitRootLogin no
+PasswordAuthentication yes
+PubkeyAuthentication yes
+AuthorizedKeysFile /keys/authorized_keys
+StrictModes no
+AllowTcpForwarding yes
+PerSourcePenalties no
+MaxStartups 100

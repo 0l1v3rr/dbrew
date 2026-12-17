@@ -18,10 +18,11 @@ export const commands = {
 	arrangeConnections: (groups: ConnectionGroup_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<null>("arrange_connections", { groups }, options),
 	/**
 	 * Tests the settings as they are in the dialog. `id` is the connection being edited: a secret
-	 * left empty then falls back to the saved one.
+	 * left empty then falls back to the saved one. With `ask`, secrets that are not saved are asked
+	 * for first.
 	 */
-	testConnection: (id: string | null, connection: ConnectionInput_Deserialize, secrets: ConnectionSecrets, options?: InvokeOptions) => __TAURI_INVOKE<ConnectionTest>("test_connection", { id, connection, secrets }, options),
-	openConnection: (id: string, secrets: ConnectionSecrets | null, options?: InvokeOptions) => __TAURI_INVOKE<OpenOutcome_Serialize>("open_connection", { id, secrets }, options),
+	testConnection: (id: string | null, connection: ConnectionInput_Deserialize, secrets: ConnectionSecrets, ask: boolean, trustedHostKey: string | null, options?: InvokeOptions) => __TAURI_INVOKE<TestOutcome_Serialize>("test_connection", { id, connection, secrets, ask, trustedHostKey }, options),
+	openConnection: (id: string, secrets: ConnectionSecrets | null, trustedHostKey: string | null, options?: InvokeOptions) => __TAURI_INVOKE<OpenOutcome_Serialize>("open_connection", { id, secrets, trustedHostKey }, options),
 	closeConnection: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("close_connection", { id }, options),
 	loadSchema: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<SchemaNode_Serialize[]>("load_schema", { id }, options),
 	connectionsToReconnect: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("connections_to_reconnect", undefined, options),
@@ -248,15 +249,30 @@ export type FileEndpoint = {
 	path: string,
 };
 
+/**
+ *  The key an SSH server shows that the user has not trusted yet. `changed` means an earlier,
+ *  different key was trusted for this server.
+ */
+export type HostKey = {
+	host: string,
+	port: number,
+	fingerprint: string,
+	changed: boolean,
+};
+
 export type OpenOutcome = OpenOutcome_Serialize | OpenOutcome_Deserialize;
 
 export type OpenOutcome_Deserialize = { status: "connected" } | 
 /**  The connection has secrets that are not saved: ask for them and open it again. */
-{ status: "secretsNeeded"; fields: Field_Deserialize[] };
+{ status: "secretsNeeded"; fields: Field_Deserialize[] } | 
+/**  Ask whether to trust the SSH server, then open it again with the fingerprint. */
+{ status: "hostKeyNeeded"; hostKey: HostKey };
 
 export type OpenOutcome_Serialize = { status: "connected" } | 
 /**  The connection has secrets that are not saved: ask for them and open it again. */
-{ status: "secretsNeeded"; fields: Field_Serialize[] };
+{ status: "secretsNeeded"; fields: Field_Serialize[] } | 
+/**  Ask whether to trust the SSH server, then open it again with the fingerprint. */
+{ status: "hostKeyNeeded"; hostKey: HostKey };
 
 export type Project = Project_Serialize | Project_Deserialize;
 
@@ -325,6 +341,12 @@ export type SshTunnel = {
 	username: string,
 	auth: SshAuth,
 };
+
+export type TestOutcome = TestOutcome_Serialize | TestOutcome_Deserialize;
+
+export type TestOutcome_Deserialize = { status: "passed"; test: ConnectionTest } | { status: "secretsNeeded"; fields: Field_Deserialize[] } | { status: "hostKeyNeeded"; hostKey: HostKey };
+
+export type TestOutcome_Serialize = { status: "passed"; test: ConnectionTest } | { status: "secretsNeeded"; fields: Field_Serialize[] } | { status: "hostKeyNeeded"; hostKey: HostKey };
 
 export type Theme = "light" | "dark" | "system";
 

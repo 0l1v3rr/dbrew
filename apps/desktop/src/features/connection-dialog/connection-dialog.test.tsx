@@ -30,6 +30,8 @@ const warehouse: EngineInfo = {
 
 const projects = [{ id: "shop", name: "Shop", url: null, icon: null }];
 
+const passed = { status: "passed", test: { server: "PostgreSQL 18.1", elapsedMs: 12 } };
+
 function renderDialog(
   request: ConnectionDialogRequest,
   onSave = vi.fn(() => Promise.resolve()),
@@ -154,6 +156,17 @@ describe("ConnectionDialog", () => {
     expect(screen.getByRole("tab", { name: /SSH/ })).toHaveAttribute("aria-selected", "true");
   });
 
+  it("says that the host is seen from the SSH server once a tunnel is on", () => {
+    renderDialog({ kind: "new", engine: "postgres" });
+    expect(screen.queryByText(/As the SSH server sees it/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /SSH/ }));
+    fireEvent.click(screen.getByRole("switch", { name: "Connect Through SSH" }));
+    fireEvent.click(screen.getByRole("tab", { name: /Main/ }));
+
+    expect(screen.getByText(/As the SSH server sees it/)).toBeInTheDocument();
+  });
+
   it("shows the backend error when saving fails", async () => {
     const onSave = vi.fn(() => Promise.reject(new Error("database is locked")));
     renderDialog({ kind: "new", engine: "sqlite" }, onSave);
@@ -211,7 +224,7 @@ describe("ConnectionDialog", () => {
   });
 
   it("reports the server after a successful connection test", async () => {
-    const testConnection = vi.fn(() => ({ server: "PostgreSQL 18.1", elapsedMs: 12 }));
+    const testConnection = vi.fn(() => passed);
     mockCommands({ test_connection: testConnection });
     renderDialog({ kind: "new", engine: "postgres" });
     type("Password", "hunter2");
@@ -236,21 +249,47 @@ describe("ConnectionDialog", () => {
     expect(screen.getAllByText("Could not connect")).toHaveLength(2);
   });
 
-  it("asks for a password that is not saved before testing", async () => {
-    const testConnection = vi.fn(() => ({ server: "PostgreSQL 18.1", elapsedMs: 12 }));
+  it("asks for the secrets the backend needs before testing", async () => {
+    const fields = [{ key: "ssh-password", label: "SSH Password", kind: { type: "secret" } }];
+    const testConnection = vi
+      .fn()
+      .mockReturnValueOnce({ status: "secretsNeeded", fields })
+      .mockReturnValue(passed);
     mockCommands({ test_connection: testConnection });
     renderDialog({ kind: "new", engine: "postgres" });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Save Password" }));
+    type("Password", "hunter2");
     fireEvent.click(screen.getByRole("button", { name: "Test Connection" }));
     const prompt = within(await screen.findByRole("dialog", { name: "Test Connection" }));
 
-    fireEvent.change(prompt.getByLabelText("Password"), { target: { value: "typed" } });
+    fireEvent.change(prompt.getByLabelText("SSH Password"), { target: { value: "typed" } });
     fireEvent.click(prompt.getByRole("button", { name: "Test Connection" }));
 
     await waitFor(() => {
-      expect(testConnection).toHaveBeenCalledWith(
-        expect.objectContaining({ secrets: { password: "typed" } }),
+      expect(testConnection).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          secrets: { password: "hunter2", "ssh-password": "typed" },
+          ask: false,
+        }),
       );
     });
+  });
+
+  it("tests again with the SSH server key the user trusted", async () => {
+    const hostKey = { host: "bastion", port: 22, fingerprint: "SHA256:abc", changed: false };
+    const testConnection = vi
+      .fn()
+      .mockReturnValueOnce({ status: "hostKeyNeeded", hostKey })
+      .mockReturnValue(passed);
+    mockCommands({ test_connection: testConnection });
+    renderDialog({ kind: "new", engine: "postgres" });
+    fireEvent.click(screen.getByRole("button", { name: "Test Connection" }));
+    const prompt = within(await screen.findByRole("dialog", { name: "Trust This SSH Server?" }));
+
+    fireEvent.click(prompt.getByRole("button", { name: "Trust and Test" }));
+
+    expect(await screen.findByText("Connected to PostgreSQL 18.1 in 12 ms")).toBeInTheDocument();
+    expect(testConnection).toHaveBeenLastCalledWith(
+      expect.objectContaining({ trustedHostKey: "SHA256:abc" }),
+    );
   });
 });

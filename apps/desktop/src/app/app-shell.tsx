@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/resizable.tsx";
 import { ConnectionSecretsDialog } from "@/features/connections/connection-secrets-dialog.tsx";
 import { ConnectionSidebar } from "@/features/connections/connection-sidebar.tsx";
+import { HostKeyDialog } from "@/features/connections/host-key-dialog.tsx";
 import { type ConnectionDialogRequest, connectionName } from "@/features/connections/types.ts";
 import { useConnectionStore } from "@/features/connections/use-connection-store.ts";
 import { useEngines } from "@/features/engines/use-engines.ts";
@@ -33,7 +34,7 @@ export function AppShell(): React.JSX.Element {
   const project = store.projects.find((entry) =>
     store.layout[entry.id]?.includes(connectionId ?? ""),
   );
-  const { secretRequest } = store;
+  const { secretRequest, hostKeyRequest } = store;
   const asking = secretRequest ? store.connections.get(secretRequest.connectionId) : undefined;
 
   function toggleSidebar(): void {
@@ -139,6 +140,17 @@ export function AppShell(): React.JSX.Element {
           }
         }}
         onClose={store.dismissSecretRequest}
+      />
+      <HostKeyDialog
+        hostKey={hostKeyRequest?.hostKey ?? null}
+        actionLabel="Trust and Connect"
+        onTrust={(fingerprint) => {
+          store.dismissHostKeyRequest();
+          if (hostKeyRequest) {
+            void store.connect(hostKeyRequest.connectionId, hostKeyRequest.secrets, fingerprint);
+          }
+        }}
+        onClose={store.dismissHostKeyRequest}
       />
     </div>
   );

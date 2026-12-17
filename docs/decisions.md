@@ -188,8 +188,8 @@ driver, PostgreSQL, on 2026-12-17.
 
 - **Trait.** `Driver` is an object-safe async trait (`async-trait`), because open connections of
   different engines live in one map. `connect(engine, config, secrets)` is the only place that
-  names an engine; an engine without a driver, or a config with an SSH tunnel, gets a typed
-  "not supported yet" error until D-P07.
+  names an engine; an engine without a driver gets a typed "not supported yet" error. SSH
+  tunnels are D-033.
 - **Sessions.** `Sessions` keeps one driver per connection id in the Rust process. The UI holds
   only a status (disconnected, connecting, connected, failed) and the last tree.
 - **Schema tree.** A driver returns `SchemaNode { id, label, kind, detail, children }`. `kind` is
@@ -211,12 +211,35 @@ the flags are cleared. A reconnect never opens a dialog: a connection that needs
 stays closed, and one that fails shows its error with Retry and keeps its flag. Clicking a
 connection always connects it. Set on 2026-12-17.
 
+**D-033: SSH tunnels with `russh`, per connection (was D-P07).** Set on 2026-12-17.
+
+- **Library.** `russh` 0.66 with the `ring` backend: pure Rust, no system `ssh`, the same crypto
+  backend as sqlx.
+- **Engine-agnostic.** A tunnel forwards a port on `127.0.0.1` to the database, like `ssh -L`, and
+  the driver connects to that port. `dbrew_drivers::connect` opens the tunnel for any engine with
+  a server endpoint, so a new driver gets SSH for free and never sees the tunnel. While the
+  tunnel is open, other programs on the same computer can reach the forwarded port; they still
+  need the database login.
+- **Settings stay on the connection** (`Endpoint::Server.ssh`), not in a shared list of tunnels.
+  Every connection opens its own SSH session, so any number of tunnels and connections work at
+  the same time, also several through one bastion. Saved tunnels that several connections pick
+  are an addition for later ([ideas.md](ideas.md)); the stored config can gain them without a
+  rewrite.
+- **Authentication:** password, private key file (OpenSSH, PEM or PuTTY, with an optional
+  passphrase) or the SSH agent (`SSH_AUTH_SOCK`, macOS and Linux for now). The passphrase is
+  asked for only when the key file is encrypted and the passphrase is not saved.
+- **Host keys.** DBrew keeps its own list (`ssh_hosts`: host, port, SHA-256 fingerprint) and does
+  not read `~/.ssh/known_hosts`. An unknown key is never accepted silently: `open_connection`
+  and `test_connection` answer `hostKeyNeeded`, the UI shows the fingerprint and the user decides.
+  A key that differs from the trusted one gets a warning about interception. The key is stored
+  only after a connection worked with it. At startup (Reconnect) nothing is asked, so such a
+  connection stays closed.
+- **Keepalive** every 30 seconds, so an idle tunnel survives NAT and firewall timeouts.
+
 ## Proposed
 
 **D-P06: Frontend state.** TanStack Query for anything loaded through IPC, Zustand only if shared
 client state appears. No router until there are real pages; tabs are app state.
-
-**D-P07: SSH tunnels with `russh`.** Pure Rust, no system `ssh` needed.
 
 **D-P09: Distribution.** Auto updates with the Tauri updater plugin, macOS signing and
 notarization once there is an Apple Developer account. Release builds are D-018.

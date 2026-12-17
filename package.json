@@ -17,7 +17,7 @@
     "format": "prettier --write . && cargo fmt --all",
     "format:check": "prettier --check . && cargo fmt --all --check",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
-    "db:up": "node docker/seed/sqlite.mjs && docker compose up -d --wait && docker compose exec -T redis sh /seed.sh",
+    "db:up": "node docker/seed/sqlite.mjs && node docker/seed/ssh-keys.mjs && docker compose up -d --wait && docker compose exec -T redis sh /seed.sh",
     "db:down": "docker compose down -v && node -e \"fs.rmSync('docker/data', { recursive: true, force: true })\"",
     "icons": "pnpm --filter @dbrew/desktop tauri icon ../../assets/brand/app-icon.svg"
   },

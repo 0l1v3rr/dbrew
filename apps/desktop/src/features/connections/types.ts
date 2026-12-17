@@ -1,8 +1,10 @@
 import type {
   ConnectionConfig,
+  ConnectionSecrets,
   Engine,
   Environment,
   Field,
+  HostKey,
   Project_Serialize,
 } from "@/bindings.gen.ts";
 import type { TreeNode } from "@/components/tree-view/flatten-tree.ts";
@@ -34,6 +36,12 @@ export type Connection = {
 export type SecretRequest = {
   connectionId: string;
   fields: Field[];
+};
+
+export type HostKeyRequest = {
+  connectionId: string;
+  hostKey: HostKey;
+  secrets?: ConnectionSecrets;
 };
 
 export type Project = Project_Serialize;

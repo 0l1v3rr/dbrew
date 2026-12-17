@@ -13,7 +13,8 @@ does, not how it does it.
 | End to end            | WebdriverIO + `tauri-driver`   | `apps/desktop/e2e/`                       | Planned, Linux and Windows CI only (no macOS WebDriver) |
 
 `pnpm test` runs Vitest and `cargo test --workspace`. Database tests are `#[ignore]`d there, so
-`pnpm check` needs no Docker; run `pnpm test:db` whenever you touch a driver.
+`pnpm check` needs no Docker; run `pnpm test:db` whenever you touch a driver or the SSH tunnel
+(`tests/ssh.rs` goes through the `bastion` container to the seeded PostgreSQL).
 
 ## Rules
 

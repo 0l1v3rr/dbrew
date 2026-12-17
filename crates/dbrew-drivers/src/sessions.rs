@@ -18,8 +18,9 @@ impl Sessions {
         &self,
         connection: &Connection,
         secrets: &ConnectionSecrets,
+        known_host: Option<&str>,
     ) -> Result<(), DriverError> {
-        let driver = connect(connection.engine, &connection.config, secrets).await?;
+        let driver = connect(connection.engine, &connection.config, secrets, known_host).await?;
         let replaced = self
             .open
             .write()

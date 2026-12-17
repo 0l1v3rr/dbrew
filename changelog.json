@@ -2,6 +2,10 @@
   "unreleased": [
     {
       "type": "added",
+      "text": "SSH tunnels: reach a database through a bastion host with a password, a private key or the SSH agent. DBrew shows the server's key fingerprint the first time and warns if it ever changes."
+    },
+    {
+      "type": "added",
       "text": "Connect to PostgreSQL: open a connection in the sidebar to see its schemas, tables, columns, views and functions. A password that is not saved is asked for when you connect."
     },
     {

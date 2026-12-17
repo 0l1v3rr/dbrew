@@ -1,5 +1,7 @@
-use dbrew_core::{ConnectionInput, ConnectionSecrets, ConnectionTest, Field, SchemaNode};
-use dbrew_drivers::Sessions;
+use dbrew_core::{
+    ConnectionConfig, ConnectionInput, ConnectionSecrets, ConnectionTest, Field, SchemaNode,
+};
+use dbrew_drivers::{DriverError, Sessions};
 use dbrew_store::Store;
 use serde::Serialize;
 use specta::Type;
@@ -7,30 +9,111 @@ use tauri::State;
 
 use crate::commands::error::CommandError;
 
+/// The key an SSH server shows that the user has not trusted yet. `changed` means an earlier,
+/// different key was trusted for this server.
 #[derive(Debug, Serialize, Type)]
-#[serde(tag = "status", rename_all = "camelCase")]
+#[serde(rename_all = "camelCase")]
+pub struct HostKey {
+    host: String,
+    port: u16,
+    fingerprint: String,
+    changed: bool,
+}
+
+#[derive(Debug, Serialize, Type)]
+#[serde(
+    tag = "status",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum OpenOutcome {
     Connected,
     /// The connection has secrets that are not saved: ask for them and open it again.
     SecretsNeeded {
         fields: Vec<Field>,
     },
+    /// Ask whether to trust the SSH server, then open it again with the fingerprint.
+    HostKeyNeeded {
+        host_key: HostKey,
+    },
+}
+
+#[derive(Debug, Serialize, Type)]
+#[serde(
+    tag = "status",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum TestOutcome {
+    Passed { test: ConnectionTest },
+    SecretsNeeded { fields: Vec<Field> },
+    HostKeyNeeded { host_key: HostKey },
+}
+
+/// Runs `connect` with the SSH host key the user trusts: the one just accepted in the dialog, or
+/// the stored one. An accepted key is stored only after the connection worked with it.
+async fn with_host_key<T>(
+    store: &Store,
+    config: &ConnectionConfig,
+    accepted: Option<String>,
+    connect: impl AsyncFnOnce(Option<&str>) -> Result<T, DriverError>,
+) -> Result<Result<T, HostKey>, CommandError> {
+    let Some(ssh) = config.ssh() else {
+        return Ok(Ok(connect(None).await?));
+    };
+    let stored = store.ssh_host_key(&ssh.host, ssh.port).await?;
+    match connect(accepted.as_deref().or(stored.as_deref())).await {
+        Ok(connected) => {
+            if let Some(fingerprint) = &accepted {
+                store
+                    .trust_ssh_host(&ssh.host, ssh.port, fingerprint)
+                    .await?;
+            }
+            Ok(Ok(connected))
+        }
+        Err(DriverError::UnknownHostKey { fingerprint }) => Ok(Err(HostKey {
+            host: ssh.host.clone(),
+            port: ssh.port,
+            fingerprint,
+            changed: stored.is_some(),
+        })),
+        Err(error) => Err(error.into()),
+    }
 }
 
 /// Tests the settings as they are in the dialog. `id` is the connection being edited: a secret
-/// left empty then falls back to the saved one.
+/// left empty then falls back to the saved one. With `ask`, secrets that are not saved are asked
+/// for first.
 #[tauri::command]
 pub async fn test_connection(
     store: State<'_, Store>,
     id: Option<String>,
     connection: ConnectionInput,
     secrets: ConnectionSecrets,
-) -> Result<ConnectionTest, CommandError> {
+    ask: bool,
+    trusted_host_key: Option<String>,
+) -> Result<TestOutcome, CommandError> {
     connection.validate()?;
+    let fields = dbrew_drivers::secrets_to_ask(connection.engine, &connection.config);
+    if ask && !fields.is_empty() {
+        return Ok(TestOutcome::SecretsNeeded { fields });
+    }
     let secrets = store
         .connection_secrets(id.as_deref(), &connection.config, secrets)
         .await?;
-    Ok(dbrew_drivers::test(connection.engine, &connection.config, &secrets).await?)
+    let tested = with_host_key(
+        &store,
+        &connection.config,
+        trusted_host_key,
+        async |known_host| {
+            dbrew_drivers::test(connection.engine, &connection.config, &secrets, known_host).await
+        },
+    )
+    .await?;
+    Ok(match tested {
+        Ok(test) => TestOutcome::Passed { test },
+        Err(host_key) => TestOutcome::HostKeyNeeded { host_key },
+    })
 }
 
 #[tauri::command]
@@ -39,16 +122,26 @@ pub async fn open_connection(
     sessions: State<'_, Sessions>,
     id: String,
     secrets: Option<ConnectionSecrets>,
+    trusted_host_key: Option<String>,
 ) -> Result<OpenOutcome, CommandError> {
     let connection = store.connection(&id).await?;
-    let unsaved = connection.config.unsaved_secrets(connection.engine);
-    if secrets.is_none() && !unsaved.is_empty() {
-        return Ok(OpenOutcome::SecretsNeeded { fields: unsaved });
+    let fields = dbrew_drivers::secrets_to_ask(connection.engine, &connection.config);
+    if secrets.is_none() && !fields.is_empty() {
+        return Ok(OpenOutcome::SecretsNeeded { fields });
     }
     let secrets = store
         .connection_secrets(Some(&id), &connection.config, secrets.unwrap_or_default())
         .await?;
-    sessions.open(&connection, &secrets).await?;
+    let opened = with_host_key(
+        &store,
+        &connection.config,
+        trusted_host_key,
+        async |known_host| sessions.open(&connection, &secrets, known_host).await,
+    )
+    .await?;
+    if let Err(host_key) = opened {
+        return Ok(OpenOutcome::HostKeyNeeded { host_key });
+    }
     store.set_connection_open(&id, true).await?;
     Ok(OpenOutcome::Connected)
 }
@@ -76,4 +169,151 @@ pub async fn connections_to_reconnect(
     store: State<'_, Store>,
 ) -> Result<Vec<String>, CommandError> {
     Ok(store.connections_to_reconnect().await?)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::{BTreeMap, BTreeSet};
+    use std::sync::Arc;
+
+    use dbrew_core::{Endpoint, ServerEndpoint, SshAuth, SshTunnel};
+    use dbrew_store::MemorySecrets;
+    use tauri::async_runtime::block_on;
+
+    use super::*;
+
+    const SHOWN: &str = "SHA256:shown";
+
+    fn config(ssh: bool) -> ConnectionConfig {
+        ConnectionConfig {
+            endpoint: Endpoint::Server(ServerEndpoint {
+                host: "db".to_owned(),
+                port: 5432,
+                ssh: ssh.then(|| SshTunnel {
+                    host: "bastion".to_owned(),
+                    port: 22,
+                    username: "deploy".to_owned(),
+                    auth: SshAuth::Agent,
+                }),
+            }),
+            auth_method: None,
+            values: BTreeMap::new(),
+            saved_secrets: BTreeSet::new(),
+        }
+    }
+
+    /// A server that shows the `SHOWN` key: connecting works only when that key is the known one.
+    async fn server(known_host: Option<&str>) -> Result<(), DriverError> {
+        if known_host == Some(SHOWN) {
+            Ok(())
+        } else {
+            Err(DriverError::UnknownHostKey {
+                fingerprint: SHOWN.to_owned(),
+            })
+        }
+    }
+
+    async fn store() -> Store {
+        Store::in_memory(Arc::new(MemorySecrets::default()))
+            .await
+            .unwrap()
+    }
+
+    #[test]
+    fn asks_about_the_key_of_a_server_nobody_trusted_yet() {
+        block_on(async {
+            let store = store().await;
+
+            let asked = with_host_key(&store, &config(true), None, server)
+                .await
+                .unwrap()
+                .unwrap_err();
+
+            assert_eq!(
+                (
+                    asked.host.as_str(),
+                    asked.fingerprint.as_str(),
+                    asked.changed
+                ),
+                ("bastion", SHOWN, false)
+            );
+        });
+    }
+
+    #[test]
+    fn remembers_an_accepted_key_once_the_connection_worked() {
+        block_on(async {
+            let store = store().await;
+
+            with_host_key(&store, &config(true), Some(SHOWN.to_owned()), server)
+                .await
+                .unwrap()
+                .unwrap();
+
+            let stored = store.ssh_host_key("bastion", 22).await.unwrap();
+            assert_eq!(stored.as_deref(), Some(SHOWN));
+        });
+    }
+
+    #[test]
+    fn does_not_remember_an_accepted_key_the_server_did_not_show() {
+        block_on(async {
+            let store = store().await;
+            let accepted = Some("SHA256:other".to_owned());
+
+            let asked = with_host_key(&store, &config(true), accepted, server)
+                .await
+                .unwrap();
+
+            let stored = store.ssh_host_key("bastion", 22).await.unwrap();
+            assert_eq!((asked.is_err(), stored), (true, None));
+        });
+    }
+
+    #[test]
+    fn connects_without_asking_to_a_server_with_the_stored_key() {
+        block_on(async {
+            let store = store().await;
+            store.trust_ssh_host("bastion", 22, SHOWN).await.unwrap();
+
+            let connected = with_host_key(&store, &config(true), None, server)
+                .await
+                .unwrap();
+
+            assert!(connected.is_ok());
+        });
+    }
+
+    #[test]
+    fn says_that_the_key_changed_when_another_one_was_trusted() {
+        block_on(async {
+            let store = store().await;
+            store
+                .trust_ssh_host("bastion", 22, "SHA256:old")
+                .await
+                .unwrap();
+
+            let asked = with_host_key(&store, &config(true), None, server)
+                .await
+                .unwrap()
+                .unwrap_err();
+
+            assert!(asked.changed);
+        });
+    }
+
+    #[test]
+    fn checks_no_host_key_without_an_ssh_tunnel() {
+        block_on(async {
+            let store = store().await;
+
+            let connected = with_host_key(&store, &config(false), None, async |known_host| {
+                Ok::<_, DriverError>(known_host.map(str::to_owned))
+            })
+            .await
+            .unwrap();
+
+            assert_eq!(connected.ok(), Some(None));
+        });
+    }
 }

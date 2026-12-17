@@ -93,7 +93,8 @@ regardless of theme.
   a `ContextMenu` only when there is a menu) and `WorkspaceTabMenu` (Close, Close Others, Close All,
   Duplicate, on the pure helpers in `tab-actions.ts`). `ThemeToggle` and `ReconnectSwitch` live in `features/settings`, `ConnectionState` (what a
   connection shows instead of a tree: connecting, failed with Retry, not connected, empty) and
-  `ConnectionSecretsDialog` (asks for the secrets that are not saved) in `features/connections`,
+  `ConnectionSecretsDialog` (asks for the secrets that are not saved) and `HostKeyDialog` (shows
+  the fingerprint of an SSH server and asks whether to trust it) in `features/connections`,
   `ChangeList` (a release's changes with colored type dots) in `features/whats-new`.
 
 ## Patterns
@@ -141,11 +142,17 @@ regardless of theme.
   in the row (red dot, the database message in mono, Retry), never a toast. The menu starts with
   Refresh and Disconnect when connected, Connect otherwise; schema nodes have Refresh too. A
   secret that is not saved is asked for in one small dialog, only after a click, never at startup.
+  The same goes for an SSH server DBrew has not seen: "Trust This SSH Server?" with the
+  fingerprint in mono. When the key differs from the trusted one, the dialog warns in red and its
+  action is destructive ("Trust the New Key").
   Saving an edited connection that was connected or failed connects it again.
 - **Test Connection:** a spinner in the button while it runs, then a small note left of the
   button: a green check with the server version and the time, or a red cross with "Could not
   connect". The database message of a failure comes as an error toast, never as an `Alert` in
-  the dialog. Any change to the form clears the note.
+  the dialog. Any change to the form clears the note. Toast text wraps anywhere, so a long path
+  or host name stays readable.
+- **Host with a tunnel:** when SSH is on, the Host field says that the host is the one the SSH
+  server sees. Errors of the tunnel say what to change, not the library's error name.
 - **Tree rows:** one click anywhere on a row opens or closes it (`TreeView`). A row whose click
   does something else (a table opens its tab) passes `expandOnClick` false and opens with its
   chevron or a double-click.

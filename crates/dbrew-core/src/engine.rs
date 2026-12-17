@@ -86,7 +86,7 @@ pub struct ChoiceOption {
 }
 
 impl Field {
-    const fn new(key: &'static str, label: &'static str, kind: FieldKind) -> Self {
+    pub(crate) const fn new(key: &'static str, label: &'static str, kind: FieldKind) -> Self {
         Self {
             key,
             label,

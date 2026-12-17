@@ -7,7 +7,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { useRef, useState } from "react";
-import type { ConnectionTest, Engine, EngineInfo, Field } from "@/bindings.gen.ts";
+import type { ConnectionTest, Engine, EngineInfo, Field, HostKey } from "@/bindings.gen.ts";
 import { EngineIcon } from "@/components/engine-icon.tsx";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -16,6 +16,7 @@ import { Spinner } from "@/components/ui/spinner.tsx";
 import { toast } from "@/components/ui/toast.tsx";
 import type { ConnectionSecrets, ConnectionInput } from "@/features/connections/api.ts";
 import { ConnectionSecretsDialog } from "@/features/connections/connection-secrets-dialog.tsx";
+import { HostKeyDialog } from "@/features/connections/host-key-dialog.tsx";
 import {
   type ConnectionDialogRequest,
   connectionName,
@@ -23,7 +24,6 @@ import {
 } from "@/features/connections/types.ts";
 import { testConnection } from "@/features/connection-dialog/api.ts";
 import {
-  activeFields,
   type ConnectionDraft,
   draftFromConnection,
   firstTabWithErrors,
@@ -37,6 +37,10 @@ import { EngineRequest } from "@/features/connection-dialog/engine-request.tsx";
 import { errorMessage } from "@/lib/error-message.ts";
 
 type Step = "engine" | "settings";
+
+type TestSecrets = { fields: Field[]; secrets: ConnectionSecrets };
+
+type TestHostKey = { hostKey: HostKey; secrets: ConnectionSecrets };
 
 type TestState =
   { status: "running" } | { status: "passed"; result: ConnectionTest } | { status: "failed" };
@@ -81,7 +85,8 @@ export function ConnectionWizard({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [test, setTest] = useState<TestState | null>(null);
-  const [testSecrets, setTestSecrets] = useState<Field[] | null>(null);
+  const [testSecrets, setTestSecrets] = useState<TestSecrets | null>(null);
+  const [testHostKey, setTestHostKey] = useState<TestHostKey | null>(null);
   const testRun = useRef(0);
 
   const engine = engines.find((entry) => entry.id === engineId);
@@ -124,14 +129,27 @@ export function ConnectionWizard({
     });
   }
 
-  function runTest(connection: ConnectionInput, secrets: ConnectionSecrets): void {
+  function runTest(secrets: ConnectionSecrets, ask: boolean, trustedHostKey: string | null): void {
+    if (!parsed?.success) {
+      return;
+    }
     testRun.current += 1;
     const run = testRun.current;
     setTest({ status: "running" });
-    testConnection(editing?.id ?? null, connection, secrets).then(
-      (result) => {
-        if (testRun.current === run) {
-          setTest({ status: "passed", result });
+    testConnection(editing?.id ?? null, parsed.connection, secrets, ask, trustedHostKey).then(
+      (outcome) => {
+        if (testRun.current !== run) {
+          return;
+        }
+        if (outcome.status === "passed") {
+          setTest({ status: "passed", result: outcome.test });
+          return;
+        }
+        setTest(null);
+        if (outcome.status === "secretsNeeded") {
+          setTestSecrets({ fields: outcome.fields, secrets });
+        } else {
+          setTestHostKey({ hostKey: outcome.hostKey, secrets });
         }
       },
       (error: unknown) => {
@@ -149,17 +167,8 @@ export function ConnectionWizard({
 
   function startTest(): void {
     const result = validated();
-    if (!result?.success || !engine) {
-      return;
-    }
-    const { savedSecrets, authMethod } = result.connection.config;
-    const unsaved = activeFields(engine, authMethod ?? null).filter(
-      (field) => field.kind.type === "secret" && !savedSecrets.includes(field.key),
-    );
-    if (unsaved.length > 0) {
-      setTestSecrets(unsaved);
-    } else {
-      runTest(result.connection, result.secrets);
+    if (result?.success) {
+      runTest(result.secrets, true, null);
     }
   }
 
@@ -300,17 +309,30 @@ export function ConnectionWizard({
         )}
       </footer>
       <ConnectionSecretsDialog
-        fields={testSecrets}
+        fields={testSecrets?.fields ?? null}
         title="Test Connection"
         actionLabel="Test Connection"
         onSubmit={(secrets) => {
           setTestSecrets(null);
-          if (parsed?.success) {
-            runTest(parsed.connection, { ...parsed.secrets, ...secrets });
+          if (testSecrets) {
+            runTest({ ...testSecrets.secrets, ...secrets }, false, null);
           }
         }}
         onClose={() => {
           setTestSecrets(null);
+        }}
+      />
+      <HostKeyDialog
+        hostKey={testHostKey?.hostKey ?? null}
+        actionLabel="Trust and Test"
+        onTrust={(fingerprint) => {
+          setTestHostKey(null);
+          if (testHostKey) {
+            runTest(testHostKey.secrets, false, fingerprint);
+          }
+        }}
+        onClose={() => {
+          setTestHostKey(null);
         }}
       />
     </form>

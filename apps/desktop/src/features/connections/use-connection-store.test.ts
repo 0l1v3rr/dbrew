@@ -179,7 +179,11 @@ describe("useConnectionStore", () => {
       await result.current.connect("c1");
     });
 
-    expect(openConnection).toHaveBeenCalledWith({ id: "c1", secrets: null });
+    expect(openConnection).toHaveBeenCalledWith({
+      id: "c1",
+      secrets: null,
+      trustedHostKey: null,
+    });
     expect(result.current.connections.get("c1")).toMatchObject({
       status: "connected",
       schema: [{ id: "public", kind: "folder", children: [{ label: "orders", kind: "table" }] }],
@@ -197,6 +201,36 @@ describe("useConnectionStore", () => {
 
     expect(result.current.secretRequest).toEqual({ connectionId: "c1", fields });
     expect(result.current.connections.get("c1")?.status).toBe("disconnected");
+  });
+
+  it("asks to trust an SSH server it does not know and keeps the typed secrets", async () => {
+    const hostKey = { host: "bastion", port: 22, fingerprint: "SHA256:abc", changed: false };
+    mockStore({ open_connection: () => ({ status: "hostKeyNeeded", hostKey }) });
+    const result = await renderStore();
+    const secrets = { "ssh-password": "typed" };
+
+    await act(async () => {
+      await result.current.connect("c1", secrets);
+    });
+
+    expect(result.current.hostKeyRequest).toEqual({ connectionId: "c1", hostKey, secrets });
+    expect(result.current.connections.get("c1")?.status).toBe("disconnected");
+  });
+
+  it("connects with the SSH server key the user trusted", async () => {
+    const openConnection = vi.fn(() => ({ status: "connected" }));
+    mockStore({ open_connection: openConnection, load_schema: () => ordersSchema });
+    const result = await renderStore();
+
+    await act(async () => {
+      await result.current.connect("c1", undefined, "SHA256:abc");
+    });
+
+    expect(openConnection).toHaveBeenCalledWith({
+      id: "c1",
+      secrets: null,
+      trustedHostKey: "SHA256:abc",
+    });
   });
 
   it("keeps the message of the database when connecting fails", async () => {

@@ -27,6 +27,11 @@ export function ServerFields({
           placeholder="localhost"
           value={draft.host}
           error={errors.host}
+          description={
+            draft.ssh.enabled
+              ? "As the SSH server sees it: localhost when the database runs on that server."
+              : undefined
+          }
           onValueChange={(host) => {
             onChange({ host });
           }}
