@@ -47,6 +47,9 @@ jobs:
           projectPath: apps/desktop
           tagName: ${{ github.ref_name }}
           releaseName: DBrew ${{ github.ref_name }}
-          releaseBody: See What's New in the app or changelog.json for the changes.
+          releaseBody: |
+            See What's New in the app or changelog.json for the changes.
+
+            DBrew is not signed by Apple or Microsoft yet. On macOS, after dragging DBrew to Applications, run `xattr -dr com.apple.quarantine /Applications/DBrew.app` once, or macOS says the app is damaged. On Windows, click More info, then Run anyway. Details: https://github.com/0l1v3rr/dbrew#install
           releaseDraft: true
           args: ${{ matrix.args }} --config src-tauri/tauri.release.conf.json

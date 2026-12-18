@@ -49,8 +49,16 @@ Download the latest version from [Releases](https://github.com/0l1v3rr/dbrew/rel
 
 DBrew is not signed by Apple or Microsoft yet, so the first start shows a warning:
 
-- **macOS:** open DBrew once, then System Settings > Privacy & Security > Open Anyway. If macOS
-  says the app is damaged, run `xattr -dr com.apple.quarantine /Applications/DBrew.app`.
+- **macOS:** drag DBrew to Applications, then run this once in Terminal. Without it macOS says the
+  app "is damaged": that only means it was downloaded and is not signed by Apple.
+
+  ```bash
+  xattr -dr com.apple.quarantine /Applications/DBrew.app
+  ```
+
+  If macOS instead says it cannot verify DBrew, open System Settings > Privacy & Security and click
+  Open Anyway.
+
 - **Windows:** in the SmartScreen dialog click More info, then Run anyway.
 
 **Updates:** DBrew checks for a new version at startup and installs it when you click Update. Your
