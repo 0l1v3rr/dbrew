@@ -49,11 +49,11 @@ Rough order, not dates. Each milestone should end with a usable app.
   snippets.
 - ERD view.
 
-## 0.7: MVP Release
+## 0.7: MVP Release (done)
 
-- Done: updates from GitHub Releases (D-042), a backup of the store before new migrations, the
-  local log file and Copy Diagnostics (D-043), the README with a screenshot.
-- Next: make the repo public, release v0.7.0.
+- Updates from GitHub Releases (D-042), a backup of the store before new migrations, the local log
+  file and Copy Diagnostics (D-043), the README with a screenshot.
+- The repo is public; v0.7.0 is the first public release.
 
 ## Later
 

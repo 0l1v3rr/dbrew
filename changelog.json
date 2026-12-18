@@ -1,239 +1,245 @@
 {
-  "unreleased": [
-    {
-      "type": "added",
-      "text": "Query tabs: New Query in the right-click menu of a connection, a table or a view, or the plus next to the tabs, opens a SQL editor above a result grid. The line between them can be dragged. A query opened on a table starts with a SELECT of it."
-    },
-    {
-      "type": "added",
-      "text": "Run (Cmd/Ctrl+Enter) runs the statement under the cursor (on an empty line, the one above it), or the selection: any SQL the database user may run. Rows show in the grid (the first 10,000), a change shows how many rows it affected, and a database error is shown above the result. Table and column names are completed."
-    },
-    {
-      "type": "added",
-      "text": "The text of a query tab is saved with the tab and comes back at the next start when Restore Tabs is on."
-    },
-    {
-      "type": "added",
-      "text": "Stop next to Run cancels the running statement on the server."
-    },
-    {
-      "type": "added",
-      "text": "A query opened on a table or a view has sample buttons under the editor: SELECT *, SELECT, INSERT, UPDATE and DELETE add a statement for that table. UPDATE and DELETE end in WHERE false, so nothing changes until you edit it."
-    },
-    {
-      "type": "added",
-      "text": "Settings > Appearance > Line Numbers shows or hides the line numbers of the SQL editor, and Font Size now also sets its text size."
-    },
-    {
-      "type": "added",
-      "text": "From Website in project settings fetches the icon of the project's website once and uses it as the project icon."
-    },
-    {
-      "type": "changed",
-      "text": "A production connection shows a red Production chip in the bottom bar instead of a bar above the tabs."
-    },
-    {
-      "type": "changed",
-      "text": "The Read-Only chip has a yellow lock, and column rows in the schema tree use a smaller font so names and types fit."
-    },
-    {
-      "type": "changed",
-      "text": "Right-clicking a row in the schema tree only opens its menu: it no longer opens the table or expands the folder."
-    },
-    {
-      "type": "changed",
-      "text": "The line between two panels gets thicker while you hover or drag it."
-    },
-    {
-      "type": "fixed",
-      "text": "A double-click in the SQL editor always selects the word, also when the pointer moves a little or the two clicks are slow."
-    },
-    {
-      "type": "removed",
-      "text": "Filter by column in the schema tree's right-click menu, until it does something."
-    },
-    {
-      "type": "fixed",
-      "text": "An identity column that is GENERATED ALWAYS (for example id) is read-only in the grid, so a duplicated or new row leaves it to the database instead of failing on Save."
-    },
-    {
-      "type": "fixed",
-      "text": "Long column types in the schema tree no longer hide the column name."
-    },
-    {
-      "type": "changed",
-      "text": "Every right-click menu item has an icon, also Close Others and Close All on tabs."
-    },
-    {
-      "type": "fixed",
-      "text": "Pressing Enter in the filter bar applies the filter again when several table tabs are open; before, it could apply the filter of another tab."
-    },
-    {
-      "type": "changed",
-      "text": "Primary keys are gold and foreign keys teal everywhere: the schema tree, grid headers, the Columns menu and the cell inspector."
-    },
-    {
-      "type": "changed",
-      "text": "The grid's right-click menus have icons, the grid has a thin scrollbar like the sidebar, and the Sort menu picks columns with a searchable list."
-    },
-    {
-      "type": "fixed",
-      "text": "The Columns menu scrolls instead of running off the screen on tables with many columns, and dragging a column moves it only up or down."
-    },
-    {
-      "type": "added",
-      "text": "Table data: opening a table or a view shows its real rows. The bottom bar pages through them, shows roughly how many rows the table has and lets each tab pick its own row limit."
-    },
-    {
-      "type": "added",
-      "text": "Filter bar above the grid: type what comes after WHERE (for example status = 'paid' AND total > 100) and press Enter. Column names are completed, and a database error is shown above the rows."
-    },
-    {
-      "type": "added",
-      "text": "Columns and Sort buttons next to the filter: hide, reorder and pin columns, and sort by several columns."
-    },
-    {
-      "type": "added",
-      "text": "Edit rows in the grid: change cells, add a row, duplicate or delete the selected rows, then Save or Cancel in the bottom bar. A view, a table without a primary key or a read-only database user gets a Read-Only badge and no edit actions."
-    },
-    {
-      "type": "added",
-      "text": "Right-click menus in the grid: a cell (Copy, Paste, Set NULL, Filter by This Value), a column header (sort, copy the name or the values, pin, hide) and a row number (copy, duplicate, delete)."
-    },
-    {
-      "type": "added",
-      "text": "Reload in the bottom bar (Cmd/Ctrl+R) reloads the rows and the connection's schema; Cmd/Ctrl+S saves the pending changes."
-    },
-    {
-      "type": "added",
-      "text": "Settings that now work: Restore Tabs, Row Limit and the grid Font Size."
-    },
-    {
-      "type": "fixed",
-      "text": "Copy and paste in the grid work from the right-click menu and the keyboard."
-    },
-    {
-      "type": "fixed",
-      "text": "The grid no longer turns blurry after resizing the sidebar or moving the window to another display."
-    },
-    {
-      "type": "changed",
-      "text": "Clicking a column header selects the column; sorting moved to the header's right-click menu and the Sort button. Selected rows are easier to see."
-    },
-    {
-      "type": "added",
-      "text": "MariaDB in the engine list. MySQL, MariaDB, SQLite and Redis are marked Coming Soon until their drivers land, so only PostgreSQL can be picked for a new connection."
-    },
-    {
-      "type": "added",
-      "text": "SSH tunnels: reach a database through a bastion host with a password, a private key or the SSH agent. DBrew shows the server's key fingerprint the first time and warns if it ever changes."
-    },
-    {
-      "type": "added",
-      "text": "Connect to PostgreSQL: open a connection in the sidebar to see its schemas, tables, columns, views and functions. A password that is not saved is asked for when you connect."
-    },
-    {
-      "type": "added",
-      "text": "Test Connection really connects and shows the server version and how long it took, or the database's error."
-    },
-    {
-      "type": "added",
-      "text": "Refresh and Disconnect in the right-click menu of a connection; Refresh on schemas and tables too."
-    },
-    {
-      "type": "added",
-      "text": "Settings > Reconnect: connect again at startup to the connections that were open when DBrew closed."
-    },
-    {
-      "type": "fixed",
-      "text": "Connections saved by an early development build no longer stop the connection list from loading."
-    },
-    {
-      "type": "added",
-      "text": "Right-click a table tab to close it, close the others, close all or duplicate it."
-    },
-    {
-      "type": "changed",
-      "text": "Each engine now asks only for what it needs: Redis takes a database index and an optional ACL user, MySQL an optional database."
-    },
-    {
-      "type": "added",
-      "text": "Liquid Glass app icon on macOS 26 that follows the light, dark, clear and tinted appearances."
-    },
-    {
-      "type": "changed",
-      "text": "The app is now called DBrew."
-    },
-    {
-      "type": "added",
-      "text": "Component gallery (development builds, Settings > About) with the design system, the data grid and the SQL editor."
-    },
-    {
-      "type": "added",
-      "text": "Light, dark and system themes, saved in the local database."
-    },
-    {
-      "type": "added",
-      "text": "Engine logos next to PostgreSQL, MySQL, SQLite and Redis."
-    },
-    {
-      "type": "added",
-      "text": "Sidebar with projects and connections: search, environment badges, schema tree, drag and drop, resizable and collapsible (Cmd/Ctrl+B)."
-    },
-    {
-      "type": "added",
-      "text": "Settings dialog (Cmd/Ctrl+,) with search, General, Appearance, About with the changelog, and a settings page per project."
-    },
-    {
-      "type": "added",
-      "text": "Projects can have a website and an icon from your computer."
-    },
-    {
-      "type": "added",
-      "text": "New Connection dialog: pick an engine, then host, port, database, user, password, project, environment and an SSH tunnel (password, public key or agent). Projects and connections are saved on your computer, passwords in the system keychain."
-    },
-    {
-      "type": "added",
-      "text": "Edit or delete a connection from its right-click menu. Choose the SQLite file or SSH key with the system file picker."
-    },
-    {
-      "type": "changed",
-      "text": "On macOS the window has no title bar: the window buttons sit in the sidebar header, and the headers drag the window."
-    },
-    {
-      "type": "added",
-      "text": "MCP server: while DBrew is open, AI clients such as Claude Code and Cursor can list your connections, read a schema with its keys, run read-only queries and, where you allow it, change data. It listens on this machine only and needs a token."
-    },
-    {
-      "type": "added",
-      "text": "Settings > MCP: switch the server on or off, change its port, copy the token or a ready setup for Claude Code, Cursor and other clients, create a new token, and see every call AI clients made."
-    },
-    {
-      "type": "added",
-      "text": "AI Access per connection, in the connection form and in Settings > MCP: No Access, Schema Only, Read (the default) or Read and Write. A read-only query is enforced by the database itself."
-    },
-    {
-      "type": "added",
-      "text": "A change an AI client wants to make on a production connection waits for you: DBrew shows the SQL and runs it only after Run on Production. Passwords and keys never go to the AI."
-    },
-    {
-      "type": "added",
-      "text": "DBrew checks GitHub for a new version at startup and offers it in a toast: Update downloads and installs it, then restarts. Settings > About has Check for Updates, and Settings > Check for Updates turns the startup check off. Your connections, settings and saved passwords are kept."
-    },
-    {
-      "type": "added",
-      "text": "Before an update changes the format of DBrew's own database, a backup of it is saved next to it."
-    },
-    {
-      "type": "added",
-      "text": "Settings > About > Copy Diagnostics copies your version, system and the recent log for a bug report. Errors go to a local log file that never holds queries, data or passwords."
-    },
-    {
-      "type": "removed",
-      "text": "The Confirm Changes on Production switch, which did nothing yet. The confirmation comes with the SQL preview of pending changes."
-    }
-  ],
+  "unreleased": [],
   "releases": [
+    {
+      "version": "0.7.0",
+      "date": "2026-12-18",
+      "title": "First public release",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Query tabs: New Query in the right-click menu of a connection, a table or a view, or the plus next to the tabs, opens a SQL editor above a result grid. The line between them can be dragged. A query opened on a table starts with a SELECT of it."
+        },
+        {
+          "type": "added",
+          "text": "Run (Cmd/Ctrl+Enter) runs the statement under the cursor (on an empty line, the one above it), or the selection: any SQL the database user may run. Rows show in the grid (the first 10,000), a change shows how many rows it affected, and a database error is shown above the result. Table and column names are completed."
+        },
+        {
+          "type": "added",
+          "text": "The text of a query tab is saved with the tab and comes back at the next start when Restore Tabs is on."
+        },
+        {
+          "type": "added",
+          "text": "Stop next to Run cancels the running statement on the server."
+        },
+        {
+          "type": "added",
+          "text": "A query opened on a table or a view has sample buttons under the editor: SELECT *, SELECT, INSERT, UPDATE and DELETE add a statement for that table. UPDATE and DELETE end in WHERE false, so nothing changes until you edit it."
+        },
+        {
+          "type": "added",
+          "text": "Settings > Appearance > Line Numbers shows or hides the line numbers of the SQL editor, and Font Size now also sets its text size."
+        },
+        {
+          "type": "added",
+          "text": "From Website in project settings fetches the icon of the project's website once and uses it as the project icon."
+        },
+        {
+          "type": "changed",
+          "text": "A production connection shows a red Production chip in the bottom bar instead of a bar above the tabs."
+        },
+        {
+          "type": "changed",
+          "text": "The Read-Only chip has a yellow lock, and column rows in the schema tree use a smaller font so names and types fit."
+        },
+        {
+          "type": "changed",
+          "text": "Right-clicking a row in the schema tree only opens its menu: it no longer opens the table or expands the folder."
+        },
+        {
+          "type": "changed",
+          "text": "The line between two panels gets thicker while you hover or drag it."
+        },
+        {
+          "type": "fixed",
+          "text": "A double-click in the SQL editor always selects the word, also when the pointer moves a little or the two clicks are slow."
+        },
+        {
+          "type": "removed",
+          "text": "Filter by column in the schema tree's right-click menu, until it does something."
+        },
+        {
+          "type": "fixed",
+          "text": "An identity column that is GENERATED ALWAYS (for example id) is read-only in the grid, so a duplicated or new row leaves it to the database instead of failing on Save."
+        },
+        {
+          "type": "fixed",
+          "text": "Long column types in the schema tree no longer hide the column name."
+        },
+        {
+          "type": "changed",
+          "text": "Every right-click menu item has an icon, also Close Others and Close All on tabs."
+        },
+        {
+          "type": "fixed",
+          "text": "Pressing Enter in the filter bar applies the filter again when several table tabs are open; before, it could apply the filter of another tab."
+        },
+        {
+          "type": "changed",
+          "text": "Primary keys are gold and foreign keys teal everywhere: the schema tree, grid headers, the Columns menu and the cell inspector."
+        },
+        {
+          "type": "changed",
+          "text": "The grid's right-click menus have icons, the grid has a thin scrollbar like the sidebar, and the Sort menu picks columns with a searchable list."
+        },
+        {
+          "type": "fixed",
+          "text": "The Columns menu scrolls instead of running off the screen on tables with many columns, and dragging a column moves it only up or down."
+        },
+        {
+          "type": "added",
+          "text": "Table data: opening a table or a view shows its real rows. The bottom bar pages through them, shows roughly how many rows the table has and lets each tab pick its own row limit."
+        },
+        {
+          "type": "added",
+          "text": "Filter bar above the grid: type what comes after WHERE (for example status = 'paid' AND total > 100) and press Enter. Column names are completed, and a database error is shown above the rows."
+        },
+        {
+          "type": "added",
+          "text": "Columns and Sort buttons next to the filter: hide, reorder and pin columns, and sort by several columns."
+        },
+        {
+          "type": "added",
+          "text": "Edit rows in the grid: change cells, add a row, duplicate or delete the selected rows, then Save or Cancel in the bottom bar. A view, a table without a primary key or a read-only database user gets a Read-Only badge and no edit actions."
+        },
+        {
+          "type": "added",
+          "text": "Right-click menus in the grid: a cell (Copy, Paste, Set NULL, Filter by This Value), a column header (sort, copy the name or the values, pin, hide) and a row number (copy, duplicate, delete)."
+        },
+        {
+          "type": "added",
+          "text": "Reload in the bottom bar (Cmd/Ctrl+R) reloads the rows and the connection's schema; Cmd/Ctrl+S saves the pending changes."
+        },
+        {
+          "type": "added",
+          "text": "Settings that now work: Restore Tabs, Row Limit and the grid Font Size."
+        },
+        {
+          "type": "fixed",
+          "text": "Copy and paste in the grid work from the right-click menu and the keyboard."
+        },
+        {
+          "type": "fixed",
+          "text": "The grid no longer turns blurry after resizing the sidebar or moving the window to another display."
+        },
+        {
+          "type": "changed",
+          "text": "Clicking a column header selects the column; sorting moved to the header's right-click menu and the Sort button. Selected rows are easier to see."
+        },
+        {
+          "type": "added",
+          "text": "MariaDB in the engine list. MySQL, MariaDB, SQLite and Redis are marked Coming Soon until their drivers land, so only PostgreSQL can be picked for a new connection."
+        },
+        {
+          "type": "added",
+          "text": "SSH tunnels: reach a database through a bastion host with a password, a private key or the SSH agent. DBrew shows the server's key fingerprint the first time and warns if it ever changes."
+        },
+        {
+          "type": "added",
+          "text": "Connect to PostgreSQL: open a connection in the sidebar to see its schemas, tables, columns, views and functions. A password that is not saved is asked for when you connect."
+        },
+        {
+          "type": "added",
+          "text": "Test Connection really connects and shows the server version and how long it took, or the database's error."
+        },
+        {
+          "type": "added",
+          "text": "Refresh and Disconnect in the right-click menu of a connection; Refresh on schemas and tables too."
+        },
+        {
+          "type": "added",
+          "text": "Settings > Reconnect: connect again at startup to the connections that were open when DBrew closed."
+        },
+        {
+          "type": "fixed",
+          "text": "Connections saved by an early development build no longer stop the connection list from loading."
+        },
+        {
+          "type": "added",
+          "text": "Right-click a table tab to close it, close the others, close all or duplicate it."
+        },
+        {
+          "type": "changed",
+          "text": "Each engine now asks only for what it needs: Redis takes a database index and an optional ACL user, MySQL an optional database."
+        },
+        {
+          "type": "added",
+          "text": "Liquid Glass app icon on macOS 26 that follows the light, dark, clear and tinted appearances."
+        },
+        {
+          "type": "changed",
+          "text": "The app is now called DBrew."
+        },
+        {
+          "type": "added",
+          "text": "Component gallery (development builds, Settings > About) with the design system, the data grid and the SQL editor."
+        },
+        {
+          "type": "added",
+          "text": "Light, dark and system themes, saved in the local database."
+        },
+        {
+          "type": "added",
+          "text": "Engine logos next to PostgreSQL, MySQL, SQLite and Redis."
+        },
+        {
+          "type": "added",
+          "text": "Sidebar with projects and connections: search, environment badges, schema tree, drag and drop, resizable and collapsible (Cmd/Ctrl+B)."
+        },
+        {
+          "type": "added",
+          "text": "Settings dialog (Cmd/Ctrl+,) with search, General, Appearance, About with the changelog, and a settings page per project."
+        },
+        {
+          "type": "added",
+          "text": "Projects can have a website and an icon from your computer."
+        },
+        {
+          "type": "added",
+          "text": "New Connection dialog: pick an engine, then host, port, database, user, password, project, environment and an SSH tunnel (password, public key or agent). Projects and connections are saved on your computer, passwords in the system keychain."
+        },
+        {
+          "type": "added",
+          "text": "Edit or delete a connection from its right-click menu. Choose the SQLite file or SSH key with the system file picker."
+        },
+        {
+          "type": "changed",
+          "text": "On macOS the window has no title bar: the window buttons sit in the sidebar header, and the headers drag the window."
+        },
+        {
+          "type": "added",
+          "text": "MCP server: while DBrew is open, AI clients such as Claude Code and Cursor can list your connections, read a schema with its keys, run read-only queries and, where you allow it, change data. It listens on this machine only and needs a token."
+        },
+        {
+          "type": "added",
+          "text": "Settings > MCP: switch the server on or off, change its port, copy the token or a ready setup for Claude Code, Cursor and other clients, create a new token, and see every call AI clients made."
+        },
+        {
+          "type": "added",
+          "text": "AI Access per connection, in the connection form and in Settings > MCP: No Access, Schema Only, Read (the default) or Read and Write. A read-only query is enforced by the database itself."
+        },
+        {
+          "type": "added",
+          "text": "A change an AI client wants to make on a production connection waits for you: DBrew shows the SQL and runs it only after Run on Production. Passwords and keys never go to the AI."
+        },
+        {
+          "type": "added",
+          "text": "DBrew checks GitHub for a new version at startup and offers it in a toast: Update downloads and installs it, then restarts. Settings > About has Check for Updates, and Settings > Check for Updates turns the startup check off. Your connections, settings and saved passwords are kept."
+        },
+        {
+          "type": "added",
+          "text": "Before an update changes the format of DBrew's own database, a backup of it is saved next to it."
+        },
+        {
+          "type": "added",
+          "text": "Settings > About > Copy Diagnostics copies your version, system and the recent log for a bug report. Errors go to a local log file that never holds queries, data or passwords."
+        },
+        {
+          "type": "removed",
+          "text": "The Confirm Changes on Production switch, which did nothing yet. The confirmation comes with the SQL preview of pending changes."
+        }
+      ]
+    },
     {
       "version": "0.1.0",
       "date": "2026-12-15",
