@@ -19,6 +19,16 @@ describe("copyText", () => {
     expect(await screen.findByText("Copied public.orders")).toBeInTheDocument();
   });
 
+  it("confirms with a label instead of a text that must not be shown", async () => {
+    mockClipboard(() => Promise.resolve());
+    render(<Toaster />);
+
+    await copyText("secret-token", "the token");
+
+    expect(await screen.findByText("Copied the token")).toBeInTheDocument();
+    expect(screen.queryByText(/secret-token/)).not.toBeInTheDocument();
+  });
+
   it("shows an error when the clipboard refuses", async () => {
     mockClipboard(() => Promise.reject(new Error("Permission denied")));
     render(<Toaster />);

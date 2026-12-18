@@ -82,12 +82,19 @@ use AI coding tools such as Claude Code.
 
 ### MCP Server
 
-- `dbrew mcp` runs a local stdio MCP server that AI clients (Claude Code and others) start
-  themselves. It works even when the app window is closed (D-011).
-- One-prompt connections: the AI can create a connection draft; DBrew asks for the password in its
-  own window, so secrets never pass through the AI.
-- Per-connection AI permissions (none, schema only, read, read and write). Production is read-only by
-  default. Every AI query is logged and visible in the app.
+- While DBrew is open it runs an MCP server on this machine only (`http://127.0.0.1:7480/mcp`,
+  D-041). Settings > MCP has the switch, the port, the token and a ready setup for Claude Code,
+  Cursor and any other client that speaks MCP over HTTP.
+- Tools: list the connections, describe a schema (columns, types, primary and foreign keys), run
+  a read-only query, run a change. So "take product 1234 from Shop Production and create it in my
+  local database" is one prompt: a query on one connection, an insert on the other.
+- Per-connection AI access (none, schema only, read, read and write), read by default. The
+  database itself refuses a write in a read-only query. A change on a production connection waits
+  until the user allows it in DBrew, with the SQL on screen.
+- Passwords and keys never pass through the AI. Every call is logged and visible in Settings >
+  MCP.
+- Planned: one-prompt connections. The AI creates a connection draft and DBrew asks for the
+  password in its own window.
 
 ### Themes and Brand
 

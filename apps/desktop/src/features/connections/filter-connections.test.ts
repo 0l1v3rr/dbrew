@@ -9,6 +9,7 @@ function connection(id: string, host: string, name?: string): Connection {
     engine: "postgres",
     host,
     database: id,
+    aiAccess: "read",
     config: {
       endpoint: { kind: "file", path: id },
       authMethod: null,

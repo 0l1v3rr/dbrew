@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use crate::engine::{EndpointSpec, Engine, EngineSpec, Field, FieldKind};
+use crate::mcp::AiAccess;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "lowercase")]
@@ -111,6 +112,7 @@ pub struct Connection {
     pub name: Option<String>,
     pub engine: Engine,
     pub environment: Option<Environment>,
+    pub ai_access: AiAccess,
     pub config: ConnectionConfig,
 }
 
@@ -121,6 +123,7 @@ pub struct ConnectionInput {
     pub name: Option<String>,
     pub engine: Engine,
     pub environment: Option<Environment>,
+    pub ai_access: AiAccess,
     pub config: ConnectionConfig,
 }
 
@@ -234,6 +237,22 @@ impl ConnectionInput {
             .iter()
             .chain(method.into_iter().flat_map(|method| method.fields))
             .collect())
+    }
+}
+
+impl Connection {
+    /// The name the user sees: the one they gave, or else the database, the host or the file.
+    pub fn label(&self) -> &str {
+        let place = match &self.config.endpoint {
+            Endpoint::Server(server) => server.host.as_str(),
+            Endpoint::File(file) => file.path.rsplit(['/', '\\']).next().unwrap_or(&file.path),
+        };
+        self.name
+            .as_deref()
+            .or_else(|| self.config.text("database"))
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .unwrap_or(place)
     }
 }
 
@@ -397,6 +416,7 @@ mod tests {
             name: None,
             engine,
             environment: None,
+            ai_access: AiAccess::default(),
             config,
         }
     }

@@ -359,6 +359,7 @@ describe("draftFromConnection", () => {
       name: "Shop",
       engine: "postgres",
       environment: "production",
+      aiAccess: "read",
       config: {
         endpoint: {
           kind: "server",
@@ -385,6 +386,7 @@ describe("draftFromConnection", () => {
         projectId: "shop",
         name: "Shop",
         environment: "production",
+        aiAccess: "read",
         config: connection.config,
       },
     });
@@ -397,6 +399,7 @@ describe("draftFromConnection", () => {
       name: null,
       engine: "redis",
       environment: null,
+      aiAccess: "read",
       config: {
         endpoint: { kind: "server", host: "cache", port: 6379, ssh: null },
         authMethod: "password",
@@ -418,6 +421,7 @@ describe("draftFromConnection", () => {
       name: null,
       engine: "postgres",
       environment: null,
+      aiAccess: "read",
       config: {
         endpoint: {
           kind: "server",

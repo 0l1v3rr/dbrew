@@ -13,6 +13,8 @@ use tokio::sync::Mutex;
 use super::data_kind;
 use crate::DriverError;
 
+const SEVERAL_STATEMENTS: &str = "multiple commands into a prepared statement";
+
 const OPEN_TRANSACTION: &str = "SELECT txid_current_if_assigned() IS NOT NULL";
 
 const TYPES: &str = "SELECT t.oid, format_type(t.oid, NULL) AS data_type, \
@@ -51,10 +53,58 @@ async fn run_stoppable(
     run_id: &str,
     sql: &str,
 ) -> Result<QueryResult, DriverError> {
+    register(connection, runs, run_id).await?;
+    run_on(connection, sql).await
+}
+
+async fn register(
+    connection: &mut PgConnection,
+    runs: &Runs,
+    run_id: &str,
+) -> Result<(), DriverError> {
     let process: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
         .fetch_one(&mut *connection)
         .await?;
     runs.lock().await.insert(run_id.to_owned(), process);
+    Ok(())
+}
+
+/// Runs one statement in a read-only transaction, on a connection of its own that is closed
+/// afterwards, which rolls the transaction back.
+pub(super) async fn run_read_only(
+    pool: &PgPool,
+    runs: &Runs,
+    run_id: &str,
+    sql: &str,
+) -> Result<QueryResult, DriverError> {
+    let mut connection = pool.acquire().await?;
+    let result = read_only(&mut connection, runs, run_id, sql).await;
+    runs.lock().await.remove(run_id);
+    let _ = connection.close().await;
+    result
+}
+
+async fn read_only(
+    connection: &mut PgConnection,
+    runs: &Runs,
+    run_id: &str,
+    sql: &str,
+) -> Result<QueryResult, DriverError> {
+    register(connection, runs, run_id).await?;
+    sqlx::raw_sql("BEGIN READ ONLY")
+        .execute(&mut *connection)
+        .await?;
+    // Preparing takes one statement only, by the server's own parser. Without this check
+    // "COMMIT; DELETE ..." would end the read-only transaction and then write.
+    connection
+        .prepare(AssertSqlSafe(sql).into_sql_str())
+        .await
+        .map_err(|error| match error {
+            sqlx::Error::Database(error) if error.message().contains(SEVERAL_STATEMENTS) => {
+                DriverError::SeveralStatements
+            }
+            other => other.into(),
+        })?;
     run_on(connection, sql).await
 }
 

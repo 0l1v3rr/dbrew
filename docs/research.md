@@ -202,6 +202,26 @@ Takeaways for the form model:
   password the next connections are dropped for a few seconds, which shows up as a bare
   "Disconnected". The test bastion turns it off.
 
+## rmcp Notes (2026-12-18)
+
+- `rmcp` 3.16 is the official Rust MCP SDK. Server features `server`, `macros` and
+  `transport-streamable-http-server`; `StreamableHttpService` is a tower service that nests into
+  an `axum` 0.8 router. `#[tool_router]` and `#[tool]` build the tool list from plain async
+  methods, `Parameters<T>` turns a `JsonSchema` struct into the input schema.
+- `StreamableHttpServerConfig::default()` allows only loopback `Host` headers;
+  `enforce_origin_validation()` also refuses a request with an `Origin`. The bearer token is our
+  own `axum` middleware in front of the service.
+- The name of the calling client comes from `context.peer.peer_info()` (`client_info.name`).
+- A tool call is dropped when the client disconnects. A statement that must not be left half
+  read on a pooled connection therefore runs in its own spawned task.
+- The client for tests (`transport-streamable-http-client-reqwest`) builds a reqwest client, so
+  the test process must install a rustls provider first (see below).
+- PostgreSQL: a read-only transaction plus the extended protocol's parse step (one statement
+  only) is a guard that needs no SQL parser.
+- Claude Code expands `${VAR}` in the `url` and `headers` of `.mcp.json`, but reads its own and
+  other known credential variables (`ANTHROPIC_API_KEY`, `NPM_TOKEN`, ...) as empty there: use a
+  name of our own.
+
 ## reqwest and rustls Notes (2026-12-17)
 
 - Tauri already builds reqwest 0.13 without TLS. Its `rustls` feature pulls in aws-lc-rs (CMake);

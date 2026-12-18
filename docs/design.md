@@ -85,12 +85,12 @@ regardless of theme.
   `SqlDiffViewer`, `TreeView`, `WorkspaceTabs`, `EnvironmentBadge`, `EngineIcon`, `Shortcut`,
   `PasswordInput`, `FormField` (label, control, then error or hint), `TextField` (a `FormField`
   with an `Input`), `SelectField` (a `FormField` with a `Select`), `SwitchField` (label and hint
-  left, `Switch` right), `SecretField` (a `PasswordInput` with its Save checkbox), `FormSection` (a title over a `bg-inset` card; each child is a row with a divider, like `SettingsSection`), `ConfirmDeleteDialog`, `BrandMark` (the glyph or tile that follows the theme), `ChoiceCardGroup`
+  left, `Switch` right), `SecretField` (a `PasswordInput` with its Save checkbox), `FormSection` (a title over a `bg-inset` card; each child is a row with a divider, like `SettingsSection`), `ConfirmDeleteDialog`, `CodeBlock` (text to read or copy as it is, in mono on `bg-background`: a fingerprint, a command, SQL to approve; long lines wrap), `BrandMark` (the glyph or tile that follows the theme), `ChoiceCardGroup`
   and `ChoiceCard` (big selectable cards: color scheme, engine picker; `disabled` dims one),
   `ComingSoonBadge` (a small secondary badge on something listed but not usable yet),
   `WindowHeader` (the 48 px
   top row that drags the window and leaves room for the macOS window buttons), `ConnectionSummary`
-  (engine logo, name, environment badge, host in mono, and a `status` dot before the host: green
+  (engine logo, name with the environment badge right after it, host in mono, and a `status` dot before the host: green
   connected, red failed), `TooltipIconButton` (an icon button whose
   one `label` is its tooltip and `aria-label`, with an optional shortcut), `ProductionBadge` (a red chip with a tooltip, in the bottom bar of a production connection),
   `StatusBar` (the footer of a table or query view; `h-7`, the table view makes it `h-9` for its
@@ -100,6 +100,8 @@ regardless of theme.
   connection shows instead of a tree: connecting, failed with Retry, not connected, empty) and
   `ConnectionSecretsDialog` (asks for the secrets that are not saved) and `HostKeyDialog` (shows
   the fingerprint of an SSH server and asks whether to trust it) in `features/connections`,
+  `McpApprovalDialog` (shows the SQL an AI client wants to run on production: Deny or the red Run
+  on Production; closing it denies) in `features/mcp`,
   `ChangeList` (a release's changes with colored type dots) in `features/whats-new`.
 
 ## Patterns
@@ -193,6 +195,12 @@ regardless of theme.
   `globals.css` does this for context and dropdown menus; do not color menu icons by hand.
 - **Scrolling:** no overscroll bounce anywhere (`overscroll-none` on every element in
   `globals.css`).
+- **Scrollbars:** one look everywhere, the thin rounded `bg-border` thumb of the sidebar. A
+  scrolling region is a `ScrollArea`; to cap its height, put the max height on its viewport
+  (`[&>[data-slot=scroll-area-viewport]]:max-h-96`), not on the root, which does not scroll.
+  Where a native scroller cannot be avoided (the data grid, `CodeBlock`, a wizard body),
+  `globals.css` gives it the same scrollbar. Never leave a default scrollbar or style one by hand;
+  a strip that scrolls sideways (tabs, toolbars) hides it with `no-scrollbar`.
 - **App layout:** a resizable sidebar (220 to 440 px, collapses to nothing with `Cmd/Ctrl+B` or by
   dragging past the minimum) and the main panel. Both start with a 48 px (`h-12`) `WindowHeader`. The
   resize border turns `primary` on hover and while dragging.

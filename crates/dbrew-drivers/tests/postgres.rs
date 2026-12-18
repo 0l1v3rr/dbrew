@@ -5,9 +5,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use dbrew_core::{
-    ColumnKey, Connection, ConnectionConfig, ConnectionSecrets, DataKind, Endpoint, Engine,
-    FieldValue, QueryResult, ReadOnlyReason, RowChange, SchemaNode, SchemaNodeKind, ServerEndpoint,
-    TablePage, TableQuery, TableSort,
+    AiAccess, ColumnKey, Connection, ConnectionConfig, ConnectionSecrets, DataKind, Endpoint,
+    Engine, FieldValue, QueryResult, ReadOnlyReason, RowChange, SchemaNode, SchemaNodeKind,
+    ServerEndpoint, TablePage, TableQuery, TableSort,
 };
 use dbrew_drivers::{Driver, DriverError, Sessions, connect, test};
 
@@ -179,6 +179,7 @@ async fn keeps_a_session_until_it_is_closed() {
         name: None,
         engine: Engine::Postgres,
         environment: None,
+        ai_access: AiAccess::default(),
         config: shop(),
     };
     sessions
@@ -734,4 +735,144 @@ async fn keeps_a_setting_of_one_run_out_of_the_next() {
     driver.close().await;
 
     assert!(timeouts.iter().all(|value| value == "0"), "{timeouts:?}");
+}
+
+async fn read_only(sql: &str) -> Result<QueryResult, DriverError> {
+    let driver = driver_of(&shop()).await;
+    let result = driver.run_read_only("run", sql).await;
+    driver.close().await;
+    result
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn a_read_only_run_returns_rows_as_text() {
+    let result = read_only("SELECT 1 AS one, NULL::text AS nothing")
+        .await
+        .unwrap();
+
+    assert_eq!(
+        (names(&result), &result.rows),
+        (
+            vec!["one", "nothing"],
+            &vec![vec![Some("1".to_owned()), None]]
+        )
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn a_read_only_run_refuses_every_kind_of_write() {
+    let writes = [
+        "DELETE FROM categories",
+        "UPDATE categories SET name = name",
+        "INSERT INTO tags (name) VALUES ('nope')",
+        "WITH gone AS (DELETE FROM categories RETURNING 1) SELECT count(*) FROM gone",
+        "CREATE TABLE nope (n int)",
+        "TRUNCATE categories CASCADE",
+    ];
+
+    for sql in writes {
+        let error = read_only(sql).await.unwrap_err().to_string();
+
+        assert!(error.contains("read-only transaction"), "{sql}: {error}");
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn a_read_only_run_cannot_end_its_transaction_and_then_write() {
+    let driver = driver_of(&shop()).await;
+    let count = "SELECT count(*) FROM categories";
+    let before = driver.run_read_only("run", count).await.unwrap();
+
+    let escapes = [
+        "COMMIT; DELETE FROM categories",
+        "ROLLBACK; DELETE FROM categories",
+        "SET TRANSACTION READ WRITE; DELETE FROM categories",
+        "SELECT 1; DELETE FROM categories",
+    ];
+    for sql in escapes {
+        let error = driver.run_read_only("run", sql).await.unwrap_err();
+
+        assert_eq!(error, DriverError::SeveralStatements, "{sql}");
+    }
+
+    let after = driver.run_read_only("run", count).await.unwrap();
+    driver.close().await;
+    assert_eq!(after.rows, before.rows);
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn a_read_only_run_cannot_turn_writes_on_inside_one_statement() {
+    let driver = driver_of(&shop()).await;
+    let count = "SELECT count(*) FROM tags";
+    let before = driver.run_read_only("run", count).await.unwrap();
+    let insert = "INSERT INTO tags (name) VALUES ('escaped')";
+
+    let escapes = [
+        format!("DO $$ BEGIN SET TRANSACTION READ WRITE; {insert}; END $$"),
+        format!("DO $$ BEGIN SET LOCAL transaction_read_only TO off; {insert}; END $$"),
+        format!(
+            "DO $$ BEGIN PERFORM set_config('transaction_read_only', 'off', true); {insert}; END $$"
+        ),
+        format!("DO $$ BEGIN COMMIT; {insert}; END $$"),
+        format!("DO $$ BEGIN ROLLBACK; {insert}; END $$"),
+    ];
+    for sql in &escapes {
+        let result = driver.run_read_only("run", sql).await;
+
+        assert!(result.is_err(), "{sql}");
+    }
+
+    let after = driver.run_read_only("run", count).await.unwrap();
+    driver.close().await;
+    assert_eq!(after.rows, before.rows);
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn a_read_only_run_leaves_nothing_behind_for_the_next_run() {
+    let driver = driver_of(&shop()).await;
+    driver
+        .run_read_only("run", "SET default_transaction_read_only TO off")
+        .await
+        .unwrap();
+    driver.run_read_only("run", "COMMIT").await.unwrap();
+
+    let error = driver
+        .run_read_only("run", "DELETE FROM categories")
+        .await
+        .unwrap_err()
+        .to_string();
+
+    driver.close().await;
+    assert!(error.contains("read-only transaction"), "{error}");
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn lists_the_foreign_keys_with_the_table_they_point_to() {
+    let driver = driver_of(&shop()).await;
+
+    let keys = driver.foreign_keys().await.unwrap();
+
+    driver.close().await;
+    let key = keys
+        .iter()
+        .find(|key| key.table == "public.products")
+        .unwrap();
+    assert_eq!(
+        (
+            key.columns.as_slice(),
+            key.references.as_str(),
+            key.referenced_columns.as_slice()
+        ),
+        (
+            ["category_id".to_owned()].as_slice(),
+            "public.categories",
+            ["id".to_owned()].as_slice()
+        )
+    );
 }

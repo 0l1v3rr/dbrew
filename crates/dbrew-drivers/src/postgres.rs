@@ -2,8 +2,8 @@ use std::collections::HashMap;
 
 use async_trait::async_trait;
 use dbrew_core::{
-    ColumnKey, ConnectionConfig, ConnectionSecrets, DataKind, Endpoint, QueryResult, RowChange,
-    SchemaNode, SchemaNodeKind, ServerEndpoint, TablePage, TableQuery,
+    ColumnKey, ConnectionConfig, ConnectionSecrets, DataKind, Endpoint, ForeignKey, QueryResult,
+    RowChange, SchemaNode, SchemaNodeKind, ServerEndpoint, TablePage, TableQuery,
 };
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions, PgSslMode};
 use sqlx::{ConnectOptions, Connection, PgPool};
@@ -67,6 +67,36 @@ const FUNCTIONS: &str = concat!(
                        AND d.objid = p.oid AND d.deptype = 'e') \
      ORDER BY p.proname, id"
 );
+
+// A partition repeats the keys of its parent: those copies are left out.
+const FOREIGN_KEYS: &str = concat!(
+    "SELECT quote_ident(n.nspname) || '.' || quote_ident(c.relname) AS table_id, \
+            quote_ident(rn.nspname) || '.' || quote_ident(rc.relname) AS references_id, \
+            ARRAY(SELECT a.attname::text \
+                  FROM unnest(k.conkey) WITH ORDINALITY AS key(attnum, position) \
+                  JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = key.attnum \
+                  ORDER BY key.position) AS columns, \
+            ARRAY(SELECT a.attname::text \
+                  FROM unnest(k.confkey) WITH ORDINALITY AS key(attnum, position) \
+                  JOIN pg_attribute a ON a.attrelid = k.confrelid AND a.attnum = key.attnum \
+                  ORDER BY key.position) AS referenced_columns \
+     FROM pg_constraint k \
+     JOIN pg_class c ON c.oid = k.conrelid \
+     JOIN pg_namespace n ON n.oid = c.relnamespace \
+     JOIN pg_class rc ON rc.oid = k.confrelid \
+     JOIN pg_namespace rn ON rn.oid = rc.relnamespace \
+     WHERE k.contype = 'f' AND k.conparentid = 0 AND ",
+    user_schemas!(),
+    " ORDER BY table_id, k.conname"
+);
+
+#[derive(sqlx::FromRow)]
+struct ForeignKeyRow {
+    table_id: String,
+    references_id: String,
+    columns: Vec<String>,
+    referenced_columns: Vec<String>,
+}
 
 #[derive(sqlx::FromRow)]
 struct SchemaRow {
@@ -187,6 +217,19 @@ impl Driver for Postgres {
         Ok(tree(schemas, relations, columns, functions))
     }
 
+    async fn foreign_keys(&self) -> Result<Vec<ForeignKey>, DriverError> {
+        let rows: Vec<ForeignKeyRow> = sqlx::query_as(FOREIGN_KEYS).fetch_all(&self.pool).await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| ForeignKey {
+                table: row.table_id,
+                columns: row.columns,
+                references: row.references_id,
+                referenced_columns: row.referenced_columns,
+            })
+            .collect())
+    }
+
     async fn table_page(&self, table: &str, query: &TableQuery) -> Result<TablePage, DriverError> {
         table::page(&self.pool, table, query).await
     }
@@ -197,6 +240,10 @@ impl Driver for Postgres {
 
     async fn run_query(&self, run_id: &str, sql: &str) -> Result<QueryResult, DriverError> {
         query::run(&self.pool, &self.runs, run_id, sql).await
+    }
+
+    async fn run_read_only(&self, run_id: &str, sql: &str) -> Result<QueryResult, DriverError> {
+        query::run_read_only(&self.pool, &self.runs, run_id, sql).await
     }
 
     async fn stop_query(&self, run_id: &str) -> Result<(), DriverError> {

@@ -104,6 +104,7 @@ describe("ConnectionDialog", () => {
         name: null,
         engine: "postgres",
         environment: null,
+        aiAccess: "read",
         config: {
           endpoint: { kind: "server", host: "db.shop.internal", port: 5432, ssh: null },
           authMethod: "password",
@@ -204,6 +205,7 @@ describe("ConnectionDialog", () => {
       name: "Shop",
       engine: "postgres",
       environment: null,
+      aiAccess: "read",
       config: {
         endpoint: { kind: "server", host: "db.shop.internal", port: 5432, ssh: null },
         authMethod: "password",
@@ -223,6 +225,7 @@ describe("ConnectionDialog", () => {
           name: "Shop",
           engine: "postgres",
           environment: null,
+          aiAccess: "read",
           config: {
             ...connection.config,
             endpoint: { kind: "server", host: "db.shop.internal", port: 6432, ssh: null },

@@ -1,4 +1,5 @@
 import { ClockIcon, FileCodeIcon } from "lucide-react";
+import { CodeBlock } from "@/components/code-block.tsx";
 import { ForeignKeyIcon } from "@/components/foreign-key-icon.tsx";
 import { PrimaryKeyIcon } from "@/components/primary-key-icon.tsx";
 import { ConnectionSummary } from "@/components/connection-summary.tsx";
@@ -125,6 +126,19 @@ export function DataDisplaySection(): React.JSX.Element {
             ))}
           </TableBody>
         </Table>
+      </GalleryExample>
+      <GalleryExample
+        title="Code Block"
+        description="Text to read or copy as it is: a fingerprint, a command, the SQL an AI client wants to run. Long lines wrap, long blocks scroll."
+      >
+        <div className="flex flex-col gap-3">
+          <CodeBlock>SHA256:nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8</CodeBlock>
+          <CodeBlock className="max-h-24">
+            {
+              "UPDATE products\nSET price = 12.5, updated_at = now()\nWHERE id = 1234\nRETURNING id, name, price"
+            }
+          </CodeBlock>
+        </div>
       </GalleryExample>
       <div className="grid gap-6 md:grid-cols-2">
         <GalleryExample title="Query History" description="Items in a scroll area." className="p-2">

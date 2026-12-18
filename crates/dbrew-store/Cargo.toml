@@ -13,7 +13,9 @@ sqlx = { workspace = true, features = ["sqlite", "migrate", "macros"] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+getrandom = "0.4"
 keyring = "4.2"
+sha2 = "0.11"
 tokio = { workspace = true, features = ["rt"] }
 
 [dev-dependencies]

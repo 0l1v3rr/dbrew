@@ -3,8 +3,9 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use dbrew_core::{
-    ConnectionConfig, ConnectionSecrets, ConnectionTest, Endpoint, Engine, Field, QueryResult,
-    RowChange, SSH_PASSPHRASE, SchemaNode, ServerEndpoint, SshAuth, TablePage, TableQuery,
+    ConnectionConfig, ConnectionSecrets, ConnectionTest, Endpoint, Engine, Field, ForeignKey,
+    QueryResult, RowChange, SSH_PASSPHRASE, SchemaNode, ServerEndpoint, SshAuth, TablePage,
+    TableQuery,
 };
 
 use crate::tunnel::Tunnel;
@@ -49,6 +50,8 @@ pub enum DriverError {
         "the SQL left a transaction open, so its changes were rolled back: every run is a session of its own, put BEGIN and COMMIT in one run"
     )]
     OpenTransaction,
+    #[error("a read-only query is one statement: send the statements one by one")]
+    SeveralStatements,
 }
 
 /// One open connection to a database. Everything outside this crate talks to an engine only
@@ -58,6 +61,8 @@ pub trait Driver: Send + Sync {
     /// The product and version of the server, for example "PostgreSQL 18.1".
     async fn server_version(&self) -> Result<String, DriverError>;
     async fn schema(&self) -> Result<Vec<SchemaNode>, DriverError>;
+    /// The foreign keys of every table in `schema`.
+    async fn foreign_keys(&self) -> Result<Vec<ForeignKey>, DriverError>;
     /// One page of the rows of a table. `table` is the id of its schema node.
     async fn table_page(&self, table: &str, query: &TableQuery) -> Result<TablePage, DriverError>;
     /// Applies all changes or none of them.
@@ -66,6 +71,10 @@ pub trait Driver: Send + Sync {
     /// own: settings and transactions do not carry over to the next run. The caller picks
     /// `run_id`, which names the run to `stop_query`.
     async fn run_query(&self, run_id: &str, sql: &str) -> Result<QueryResult, DriverError>;
+    /// Runs one statement that cannot change the database: the server refuses a write, and a
+    /// second statement is refused too, so nothing can follow a `COMMIT`. `run_id` works as in
+    /// `run_query`.
+    async fn run_read_only(&self, run_id: &str, sql: &str) -> Result<QueryResult, DriverError>;
     /// Cancels a run on the server, which makes its `run_query` fail. A run that has ended is
     /// left alone.
     async fn stop_query(&self, run_id: &str) -> Result<(), DriverError>;
@@ -87,6 +96,10 @@ impl Driver for Tunneled {
         self.driver.schema().await
     }
 
+    async fn foreign_keys(&self) -> Result<Vec<ForeignKey>, DriverError> {
+        self.driver.foreign_keys().await
+    }
+
     async fn table_page(&self, table: &str, query: &TableQuery) -> Result<TablePage, DriverError> {
         self.driver.table_page(table, query).await
     }
@@ -97,6 +110,10 @@ impl Driver for Tunneled {
 
     async fn run_query(&self, run_id: &str, sql: &str) -> Result<QueryResult, DriverError> {
         self.driver.run_query(run_id, sql).await
+    }
+
+    async fn run_read_only(&self, run_id: &str, sql: &str) -> Result<QueryResult, DriverError> {
+        self.driver.run_read_only(run_id, sql).await
     }
 
     async fn stop_query(&self, run_id: &str) -> Result<(), DriverError> {

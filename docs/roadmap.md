@@ -30,8 +30,10 @@ Rough order, not dates. Each milestone should end with a usable app.
 
 ## 0.4: MCP
 
-- `dbrew mcp` with read-only tools: list connections, describe tables, run SELECT queries (D-011).
-- Per-connection AI permissions and an activity log.
+- Done for PostgreSQL: the MCP server inside the app with `list_connections`, `describe_schema`,
+  `query` and `execute`, per-connection AI access, approval of changes on production, the
+  activity log and Settings > MCP (D-041).
+- Next: one-prompt connections, live updates of the activity list.
 
 ## 0.5: Edit
 

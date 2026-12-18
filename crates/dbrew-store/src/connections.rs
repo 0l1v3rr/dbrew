@@ -1,7 +1,8 @@
 use std::collections::BTreeSet;
 
 use dbrew_core::{
-    Connection, ConnectionConfig, ConnectionGroup, ConnectionInput, ConnectionSecrets, Environment,
+    AiAccess, Connection, ConnectionConfig, ConnectionGroup, ConnectionInput, ConnectionSecrets,
+    Environment,
 };
 use sqlx::Sqlite;
 use sqlx::query::Query;
@@ -19,6 +20,7 @@ struct ConnectionRow {
     name: Option<String>,
     engine: String,
     environment: Option<String>,
+    ai_access: String,
     config: String,
 }
 
@@ -51,6 +53,10 @@ impl ConnectionRow {
             .map(str::parse::<Environment>)
             .transpose()
             .map_err(|error| corrupt(&self.id, error))?;
+        let ai_access = self
+            .ai_access
+            .parse()
+            .map_err(|error| corrupt(&self.id, error))?;
         let config = parse_config(&self.id, &self.config)?;
         Ok(Connection {
             id: self.id,
@@ -58,6 +64,7 @@ impl ConnectionRow {
             name: self.name,
             engine,
             environment,
+            ai_access,
             config,
         })
     }
@@ -98,7 +105,8 @@ fn bind_columns<'q>(
         .bind(clean_name(connection))
         .bind(connection.engine.as_str())
         .bind(connection.environment.map(Environment::as_str))
-        .bind(config))
+        .bind(config)
+        .bind(connection.ai_access.as_str()))
 }
 
 fn secrets_to_set(
@@ -124,6 +132,7 @@ fn stored_connection(id: String, connection: &ConnectionInput) -> Connection {
         name: clean_name(connection).map(str::to_owned),
         engine: connection.engine,
         environment: connection.environment,
+        ai_access: connection.ai_access,
         config: connection.config.clone(),
     }
 }
@@ -131,7 +140,7 @@ fn stored_connection(id: String, connection: &ConnectionInput) -> Connection {
 impl Store {
     pub async fn list_connections(&self) -> Result<Vec<Connection>, StoreError> {
         let rows: Vec<ConnectionRow> = sqlx::query_as(
-            "SELECT id, project_id, name, engine, environment, config \
+            "SELECT id, project_id, name, engine, environment, ai_access, config \
              FROM connections ORDER BY position, rowid",
         )
         .fetch_all(&self.pool)
@@ -143,7 +152,7 @@ impl Store {
 
     pub async fn connection(&self, id: &str) -> Result<Connection, StoreError> {
         let row: Option<ConnectionRow> = sqlx::query_as(
-            "SELECT id, project_id, name, engine, environment, config \
+            "SELECT id, project_id, name, engine, environment, ai_access, config \
              FROM connections WHERE id = ?",
         )
         .bind(id)
@@ -173,6 +182,22 @@ impl Store {
         let mut secrets = given;
         secrets.0.extend(self.get_secrets(missing).await?);
         Ok(secrets)
+    }
+
+    pub async fn set_connection_ai_access(
+        &self,
+        id: &str,
+        access: AiAccess,
+    ) -> Result<(), StoreError> {
+        let updated = sqlx::query("UPDATE connections SET ai_access = ? WHERE id = ?")
+            .bind(access.as_str())
+            .bind(id)
+            .execute(&self.pool)
+            .await?;
+        if updated.rows_affected() == 0 {
+            return Err(StoreError::ConnectionNotFound(id.to_owned()));
+        }
+        Ok(())
     }
 
     /// Remembers whether the connection is open, for Reconnect at the next start.
@@ -213,8 +238,9 @@ impl Store {
             .await?;
         let insert = bind_columns(
             sqlx::query(concat!(
-                "INSERT INTO connections (project_id, name, engine, environment, config, id, position) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ",
+                "INSERT INTO connections \
+                 (project_id, name, engine, environment, config, ai_access, id, position) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ",
                 next_position!("connections WHERE project_id IS ?1"),
                 ")"
             )),
@@ -251,8 +277,8 @@ impl Store {
                 "UPDATE connections \
                  SET position = CASE WHEN project_id IS ?1 THEN position ELSE ",
                 next_position!("connections WHERE project_id IS ?1"),
-                " END, project_id = ?1, name = ?2, engine = ?3, environment = ?4, config = ?5 \
-                 WHERE id = ?6"
+                " END, project_id = ?1, name = ?2, engine = ?3, environment = ?4, config = ?5, \
+                 ai_access = ?6 WHERE id = ?7"
             )),
             connection,
         )?

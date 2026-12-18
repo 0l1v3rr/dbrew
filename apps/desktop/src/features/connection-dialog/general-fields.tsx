@@ -1,3 +1,4 @@
+import { aiAccessOptions, toAiAccess } from "@/components/ai-access.ts";
 import { FormField } from "@/components/form-field.tsx";
 import { TextField } from "@/components/text-field.tsx";
 import { environmentDetails, environments } from "@/components/environment.ts";
@@ -81,6 +82,20 @@ export function GeneralFields({
           })}
         </ToggleGroup>
       </FormField>
+      <SelectField
+        id="connection-ai-access"
+        label="AI Access"
+        description="What AI clients may do here through the MCP server. A change on production always asks you first."
+        triggerClassName="sm:w-1/2"
+        items={aiAccessOptions}
+        value={draft.aiAccess}
+        onValueChange={(value) => {
+          const aiAccess = toAiAccess(value);
+          if (aiAccess) {
+            onChange({ aiAccess });
+          }
+        }}
+      />
     </FormSection>
   );
 }

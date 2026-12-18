@@ -92,3 +92,7 @@ IDENTITY`, which refuses any value, and we only treated generated columns as rea
   ones marked "not important"; a behaviour I would not want myself is a bug to raise as a question.
 - 2026-12-18: Run did nothing with the cursor on the empty line under a statement. A command
   that silently does nothing reads as broken: make it pick the nearest sensible target.
+- 2026-12-18: The first MCP server ran a statement in a task of its own but wrote the activity
+  log from the request, so a change could finish unlogged when the client went away. Work that
+  outlives its caller must write its own record in the same task; test it by giving up on a slow
+  call.

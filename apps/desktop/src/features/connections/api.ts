@@ -1,5 +1,6 @@
 import { isTauri } from "@tauri-apps/api/core";
 import {
+  type AiAccess,
   commands,
   type ConnectionSecrets,
   type ConnectionInput_Deserialize,
@@ -116,6 +117,12 @@ export async function updateConnection(
 export async function deleteConnection(id: string): Promise<void> {
   if (isTauri()) {
     await commands.deleteConnection(id);
+  }
+}
+
+export async function setConnectionAiAccess(id: string, access: AiAccess): Promise<void> {
+  if (isTauri()) {
+    await commands.setConnectionAiAccess(id, access);
   }
 }
 

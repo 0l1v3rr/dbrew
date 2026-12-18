@@ -1,0 +1,467 @@
+//! A real MCP client against the server. The tests marked `ignore` also need the seeded
+//! PostgreSQL from `pnpm db:up`: `pnpm test:db`.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+use std::time::Duration;
+
+use async_trait::async_trait;
+use dbrew_core::{
+    AiAccess, ConnectionConfig, ConnectionInput, ConnectionSecrets, Endpoint, Engine, Environment,
+    FieldValue, ServerEndpoint,
+};
+use dbrew_drivers::Sessions;
+use dbrew_mcp::{ApprovalRequest, Approver, Mcp, ServerHandle, serve};
+use dbrew_store::{MemorySecrets, Store};
+use rmcp::model::CallToolRequestParams;
+use rmcp::service::RunningService;
+use rmcp::transport::StreamableHttpClientTransport;
+use rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig;
+use rmcp::{RoleClient, ServiceExt};
+use serde_json::{Value, json};
+
+const INITIALIZE: &str = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"test","version":"1.0"}}}"#;
+
+struct Answer(bool);
+
+#[async_trait]
+impl Approver for Answer {
+    async fn approve(&self, _request: ApprovalRequest) -> bool {
+        self.0
+    }
+}
+
+struct Server {
+    store: Store,
+    handle: ServerHandle,
+    token: String,
+}
+
+impl Server {
+    async fn start(approve: bool) -> Self {
+        #[expect(deprecated)]
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let store = Store::in_memory(Arc::new(MemorySecrets::default()))
+            .await
+            .unwrap();
+        let token = store.mcp_token().await.unwrap();
+        let mcp = Mcp::new(
+            store.clone(),
+            Sessions::default(),
+            Arc::new(Answer(approve)),
+        );
+        let handle = serve(Arc::new(mcp), 0).await.unwrap();
+        Self {
+            store,
+            handle,
+            token,
+        }
+    }
+
+    fn url(&self) -> String {
+        format!("http://127.0.0.1:{}/mcp", self.handle.port())
+    }
+
+    async fn client(&self) -> RunningService<RoleClient, ()> {
+        let config = StreamableHttpClientTransportConfig::with_uri(self.url())
+            .auth_header(self.token.clone());
+        ().serve(StreamableHttpClientTransport::from_config(config))
+            .await
+            .unwrap()
+    }
+
+    /// The seeded `shop` database of the test PostgreSQL, with its password saved.
+    async fn shop(&self, access: AiAccess, environment: Option<Environment>) -> String {
+        let input = ConnectionInput {
+            project_id: None,
+            name: Some("Shop".to_owned()),
+            engine: Engine::Postgres,
+            environment,
+            ai_access: access,
+            config: ConnectionConfig {
+                endpoint: Endpoint::Server(ServerEndpoint {
+                    host: "localhost".to_owned(),
+                    port: 54320,
+                    ssh: None,
+                }),
+                auth_method: Some("password".to_owned()),
+                values: BTreeMap::from([
+                    ("database".to_owned(), FieldValue::Text("shop".to_owned())),
+                    ("user".to_owned(), FieldValue::Text("dbrew".to_owned())),
+                ]),
+                saved_secrets: BTreeSet::from(["password".to_owned()]),
+            },
+        };
+        let secrets = ConnectionSecrets([("password".to_owned(), "dbrew".to_owned())].into());
+        self.store
+            .create_connection(&input, &secrets)
+            .await
+            .unwrap()
+            .id
+    }
+
+    /// Posts an `initialize` the way any HTTP client could, and gives the status back.
+    async fn post(&self, token: Option<&str>, origin: Option<&str>) -> u16 {
+        let mut request = reqwest::Client::new()
+            .post(self.url())
+            .header("content-type", "application/json")
+            .header("accept", "application/json, text/event-stream")
+            .body(INITIALIZE);
+        if let Some(token) = token {
+            request = request.header("authorization", format!("Bearer {token}"));
+        }
+        if let Some(origin) = origin {
+            request = request.header("origin", origin);
+        }
+        request.send().await.unwrap().status().as_u16()
+    }
+}
+
+/// Calls a tool and gives back whether it failed, and its text.
+async fn call(
+    client: &RunningService<RoleClient, ()>,
+    tool: &'static str,
+    arguments: Value,
+) -> (bool, String) {
+    let arguments = arguments.as_object().cloned().unwrap();
+    let result = client
+        .call_tool(CallToolRequestParams::new(tool).with_arguments(arguments))
+        .await
+        .unwrap();
+    let text = result
+        .content
+        .first()
+        .and_then(|content| content.as_text())
+        .map(|text| text.text.clone())
+        .unwrap_or_default();
+    (result.is_error == Some(true), text)
+}
+
+#[tokio::test]
+async fn refuses_a_request_without_the_token() {
+    let server = Server::start(true).await;
+
+    let status = server.post(None, None).await;
+
+    assert_eq!(status, 401);
+}
+
+#[tokio::test]
+async fn refuses_a_token_that_was_replaced() {
+    let server = Server::start(true).await;
+    server.store.new_mcp_token().await.unwrap();
+
+    let status = server.post(Some(&server.token), None).await;
+
+    assert_eq!(status, 401);
+}
+
+#[tokio::test]
+async fn takes_a_request_with_the_token() {
+    let server = Server::start(true).await;
+
+    let status = server.post(Some(&server.token), None).await;
+
+    assert_eq!(status, 200);
+}
+
+#[tokio::test]
+async fn refuses_a_request_from_a_web_page_even_with_the_token() {
+    let server = Server::start(true).await;
+
+    let status = server
+        .post(Some(&server.token), Some("https://example.com"))
+        .await;
+
+    assert_eq!(status, 403);
+}
+
+#[tokio::test]
+async fn stops_listening_when_it_is_stopped() {
+    let server = Server::start(true).await;
+    let url = server.url();
+
+    server.handle.stop().await;
+
+    let answer = reqwest::Client::new()
+        .post(url)
+        .body(INITIALIZE)
+        .send()
+        .await;
+    assert!(answer.is_err());
+}
+
+#[tokio::test]
+async fn offers_its_four_tools_to_a_client() {
+    let server = Server::start(true).await;
+    let client = server.client().await;
+
+    let tools = client.list_all_tools().await.unwrap();
+
+    let mut names: Vec<&str> = tools.iter().map(|tool| tool.name.as_ref()).collect();
+    names.sort_unstable();
+    assert_eq!(
+        names,
+        ["describe_schema", "execute", "list_connections", "query"]
+    );
+}
+
+#[tokio::test]
+async fn a_client_sees_the_saved_connections() {
+    let server = Server::start(true).await;
+    let id = server.shop(AiAccess::Read, None).await;
+    let client = server.client().await;
+
+    let (failed, text) = call(&client, "list_connections", json!({})).await;
+
+    let listed: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(
+        (failed, &listed[0]["id"], &listed[0]["access"]),
+        (false, &json!(id), &json!("read"))
+    );
+}
+
+#[tokio::test]
+async fn a_refused_call_comes_back_as_an_error_the_ai_can_read() {
+    let server = Server::start(true).await;
+    let id = server.shop(AiAccess::None, None).await;
+    let client = server.client().await;
+
+    let (failed, text) = call(
+        &client,
+        "query",
+        json!({ "connection": id, "sql": "SELECT 1" }),
+    )
+    .await;
+
+    assert!(
+        failed && text.starts_with("AI access to Shop is \"none\""),
+        "{text}"
+    );
+}
+
+#[tokio::test]
+async fn logs_the_name_the_client_gave_itself() {
+    let server = Server::start(true).await;
+    let client = server.client().await;
+
+    call(&client, "list_connections", json!({})).await;
+
+    let log = server.store.mcp_log(1).await.unwrap();
+    assert!(
+        log[0]
+            .client
+            .as_deref()
+            .is_some_and(|name| !name.is_empty())
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn reads_rows_from_the_database() {
+    let server = Server::start(true).await;
+    let id = server.shop(AiAccess::Read, None).await;
+    let client = server.client().await;
+
+    let (failed, text) = call(
+        &client,
+        "query",
+        json!({ "connection": id, "sql": "SELECT 1 AS one, NULL AS nothing" }),
+    )
+    .await;
+
+    let result: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(
+        (failed, result),
+        (
+            false,
+            json!({ "columns": ["one", "nothing"], "rows": [["1", null]], "rowCount": 1 })
+        )
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn returns_no_more_rows_than_the_client_asked_for() {
+    let server = Server::start(true).await;
+    let id = server.shop(AiAccess::Read, None).await;
+    let client = server.client().await;
+
+    let (_, text) = call(
+        &client,
+        "query",
+        json!({ "connection": id, "sql": "SELECT generate_series(1, 50)", "max_rows": 3 }),
+    )
+    .await;
+
+    let result: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(result["rowCount"], json!(3));
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn query_cannot_change_the_database_even_with_write_access() {
+    let server = Server::start(true).await;
+    let id = server.shop(AiAccess::Write, None).await;
+    let client = server.client().await;
+
+    let (failed, text) = call(
+        &client,
+        "query",
+        json!({ "connection": id, "sql": "DELETE FROM categories" }),
+    )
+    .await;
+
+    assert!(failed && text.contains("read-only transaction"), "{text}");
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn execute_changes_rows_and_reports_how_many() {
+    let server = Server::start(true).await;
+    let id = server.shop(AiAccess::Write, None).await;
+    let client = server.client().await;
+
+    let (failed, text) = call(
+        &client,
+        "execute",
+        json!({
+            "connection": id,
+            "sql": "INSERT INTO tags (name) VALUES ('mcp-test'); DELETE FROM tags WHERE name = 'mcp-test'"
+        }),
+    )
+    .await;
+
+    let result: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!((failed, result), (false, json!({ "rowsAffected": 2 })));
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn a_change_on_production_that_is_not_approved_changes_nothing() {
+    let server = Server::start(false).await;
+    let id = server
+        .shop(AiAccess::Write, Some(Environment::Production))
+        .await;
+    let client = server.client().await;
+
+    let (failed, text) = call(
+        &client,
+        "execute",
+        json!({ "connection": id, "sql": "INSERT INTO tags (name) VALUES ('mcp-denied')" }),
+    )
+    .await;
+
+    let (_, count) = call(
+        &client,
+        "query",
+        json!({ "connection": id, "sql": "SELECT count(*) FROM tags WHERE name = 'mcp-denied'" }),
+    )
+    .await;
+    let count: Value = serde_json::from_str(&count).unwrap();
+    assert!(failed && text.contains("did not approve"), "{text}");
+    assert_eq!(count["rows"], json!([["0"]]));
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn an_approved_change_on_production_runs() {
+    let server = Server::start(true).await;
+    let id = server
+        .shop(AiAccess::Write, Some(Environment::Production))
+        .await;
+    let client = server.client().await;
+
+    let (failed, text) = call(
+        &client,
+        "execute",
+        json!({ "connection": id, "sql": "UPDATE tags SET name = name WHERE false" }),
+    )
+    .await;
+
+    assert_eq!((failed, text.as_str()), (false, r#"{"rowsAffected":0}"#));
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn describes_a_table_with_the_tables_it_points_to() {
+    let server = Server::start(true).await;
+    let id = server.shop(AiAccess::Schema, None).await;
+    let client = server.client().await;
+
+    let (failed, text) = call(
+        &client,
+        "describe_schema",
+        json!({ "connection": id, "tables": ["public.products"] }),
+    )
+    .await;
+
+    assert!(
+        !failed
+            && text.starts_with("public.products (table)\n  id bigint, primary key\n")
+            && text.contains("  category_id integer, references public.categories (id)\n"),
+        "{text}"
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn logs_the_statement_and_what_came_of_it() {
+    let server = Server::start(true).await;
+    let id = server.shop(AiAccess::Read, None).await;
+    let client = server.client().await;
+
+    call(
+        &client,
+        "query",
+        json!({ "connection": id, "sql": "SELECT generate_series(1, 2)" }),
+    )
+    .await;
+
+    let call = server.store.mcp_log(1).await.unwrap().remove(0);
+    assert_eq!(
+        (
+            call.connection.as_deref(),
+            call.statement.as_deref(),
+            call.ok,
+            call.outcome.as_str()
+        ),
+        (
+            Some("Shop"),
+            Some("SELECT generate_series(1, 2)"),
+            true,
+            "2 rows"
+        )
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn a_call_the_client_gave_up_on_still_finishes_and_is_logged() {
+    let server = Server::start(true).await;
+    let id = server.shop(AiAccess::Read, None).await;
+    let mcp = Mcp::new(
+        server.store.clone(),
+        Sessions::default(),
+        Arc::new(Answer(true)),
+    );
+    let slow = mcp.query(None, &id, "SELECT pg_sleep(0.5)", None);
+
+    let gave_up = tokio::time::timeout(Duration::from_millis(50), slow).await;
+
+    let mut log = Vec::new();
+    for _ in 0..50 {
+        log = server.store.mcp_log(1).await.unwrap();
+        if !log.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert!(gave_up.is_err());
+    assert_eq!(
+        log.iter()
+            .map(|call| (call.tool.as_str(), call.outcome.as_str()))
+            .collect::<Vec<_>>(),
+        [("query", "1 row")]
+    );
+}

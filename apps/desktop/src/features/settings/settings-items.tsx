@@ -1,4 +1,4 @@
-import { InfoIcon, PaletteIcon, SlidersHorizontalIcon } from "lucide-react";
+import { InfoIcon, PaletteIcon, PlugIcon, SlidersHorizontalIcon } from "lucide-react";
 import { Switch } from "@/components/ui/switch.tsx";
 import { ColorSchemePicker } from "@/features/settings/color-scheme-picker.tsx";
 import { PreferenceSelect } from "@/features/settings/preference-select.tsx";
@@ -6,7 +6,7 @@ import { PreferenceSwitch } from "@/features/settings/preference-switch.tsx";
 import { rowLimits } from "@/features/settings/preferences-store.ts";
 import { ReconnectSwitch } from "@/features/settings/reconnect-switch.tsx";
 
-export type SettingsPageId = "general" | "appearance" | "about" | `project:${string}`;
+export type SettingsPageId = "general" | "appearance" | "mcp" | "about" | `project:${string}`;
 
 export type SettingsItem = {
   page: "general" | "appearance";
@@ -20,6 +20,7 @@ export type SettingsItem = {
 export const settingsPages = [
   { id: "general", label: "General", icon: SlidersHorizontalIcon },
   { id: "appearance", label: "Appearance", icon: PaletteIcon },
+  { id: "mcp", label: "MCP", icon: PlugIcon },
   { id: "about", label: "About", icon: InfoIcon },
 ] as const satisfies { id: SettingsPageId; label: string; icon: React.ComponentType }[];
 

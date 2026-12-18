@@ -14,12 +14,15 @@ import { useEngines } from "@/features/engines/use-engines.ts";
 import { defaultQuery, newQueryTab } from "@/features/query/query-tabs.ts";
 import { ConnectionDialog } from "@/features/connection-dialog/connection-dialog.tsx";
 import { getPreferences } from "@/features/settings/preferences-store.ts";
+import { McpApprovalDialog } from "@/features/mcp/mcp-approval-dialog.tsx";
+import { useMcpApprovals } from "@/features/mcp/use-mcp-approvals.ts";
 import { SettingsDialog } from "@/features/settings/settings-dialog.tsx";
 import type { SettingsPageId } from "@/features/settings/settings-items.tsx";
 import { useHotkey } from "@/hooks/use-hotkey.ts";
 
 export function AppShell(): React.JSX.Element {
   const store = useConnectionStore();
+  const mcpApprovals = useMcpApprovals();
   const engines = useEngines();
   const [connectionDialog, setConnectionDialog] = useState<ConnectionDialogRequest | null>(null);
   const sidebar = usePanelRef();
@@ -196,6 +199,7 @@ export function AppShell(): React.JSX.Element {
         }}
         onClose={store.dismissHostKeyRequest}
       />
+      <McpApprovalDialog approval={mcpApprovals.approval} onAnswer={mcpApprovals.answer} />
     </div>
   );
 }

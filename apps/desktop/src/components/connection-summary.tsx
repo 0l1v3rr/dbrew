@@ -36,7 +36,7 @@ export function ConnectionSummary({
           {environment && (
             <EnvironmentBadge
               environment={environment}
-              className="ml-auto h-4.5 shrink-0 px-1.5 text-[11px]"
+              className="h-4.5 shrink-0 px-1.5 text-[11px]"
             />
           )}
         </span>

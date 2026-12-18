@@ -29,7 +29,7 @@ Linux and Windows need extra system packages, see the
 | `pnpm check`   | Format, lint, typecheck, tests. Run it before every push: there is no CI (D-018).                 |
 | `pnpm format`  | Fix formatting (Prettier and rustfmt).                                                            |
 | `pnpm test`    | Vitest and `cargo test --workspace`.                                                              |
-| `pnpm test:db` | Driver tests against the test databases. Run `pnpm db:up` first.                                  |
+| `pnpm test:db` | Driver and MCP tests against the test databases. Run `pnpm db:up` first.                          |
 | `pnpm build`   | Release build and installers in `target/release/bundle/`.                                         |
 | `pnpm db:up`   | Start the seeded test databases and the SSH bastion (Docker), write the SQLite file and SSH keys. |
 | `pnpm db:down` | Stop them and delete their data.                                                                  |
@@ -48,6 +48,23 @@ time. On macOS the data folders are `~/Library/Application Support/app.dbrew.dev
 Build an installable app only when you want to try the release version (startup speed, icon,
 bundle size): `pnpm build`, then open `target/release/bundle/macos/DBrew.app` or the `.dmg` in
 `target/release/bundle/dmg/`. Unsigned builds may need right-click, Open the first time.
+
+## MCP Server
+
+`pnpm dev` serves MCP as `dbrew-dev` on `http://127.0.0.1:7481/mcp`; an installed DBrew is `dbrew`
+on 7480, with its own token (D-041). Settings > MCP shows the status, copies the token and the
+setup, sets the AI access of each connection and lists every call.
+
+- **Claude Code in this repo:** `.mcp.json` already names `dbrew-dev` and reads the token from
+  `DBREW_DEV_MCP_TOKEN`. Copy the token in Settings > MCP, put `export DBREW_DEV_MCP_TOKEN=...`
+  into your shell profile (never into the repo), start `pnpm dev`, then `claude`. Without the
+  variable or the running app the server just shows as failed.
+- **MCP Inspector:** `npx @modelcontextprotocol/inspector`, transport Streamable HTTP, the URL
+  above and the header `Authorization: Bearer <token>`. Good for calling one tool by hand.
+- **Tests:** `cargo test -p dbrew-mcp` (no database needed) and `pnpm test:db` for the tools
+  against the seeded PostgreSQL. To see the approval dialog, mark a test connection as Production,
+  give it Read and Write, and let a client call `execute` on it.
+- **Port in use:** Settings > MCP says so; pick another port there.
 
 ## Debugging
 

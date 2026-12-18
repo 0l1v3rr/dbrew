@@ -23,6 +23,7 @@ export function toConnection(stored: StoredConnection): Connection {
       config.values.database,
     ),
     environment: stored.environment ?? undefined,
+    aiAccess: stored.aiAccess,
     config,
     schema: [],
     status: "disconnected",

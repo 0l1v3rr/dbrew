@@ -118,7 +118,7 @@ function server(host: string, port: number, database: string | number): Connecti
 }
 
 function demo(
-  stored: Omit<StoredConnection, "projectId" | "name" | "environment"> & {
+  stored: Omit<StoredConnection, "projectId" | "name" | "environment" | "aiAccess"> & {
     name?: string;
     environment?: Environment;
   },
@@ -130,6 +130,7 @@ function demo(
       projectId: null,
       name: stored.name ?? null,
       environment: stored.environment ?? null,
+      aiAccess: "read",
     }),
     schema,
     status: "connected",

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type {
+  AiAccess,
   ConnectionConfig,
   Endpoint_Deserialize,
   EngineInfo,
@@ -41,6 +42,7 @@ export type ConnectionDraft = {
   name: string;
   projectId: string | null;
   environment: Environment | null;
+  aiAccess: AiAccess;
   host: string;
   port: string;
   path: string;
@@ -102,6 +104,7 @@ function emptyDraft(engine: EngineInfo, projectId: string | null): ConnectionDra
     name: "",
     projectId,
     environment: null,
+    aiAccess: "read",
     host: "",
     port: "",
     path: "",
@@ -149,6 +152,7 @@ export function draftFromConnection(
     ...empty,
     name: connection.name ?? "",
     environment: connection.environment ?? null,
+    aiAccess: connection.aiAccess,
     authMethod: config.authMethod ?? empty.authMethod,
     values,
     saveSecrets,
@@ -337,6 +341,7 @@ export function parseDraft(engine: EngineInfo, draft: ConnectionDraft): ParsedDr
       name: draft.name.trim() || null,
       engine: engine.id,
       environment: draft.environment,
+      aiAccess: draft.aiAccess,
       config,
     },
     secrets,

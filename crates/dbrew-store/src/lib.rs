@@ -13,10 +13,12 @@ macro_rules! next_position {
 }
 
 mod connections;
+mod mcp;
 mod projects;
 mod secrets;
 mod ssh_hosts;
 
+pub use mcp::hash_token;
 pub use secrets::{Keychain, MemorySecrets, SecretError, SecretStore, connection_secret_key};
 
 static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
@@ -56,6 +58,8 @@ pub enum StoreError {
     Secret(#[from] SecretError),
     #[error("the keychain task failed: {0}")]
     SecretTask(#[from] tokio::task::JoinError),
+    #[error("could not create a token: {0}")]
+    Token(String),
 }
 
 #[derive(Clone)]
@@ -185,7 +189,8 @@ mod tests {
     use std::collections::BTreeMap;
 
     use dbrew_core::{
-        ConnectionConfig, ConnectionInput, Endpoint, Engine, FieldValue, SavedTab, ServerEndpoint,
+        AiAccess, ConnectionConfig, ConnectionInput, Endpoint, Engine, FieldValue, SavedTab,
+        ServerEndpoint,
     };
 
     use super::*;
@@ -224,6 +229,7 @@ mod tests {
             name: None,
             engine: Engine::Postgres,
             environment: None,
+            ai_access: AiAccess::default(),
             config: server_config(),
         }
     }

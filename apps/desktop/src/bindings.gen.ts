@@ -17,6 +17,7 @@ export const commands = {
 	updateConnection: (id: string, connection: ConnectionInput_Deserialize, secrets: ConnectionSecrets, options?: InvokeOptions) => __TAURI_INVOKE<Connection_Serialize>("update_connection", { id, connection, secrets }, options),
 	deleteConnection: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_connection", { id }, options),
 	arrangeConnections: (groups: ConnectionGroup_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<null>("arrange_connections", { groups }, options),
+	setConnectionAiAccess: (id: string, access: AiAccess, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_connection_ai_access", { id, access }, options),
 	/**
 	 * Tests the settings as they are in the dialog. `id` is the connection being edited: a secret
 	 * left empty then falls back to the saved one. With `ask`, secrets that are not saved are asked
@@ -39,6 +40,20 @@ export const commands = {
 	setPreferences: (preferences: Preferences_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_preferences", { preferences }, options),
 	tabsToRestore: (options?: InvokeOptions) => __TAURI_INVOKE<SavedTabs_Serialize>("tabs_to_restore", undefined, options),
 	setTabs: (tabs: SavedTabs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_tabs", { tabs }, options),
+	getMcpStatus: (options?: InvokeOptions) => __TAURI_INVOKE<McpStatus_Serialize>("get_mcp_status", undefined, options),
+	/** Saves the settings and starts, stops or moves the server to match them. */
+	setMcpSettings: (settings: McpSettings_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<McpStatus_Serialize>("set_mcp_settings", { settings }, options),
+	getMcpToken: (options?: InvokeOptions) => __TAURI_INVOKE<string>("get_mcp_token", undefined, options),
+	newMcpToken: (options?: InvokeOptions) => __TAURI_INVOKE<string>("new_mcp_token", undefined, options),
+	getMcpLog: (options?: InvokeOptions) => __TAURI_INVOKE<McpLogEntry_Serialize[]>("get_mcp_log", undefined, options),
+	clearMcpLog: (options?: InvokeOptions) => __TAURI_INVOKE<null>("clear_mcp_log", undefined, options),
+	listMcpApprovals: (options?: InvokeOptions) => __TAURI_INVOKE<McpApproval_Serialize[]>("list_mcp_approvals", undefined, options),
+	answerMcpApproval: (id: number, approved: boolean, options?: InvokeOptions) => __TAURI_INVOKE<void>("answer_mcp_approval", { id, approved }, options),
+};
+
+/** Events */
+export const events = {
+	mcpApprovalsChanged: makeEvent<McpApprovalsChanged, McpApprovalsChanged>("mcp-approvals-changed"),
 };
 
 /** Built-in Tauri events */
@@ -78,6 +93,12 @@ export const tauriEvents = {
 };
 
 /* Types */
+/**
+ *  What an AI client may do on a connection through the MCP server (D-041). Each level includes
+ *  the ones before it.
+ */
+export type AiAccess = "none" | "schema" | "read" | "write";
+
 export type AuthMethod = AuthMethod_Serialize | AuthMethod_Deserialize;
 
 export type AuthMethod_Deserialize = {
@@ -140,6 +161,7 @@ export type ConnectionInput_Deserialize = {
 	name?: string | null,
 	engine: Engine,
 	environment?: Environment | null,
+	aiAccess: AiAccess,
 	config: ConnectionConfig_Deserialize,
 };
 
@@ -148,6 +170,7 @@ export type ConnectionInput_Serialize = {
 	name: string | null,
 	engine: Engine,
 	environment: Environment | null,
+	aiAccess: AiAccess,
 	config: ConnectionConfig_Serialize,
 };
 
@@ -165,6 +188,7 @@ export type Connection_Deserialize = {
 	name?: string | null,
 	engine: Engine,
 	environment?: Environment | null,
+	aiAccess: AiAccess,
 	config: ConnectionConfig_Deserialize,
 };
 
@@ -174,6 +198,7 @@ export type Connection_Serialize = {
 	name: string | null,
 	engine: Engine,
 	environment: Environment | null,
+	aiAccess: AiAccess,
 	config: ConnectionConfig_Serialize,
 };
 
@@ -269,6 +294,107 @@ export type HostKey = {
 	port: number,
 	fingerprint: string,
 	changed: boolean,
+};
+
+/**  A change on a production connection that waits for the user's yes or no. */
+export type McpApproval = McpApproval_Serialize | McpApproval_Deserialize;
+
+/**  A change on a production connection that waits for the user's yes or no. */
+export type McpApproval_Deserialize = {
+	id: number,
+	connectionId: string,
+	connection: string,
+	client?: string | null,
+	sql: string,
+};
+
+/**  A change on a production connection that waits for the user's yes or no. */
+export type McpApproval_Serialize = {
+	id: number,
+	connectionId: string,
+	connection: string,
+	client: string | null,
+	sql: string,
+};
+
+/**  The changes that wait for approval are no longer the ones the UI knows: it asks for the list. */
+export type McpApprovalsChanged = null;
+
+export type McpLogEntry = McpLogEntry_Serialize | McpLogEntry_Deserialize;
+
+export type McpLogEntry_Deserialize = {
+	id: number,
+	/**  UTC, ISO 8601. */
+	at: string,
+	client?: string | null,
+	connection?: string | null,
+	tool: string,
+	statement?: string | null,
+	ok: boolean,
+	outcome: string,
+	durationMs: number,
+};
+
+export type McpLogEntry_Serialize = {
+	id: number,
+	/**  UTC, ISO 8601. */
+	at: string,
+	client: string | null,
+	connection: string | null,
+	tool: string,
+	statement: string | null,
+	ok: boolean,
+	outcome: string,
+	durationMs: number,
+};
+
+/**
+ *  The saved MCP server settings. `port` is `None` until the user picks one: the app then uses
+ *  its default.
+ */
+export type McpSettings = McpSettings_Serialize | McpSettings_Deserialize;
+
+/**
+ *  The saved MCP server settings. `port` is `None` until the user picks one: the app then uses
+ *  its default.
+ */
+export type McpSettings_Deserialize = {
+	enabled?: boolean,
+	port?: number | null,
+};
+
+/**
+ *  The saved MCP server settings. `port` is `None` until the user picks one: the app then uses
+ *  its default.
+ */
+export type McpSettings_Serialize = {
+	enabled: boolean,
+	port: number | null,
+};
+
+/**  The MCP server as the settings page shows it. `port` is the one it listens on, or would. */
+export type McpStatus = McpStatus_Serialize | McpStatus_Deserialize;
+
+/**  The MCP server as the settings page shows it. `port` is the one it listens on, or would. */
+export type McpStatus_Deserialize = {
+	/**  The name to add the server under in an AI client: a dev build has its own. */
+	name: string,
+	enabled: boolean,
+	port: number,
+	running: boolean,
+	/**  Why the server is not running although it is enabled. */
+	error?: string | null,
+};
+
+/**  The MCP server as the settings page shows it. `port` is the one it listens on, or would. */
+export type McpStatus_Serialize = {
+	/**  The name to add the server under in an AI client: a dev build has its own. */
+	name: string,
+	enabled: boolean,
+	port: number,
+	running: boolean,
+	/**  Why the server is not running although it is enabled. */
+	error: string | null,
 };
 
 export type OpenOutcome = OpenOutcome_Serialize | OpenOutcome_Deserialize;

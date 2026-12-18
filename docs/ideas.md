@@ -6,6 +6,11 @@ Format: `- **Name:** one sentence. (date, who)`
 
 - **One-prompt connections:** the AI creates a connection draft through MCP and DBrew opens a
   native card for the password, so secrets never pass through the AI. (2026-12-15, Oliver)
+- **MCP extras:** a stdio bridge so a client can start DBrew itself, a `copy_rows` tool that
+  moves rows between two connections without sending them through the AI, row estimates in
+  `describe_schema`, connections named by "Project / Name" instead of an id, a setup snippet for
+  Codex and other clients, an activity list that updates live and can be filtered, "always allow
+  this client on this connection" in the approval dialog. (2026-12-18, Claude)
 - **Data masking:** blur emails, phones and tokens on screen and in MCP results for prod.
   (2026-12-15, Oliver)
 - **Follow foreign keys:** click a foreign key value to open the related row, with breadcrumbs.

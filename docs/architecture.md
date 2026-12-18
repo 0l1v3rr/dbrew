@@ -19,8 +19,8 @@ UI runs in the system webview and talks to Rust only through Tauri commands (IPC
                                                             +-------------------------------+
 ```
 
-Everything runs locally (D-013). The MCP server is the same binary started as `dbrew mcp` by the
-AI client (D-011); it reuses the core crates and the same local store (D-014).
+Everything runs locally (D-013). The MCP server runs inside the app on `127.0.0.1` (D-041,
+`crates/dbrew-mcp`); it uses the same store, drivers and open sessions as the commands.
 
 ## Layers
 
@@ -32,6 +32,7 @@ AI client (D-011); it reuses the core crates and the same local store (D-014).
 | Core           | `crates/dbrew-core`       | Domain types and logic, unit-tested           | Depend on Tauri            |
 | Store          | `crates/dbrew-store`      | Local SQLite app data (D-014), migrations     | Depend on Tauri            |
 | Drivers        | `crates/dbrew-drivers`    | Talk to the user's databases (D-016, D-031)   | Depend on Tauri or store   |
+| MCP            | `crates/dbrew-mcp`        | MCP tools, HTTP server, approvals (D-041)     | Depend on Tauri            |
 
 New crates go in `crates/` when a piece is big enough or has heavy dependencies of its own (for
 example drivers or the MCP server). Add them to the root `Cargo.toml` `[workspace.dependencies]`.
@@ -66,7 +67,7 @@ update it when the spec or the stored config changes.
   password or passphrase). `ConnectionInput::validate` checks it against
   the spec; the UI builds the same rules with Zod in `connection-draft.ts`.
 - Drivers implement one `Driver` trait (D-016, D-031): `server_version`, `schema`, `table_page`,
-  `apply_changes`, `run_query`, `close`. The
+  `apply_changes`, `run_query`, `run_read_only`, `foreign_keys`, `close`. The
   factory `dbrew_drivers::connect(engine, config, secrets)` is the one place that maps an `Engine`
   to its driver; commands and the MCP server only use the trait. A driver reads `values` into its
   own settings. Today only PostgreSQL has one; the others are `coming_soon` in their spec, so the
@@ -157,8 +158,16 @@ release; a Vitest test enforces it.
   and `ssh_hosts`, the SSH server keys the user trusted (D-033). Secrets go through the `SecretStore` trait: `Keychain` (the `keyring` crate) in the app,
   `MemorySecrets` in tests. Keychain calls run in `spawn_blocking`. The Tauri shell manages the
   `Store` as state; commands get it with `State<'_, Store>`.
+- `dbrew-mcp` is the MCP server (D-041). `tools.rs` has the four tools on `Mcp` (access check,
+  approval, driver lookup, activity log) with no HTTP in it; `server.rs` wraps them with `rmcp`
+  and the token check; `service.rs` (`McpService`, managed Tauri state) starts, stops and moves
+  the server when the settings change; `approvals.rs` holds the changes that wait for the user.
+  The shell passes a callback that emits the typed event `mcp-approvals-changed` and brings the
+  window to the front. `Sessions` is cheap to clone, so the commands and the MCP server share the
+  open drivers. In the UI, `features/mcp` has the Settings > MCP page and `McpApprovalDialog`,
+  mounted in the app shell.
 - Test databases for driver work: `compose.yaml` (see [development.md](development.md));
-  `pnpm test:db` runs the driver tests against them.
+  `pnpm test:db` runs the driver and MCP tests against them.
 - The desktop app opens on the app shell: a resizable, collapsible sidebar (`Cmd/Ctrl+B`) with
   projects and connections, and a main panel with table tabs. With no tab open the main panel shows
   the welcome screen (engines from `engines.gen.ts`, latest release). `useConnectionStore` loads
@@ -194,7 +203,7 @@ release; a Vitest test enforces it.
   server version and the time it took, or the database message. When editing, an empty secret
   falls back to the saved one. Rust decides what to ask first (unsaved secrets, an unknown SSH
   server key), the same way as for opening a connection.
-- `Cmd/Ctrl+,` opens the settings dialog (General, Appearance, About, one page per project). The
+- `Cmd/Ctrl+,` opens the settings dialog (General, Appearance, MCP, About, one page per project). The
   theme, Reconnect, Restore Tabs, Row Limit, Font Size and Line Numbers are saved; the other controls are
   placeholders.
 - `#/components` opens the component gallery (dev builds only, linked from Settings > About): every shadcn/ui component, the shared app components,

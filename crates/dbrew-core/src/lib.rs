@@ -1,6 +1,7 @@
 pub mod connection;
 pub mod engine;
 pub mod favicon;
+pub mod mcp;
 pub mod project;
 pub mod query;
 pub mod schema;
@@ -17,9 +18,12 @@ pub use engine::{
     UnknownEngine,
 };
 pub use favicon::{FaviconError, fetch_favicon};
+pub use mcp::{
+    AiAccess, McpApproval, McpCall, McpLogEntry, McpSettings, McpStatus, UnknownAiAccess,
+};
 pub use project::{ConnectionGroup, EmptyProjectName, Project, project_name};
 pub use query::{QueryColumn, QueryResult};
-pub use schema::{ColumnKey, DataKind, SchemaNode, SchemaNodeKind};
+pub use schema::{ColumnKey, DataKind, ForeignKey, SchemaNode, SchemaNodeKind};
 pub use settings::{Preferences, SavedTab, SavedTabs, Theme, UnknownTheme};
 pub use table::{
     ReadOnlyReason, RowChange, TableColumn, TablePage, TableQuery, TableRow, TableSort,

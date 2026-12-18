@@ -38,7 +38,7 @@ on Apple's 1024 grid (824 tile) so macOS shows it at the right size. macOS 26 al
 Liquid Glass icon, `assets/brand/dbrew.icon`, bundled by Tauri next to the `.icns` fallback (its
 appearances are D-021).
 
-**D-011: MCP server as a subcommand of the same binary (was D-P01).** `dbrew mcp` runs a stdio MCP
+**D-011: MCP server as a subcommand of the same binary (was D-P01, superseded by D-041).** `dbrew mcp` runs a stdio MCP
 server without a window, so AI clients work even when the app is closed. It reads the same
 connection store and keychain. Writes are off by default; production connections are read-only
 unless the user allows more. The app shows an activity log of every MCP query. Users add it with
@@ -182,7 +182,7 @@ ssh }` and `Endpoint::File { path }`, and the SSH tunnel. Later ones (connection
   shown only for a choice (`when`, for example Oracle SID or service name); several endpoints per
   engine (MongoDB host or SRV URL); provider presets (Supabase, Neon) as presets of an engine,
   not engines. Anything not stored can be added freely; anything stored must follow D-028.
-- **MCP (D-011):** `values` never holds a secret, so the MCP server can show connection settings
+- **MCP (D-041):** `values` never holds a secret, so the MCP server can show connection settings
   as they are, and a one-prompt connection can be validated by the same Rust code.
 
 Oliver approved the generic structure on 2026-12-16.
@@ -346,6 +346,40 @@ tab on 2026-12-18.
 build has its own data folder and its own keychain service, and never touches the connections and
 passwords of the installed DBrew. The keychain service is the app identifier, read at startup.
 Set by Oliver on 2026-12-18, before the MCP server, which follows the same split.
+
+**D-041: The MCP server runs inside the app, over HTTP on this machine (supersedes D-011).**
+Approved by Oliver on 2026-12-18.
+
+- **Transport.** While DBrew runs it serves MCP as Streamable HTTP on `127.0.0.1`, path `/mcp`
+  (crate `dbrew-mcp`, the official `rmcp` SDK on `axum`). No stdio subcommand: a second process
+  would open its own database sessions and could not ask the user anything. The cost: AI clients
+  reach DBrew only while the app is open.
+- **Two flavors (D-040).** The installed app is `dbrew` on port 7480, a dev build `dbrew-dev` on
+  7481 (`tauri::is_dev()`), each with its own token. Settings > MCP has the switch (on by default)
+  and the port.
+- **Token.** Every request carries `Authorization: Bearer <token>`: 32 random bytes, kept in the
+  keychain (`mcp/token`). `settings` holds only its SHA-256 hash, so checking a request and
+  starting the app never read the keychain, and a new token works at once. A request with a
+  browser `Origin` or a foreign `Host` is refused, so a web page cannot call the server.
+- **Tools.** `list_connections`, `describe_schema` (columns, types, primary and foreign keys),
+  `query` and `execute`. A connection is named by its id. Results are text: rows as JSON with
+  every value as text, 100 rows by default and 1,000 at most, a value cut at 2,000 characters,
+  with a note when something was cut. A statement is stopped after 60 seconds.
+- **AI access per connection.** `connections.ai_access` is none, schema, read (the default) or
+  write, set in the connection form and in Settings > MCP. A tool that needs more is refused with
+  a message that says what to change.
+- **Read-only by the database.** `query` does not parse SQL. `Driver::run_read_only` takes a
+  session of its own, starts `BEGIN READ ONLY` and accepts one statement: the parse step of the
+  extended protocol refuses several, so `COMMIT; DELETE ...` cannot leave the transaction. What the
+  database user may do still applies, also to side effects a read-only transaction allows.
+- **Writes.** `execute` needs write access and runs like a query tab (D-039). On a Production
+  connection it always waits for the user: DBrew comes to the front with a dialog that shows the
+  client, the connection and the SQL. No answer in 5 minutes counts as Deny.
+- **Sessions.** A tool uses the session the app has open, or the server opens and keeps its own.
+  It opens only what needs no question: a secret that is not saved or an SSH server key that is not
+  trusted yet means "open the connection in DBrew first". Secrets never reach a tool result.
+- **Activity.** Every call (client, connection, tool, statement, outcome, duration) goes to
+  `mcp_log`, the newest 1,000 are kept, and Settings > MCP shows the latest 200.
 
 ## Proposed
 

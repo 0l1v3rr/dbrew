@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { HostKey } from "@/bindings.gen.ts";
+import { CodeBlock } from "@/components/code-block.tsx";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import {
@@ -62,9 +63,7 @@ export function HostKeyDialog({
           )}
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium">Key Fingerprint</span>
-            <code className="rounded-md border bg-background px-3 py-2 font-mono text-xs break-all select-text">
-              {shown?.fingerprint}
-            </code>
+            <CodeBlock>{shown?.fingerprint}</CodeBlock>
           </div>
         </div>
         <DialogFooter className="border-t px-6 py-4">

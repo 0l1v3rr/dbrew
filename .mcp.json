@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "dbrew-dev": {
+      "type": "http",
+      "url": "http://127.0.0.1:7481/mcp",
+      "headers": {
+        "Authorization": "Bearer ${DBREW_DEV_MCP_TOKEN}"
+      }
+    }
+  }
+}

@@ -41,6 +41,7 @@ const input: ConnectionInput = {
   name: null,
   engine: "postgres",
   environment: "development",
+  aiAccess: "read",
   config: {
     endpoint: { kind: "server", host: "localhost", port: 54320, ssh: null },
     authMethod: "password",
@@ -115,6 +116,7 @@ describe("useConnectionStore", () => {
       host: "localhost:54320",
       database: "shop",
       environment: "development",
+      aiAccess: "read",
     });
   });
 
@@ -314,6 +316,21 @@ describe("useConnectionStore", () => {
     expect(result.current.connections.get("c1")).toMatchObject({
       status: "disconnected",
       schema: [],
+    });
+  });
+
+  it("saves what AI clients may do on a connection", async () => {
+    const setAiAccess = vi.fn(() => null);
+    mockStore({ set_connection_ai_access: setAiAccess });
+    const result = await renderStore();
+
+    act(() => {
+      result.current.setAiAccess("c1", "none");
+    });
+
+    expect(result.current.connections.get("c1")?.aiAccess).toBe("none");
+    await waitFor(() => {
+      expect(setAiAccess).toHaveBeenCalledWith({ id: "c1", access: "none" });
     });
   });
 

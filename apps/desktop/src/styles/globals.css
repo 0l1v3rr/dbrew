@@ -222,18 +222,18 @@
   z-index: 60;
 }
 
-/* Glide Data Grid scrolls a native div; its scrollbar matches the thin ScrollArea of the sidebar. */
-.dvn-scroller::-webkit-scrollbar {
+/* Every native scroll container (the data grid, a code block, a wizard body) gets the thin scrollbar of ScrollArea. */
+::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
 
-.dvn-scroller::-webkit-scrollbar-track,
-.dvn-scroller::-webkit-scrollbar-corner {
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
   background: transparent;
 }
 
-.dvn-scroller::-webkit-scrollbar-thumb {
+::-webkit-scrollbar-thumb {
   border: 1px solid transparent;
   border-radius: 9999px;
   background-clip: padding-box;

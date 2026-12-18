@@ -1,0 +1,39 @@
+[package]
+name = "dbrew-mcp"
+description = "The MCP server of DBrew: tools for AI clients, with permissions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+dbrew-core.workspace = true
+dbrew-drivers.workspace = true
+dbrew-store.workspace = true
+async-trait = "0.1"
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+rmcp = { version = "3.16", default-features = false, features = [
+  "macros",
+  "server",
+  "transport-streamable-http-server",
+] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["net", "rt", "sync", "time"] }
+tokio-util = "0.7"
+
+[dev-dependencies]
+reqwest = { version = "0.13", default-features = false }
+# The test client is reqwest without a crypto provider, like dbrew-core: it needs ring installed.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+rmcp = { version = "3.16", default-features = false, features = [
+  "client",
+  "reqwest-tls-no-provider",
+  "transport-streamable-http-client-reqwest",
+] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+
+[lints]
+workspace = true

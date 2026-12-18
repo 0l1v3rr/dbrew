@@ -187,6 +187,22 @@
     {
       "type": "changed",
       "text": "On macOS the window has no title bar: the window buttons sit in the sidebar header, and the headers drag the window."
+    },
+    {
+      "type": "added",
+      "text": "MCP server: while DBrew is open, AI clients such as Claude Code and Cursor can list your connections, read a schema with its keys, run read-only queries and, where you allow it, change data. It listens on this machine only and needs a token."
+    },
+    {
+      "type": "added",
+      "text": "Settings > MCP: switch the server on or off, change its port, copy the token or a ready setup for Claude Code, Cursor and other clients, create a new token, and see every call AI clients made."
+    },
+    {
+      "type": "added",
+      "text": "AI Access per connection, in the connection form and in Settings > MCP: No Access, Schema Only, Read (the default) or Read and Write. A read-only query is enforced by the database itself."
+    },
+    {
+      "type": "added",
+      "text": "A change an AI client wants to make on a production connection waits for you: DBrew shows the SQL and runs it only after Run on Production. Passwords and keys never go to the AI."
     }
   ],
   "releases": [

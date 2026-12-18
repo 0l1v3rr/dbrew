@@ -33,7 +33,7 @@ OS keychain, and the MCP server runs locally.
 - **SQL editor:** run queries, keep history and snippets per project.
 - **ERD:** a live, auto-laid-out diagram of your schema.
 - **MCP server:** connect your AI client and query your data in plain language, with per-connection
-  permissions and read-only defaults for production.
+  permissions, read-only by default, and your approval before any change on production.
 - **Themes:** light, dark and custom themes.
 
 See [docs/roadmap.md](docs/roadmap.md) for the order we plan to build them in.

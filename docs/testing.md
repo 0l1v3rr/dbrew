@@ -5,16 +5,19 @@ does, not how it does it.
 
 ## Layers
 
-| Layer                 | Tool                           | Where                                     | Runs                                                    |
-| --------------------- | ------------------------------ | ----------------------------------------- | ------------------------------------------------------- |
-| Rust unit             | `cargo test`                   | `#[cfg(test)] mod tests` next to the code | Always                                                  |
-| Rust database         | `cargo test` + test databases  | `crates/dbrew-drivers/tests/*.rs`         | `pnpm test:db`, needs `pnpm db:up`                      |
-| TS unit and component | Vitest, Testing Library, jsdom | `x.test.ts(x)` next to the file           | Always                                                  |
-| End to end            | WebdriverIO + `tauri-driver`   | `apps/desktop/e2e/`                       | Planned, Linux and Windows CI only (no macOS WebDriver) |
+| Layer                 | Tool                           | Where                                                                 | Runs                                                    |
+| --------------------- | ------------------------------ | --------------------------------------------------------------------- | ------------------------------------------------------- |
+| Rust unit             | `cargo test`                   | `#[cfg(test)] mod tests` next to the code                             | Always                                                  |
+| Rust database         | `cargo test` + test databases  | `crates/dbrew-drivers/tests/*.rs`, `crates/dbrew-mcp/tests/server.rs` | `pnpm test:db`, needs `pnpm db:up`                      |
+| TS unit and component | Vitest, Testing Library, jsdom | `x.test.ts(x)` next to the file                                       | Always                                                  |
+| End to end            | WebdriverIO + `tauri-driver`   | `apps/desktop/e2e/`                                                   | Planned, Linux and Windows CI only (no macOS WebDriver) |
 
 `pnpm test` runs Vitest and `cargo test --workspace`. Database tests are `#[ignore]`d there, so
 `pnpm check` needs no Docker; run `pnpm test:db` whenever you touch a driver or the SSH tunnel
-(`tests/ssh.rs` goes through the `bastion` container to the seeded PostgreSQL).
+(`tests/ssh.rs` goes through the `bastion` container to the seeded PostgreSQL) or the MCP server.
+`crates/dbrew-mcp/tests/server.rs` starts the real HTTP server on a free port and talks to it
+with the `rmcp` client, as an AI client would: the tests of the token, the `Origin` check and the
+tool list always run, the ones that reach a database are `#[ignore]`d.
 
 ## Rules
 
@@ -31,6 +34,8 @@ does, not how it does it.
   `src/test/tauri.ts`, never our own modules. In Rust, test the core directly; use real test
   databases for driver code instead of mocks. The keychain is the store's boundary: store tests use
   `MemorySecrets`, or `LockedKeychain` (every call fails) to check what happens when it fails.
+- **Selects in jsdom.** A Base UI `Select` ignores a click on an option there: open it with a
+  click on the combobox, then `fireEvent.keyDown(option, { key: "Enter" })`.
 - **Bugs get a failing test first,** then the fix.
 - **Table-driven** where several inputs share one rule (Rust: loop over cases; Vitest: `it.each`).
 - **Fast.** Unit and component tests take seconds. Slow tests get their own command.
@@ -44,7 +49,9 @@ does, not how it does it.
 - The table view through its pure parts (`table-rows.ts`, `table-columns.ts`, `pending-changes.ts`,
   `clipboard-text.ts`), its hook and its bottom bar. The grid itself draws on a canvas, which
   jsdom does not have: check it in the running app.
-- MCP permission checks: a forbidden action must be refused.
+- MCP permission checks: a forbidden action must be refused, by the access check (`tools.rs`
+  tests) and by the database (`run_read_only` in `tests/postgres.rs`: every kind of write, and a
+  write after `COMMIT`).
 - Anything that touches secrets: they must never appear in logs, errors or MCP output.
 
 ## Test Databases

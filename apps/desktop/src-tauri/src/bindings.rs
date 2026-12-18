@@ -1,6 +1,6 @@
 use dbrew_core::{Engine, EngineInfo};
 use specta_typescript::Typescript;
-use tauri_specta::{Builder, collect_commands};
+use tauri_specta::{Builder, collect_commands, collect_events};
 
 use crate::commands;
 
@@ -22,6 +22,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             commands::connections::update_connection,
             commands::connections::delete_connection,
             commands::connections::arrange_connections,
+            commands::connections::set_connection_ai_access,
             commands::sessions::test_connection,
             commands::sessions::open_connection,
             commands::sessions::close_connection,
@@ -39,7 +40,16 @@ pub fn builder() -> Builder<tauri::Wry> {
             commands::settings::set_preferences,
             commands::settings::tabs_to_restore,
             commands::settings::set_tabs,
+            commands::mcp::get_mcp_status,
+            commands::mcp::set_mcp_settings,
+            commands::mcp::get_mcp_token,
+            commands::mcp::new_mcp_token,
+            commands::mcp::get_mcp_log,
+            commands::mcp::clear_mcp_log,
+            commands::mcp::list_mcp_approvals,
+            commands::mcp::answer_mcp_approval,
         ])
+        .events(collect_events![commands::mcp::McpApprovalsChanged])
 }
 
 pub fn export(builder: &Builder<tauri::Wry>) -> Result<(), Box<dyn std::error::Error>> {

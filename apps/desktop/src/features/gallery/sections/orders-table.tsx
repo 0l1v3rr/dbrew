@@ -253,7 +253,7 @@ export function OrdersTable(): React.JSX.Element {
               They are applied together in one transaction. If one fails, none are saved.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <ScrollArea className="max-h-64 rounded-md border">
+          <ScrollArea className="rounded-md border [&>[data-slot=scroll-area-viewport]]:max-h-64">
             <ul className="flex flex-col divide-y">
               {changes.map((change) => (
                 <li

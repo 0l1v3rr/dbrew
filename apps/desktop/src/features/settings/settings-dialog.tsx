@@ -20,6 +20,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area.tsx";
 import { ProjectIcon } from "@/features/connections/project-icon.tsx";
 import { ProjectSettings } from "@/features/connections/project-settings.tsx";
+import { McpSettings } from "@/features/mcp/mcp-settings.tsx";
 import type { ConnectionStore } from "@/features/connections/use-connection-store.ts";
 import { AboutSettings } from "@/features/settings/about-settings.tsx";
 import {
@@ -113,6 +114,9 @@ export function SettingsDialog({
     }
     if (current === "about") {
       return <AboutSettings />;
+    }
+    if (current === "mcp") {
+      return <McpSettings store={store} />;
     }
     return <SettingsItemsPage items={settingsItems.filter((item) => item.page === current)} />;
   }

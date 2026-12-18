@@ -1,4 +1,5 @@
 import type {
+  AiAccess,
   ConnectionConfig,
   ConnectionSecrets,
   Engine,
@@ -27,6 +28,7 @@ export type Connection = {
   host: string;
   database: string;
   environment?: Environment;
+  aiAccess: AiAccess;
   config: ConnectionConfig;
   schema: SchemaNode[];
   status: ConnectionStatus;

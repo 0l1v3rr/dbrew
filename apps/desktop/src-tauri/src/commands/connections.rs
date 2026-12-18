@@ -1,5 +1,6 @@
-use dbrew_core::{Connection, ConnectionGroup, ConnectionInput, ConnectionSecrets};
+use dbrew_core::{AiAccess, Connection, ConnectionGroup, ConnectionInput, ConnectionSecrets};
 use dbrew_drivers::Sessions;
+use dbrew_mcp::McpService;
 use dbrew_store::Store;
 use tauri::State;
 
@@ -33,10 +34,21 @@ pub async fn update_connection(
 pub async fn delete_connection(
     store: State<'_, Store>,
     sessions: State<'_, Sessions>,
+    mcp: State<'_, McpService>,
     id: String,
 ) -> Result<(), CommandError> {
     sessions.close(&id).await;
+    mcp.mcp().close(&id).await;
     Ok(store.delete_connection(&id).await?)
+}
+
+#[tauri::command]
+pub async fn set_connection_ai_access(
+    store: State<'_, Store>,
+    id: String,
+    access: AiAccess,
+) -> Result<(), CommandError> {
+    Ok(store.set_connection_ai_access(&id, access).await?)
 }
 
 #[tauri::command]

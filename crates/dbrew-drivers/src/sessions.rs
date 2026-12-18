@@ -8,10 +8,10 @@ use tokio::sync::RwLock;
 
 use crate::{Driver, DriverError, connect};
 
-/// The connections that are open right now, by connection id.
-#[derive(Default)]
+/// The connections that are open right now, by connection id. A clone shares them.
+#[derive(Clone, Default)]
 pub struct Sessions {
-    open: RwLock<HashMap<String, Arc<dyn Driver>>>,
+    open: Arc<RwLock<HashMap<String, Arc<dyn Driver>>>>,
 }
 
 impl Sessions {
@@ -76,7 +76,8 @@ impl Sessions {
         self.driver(id).await?.stop_query(run_id).await
     }
 
-    async fn driver(&self, id: &str) -> Result<Arc<dyn Driver>, DriverError> {
+    /// The driver of an open connection, for a caller that works with it directly.
+    pub async fn driver(&self, id: &str) -> Result<Arc<dyn Driver>, DriverError> {
         self.open
             .read()
             .await

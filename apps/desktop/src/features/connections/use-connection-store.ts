@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { AiAccess } from "@/bindings.gen.ts";
 import { toast } from "@/components/ui/toast.tsx";
 import * as api from "@/features/connections/api.ts";
 import {
@@ -34,6 +35,7 @@ export type ConnectionStore = {
     secrets: api.ConnectionSecrets,
   ) => Promise<Connection>;
   deleteConnection: (id: string) => void;
+  setAiAccess: (id: string, access: AiAccess) => void;
   secretRequest: SecretRequest | null;
   hostKeyRequest: HostKeyRequest | null;
   restoredIds: readonly string[];
@@ -252,6 +254,10 @@ export function useConnectionStore(): ConnectionStore {
         ),
       );
       persist(() => api.deleteConnection(id), "Could not delete the connection");
+    },
+    setAiAccess: (id, access) => {
+      patch(id, { aiAccess: access });
+      persist(() => api.setConnectionAiAccess(id, access), "Could not save the AI access");
     },
     secretRequest,
     restoredIds,

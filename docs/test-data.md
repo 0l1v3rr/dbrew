@@ -118,5 +118,6 @@ for SCAN, TTLs on keys and on single hash fields, binary and unicode values and 
 ### MCP
 
 - Schema and query tools return `all_types` without losing precision or breaking JSON output.
-- A write through a read-only connection, or as `dbrew_readonly`, is refused.
+- A write through `query`, through a connection without write access, or as `dbrew_readonly`, is
+  refused.
 - Huge results (`page_views`, the `long` row) are truncated with a note, not sent whole.

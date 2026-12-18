@@ -46,6 +46,16 @@ pub enum ColumnKey {
     Foreign,
 }
 
+/// A foreign key of a table. `table` and `references` are the ids of their schema nodes, the
+/// columns are column names, in the order of the key.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ForeignKey {
+    pub table: String,
+    pub columns: Vec<String>,
+    pub references: String,
+    pub referenced_columns: Vec<String>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

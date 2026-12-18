@@ -59,6 +59,7 @@ function mockShop(handlers: Parameters<typeof mockCommands>[0]): void {
         name: "Shop Dev",
         engine: "postgres",
         environment: null,
+        aiAccess: "read",
         config: {
           endpoint: { kind: "server", host: "localhost", port: 54320, ssh: null },
           authMethod: "password",

@@ -26,7 +26,7 @@ The full product picture is in [docs/product.md](docs/product.md).
 | `pnpm check`   | Format check, lint, typecheck and all tests           |
 | `pnpm format`  | Prettier and rustfmt                                  |
 | `pnpm test`    | Vitest and `cargo test --workspace`                   |
-| `pnpm test:db` | Driver tests against the test databases (`db:up`)     |
+| `pnpm test:db` | Driver and MCP tests against the test databases       |
 | `pnpm build`   | Installable app in `target/release/bundle/`           |
 | `pnpm db:up`   | Seeded PostgreSQL, MySQL, MariaDB, Redis, SSH, SQLite |
 | `pnpm db:down` | Stop the test databases and delete their data         |
@@ -51,6 +51,7 @@ apps/desktop/src-tauri/      Tauri shell: commands, capabilities, config, icons
 crates/dbrew-core/           Domain logic, no Tauri dependency (engines and their specs)
 crates/dbrew-store/          Local SQLite store (settings, projects, connections), keychain, migrations
 crates/dbrew-drivers/        Database drivers behind one `Driver` trait, open sessions
+crates/dbrew-mcp/            MCP server inside the app: tools, HTTP server, approvals (D-041)
 assets/brand/                Brand pack (SVGs, PNGs, Liquid Glass .icon)
 docker/seed/                 Seed data for the test databases, one folder per engine, and the SSH bastion
 docker/data/                 Generated SQLite test database and SSH test keys (git-ignored)
@@ -108,7 +109,8 @@ it lands: skills run with full agent permissions.
   exporting `FancyComponent`, one component per file; hooks `use-x.ts`. Import with the `@/` alias.
 - **UI:** use shadcn/ui components and theme tokens (`bg-background`, `text-muted-foreground`),
   never raw colors. Add components with `pnpm dlx shadcn@latest add <name>` inside `apps/desktop`.
-  UI labels in Title Case, body text in sentence case.
+  UI labels in Title Case, body text in sentence case. Scrolling regions use `ScrollArea`: every
+  scrollbar looks like the sidebar's ([design.md](docs/design.md#patterns)).
 - **Secrets:** credentials go to the OS keychain, never to files, logs, IPC payloads to the AI or
   test fixtures.
 - **Version:** the only version number lives in the root `Cargo.toml` (`[workspace.package]`).
