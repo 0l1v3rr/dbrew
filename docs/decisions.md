@@ -136,7 +136,7 @@ through `rustls-platform-verifier`; Oliver approved these dependencies on 2026-1
 name, engine, environment) is a column; everything about how to reach the database (host, port,
 database, user, SSH tunnel, later SSL) is the `config` JSON column, serialized from
 `ConnectionConfig` in `dbrew-core`. Passwords, SSH passwords and key passphrases go to the OS
-keychain under `app.dbrew.desktop`, key `connection/<id>/<name>`, and only when the user ticks
+keychain under the app identifier (`app.dbrew.desktop`, D-040), key `connection/<id>/<name>`, and only when the user ticks
 Save. When editing, an empty secret keeps the saved one and unticking Save deletes it. The store
 touches only the names a connection saves (D-030) and calls the keychain off the async runtime
 (`spawn_blocking`), never inside an open SQLite write transaction. Order on failure: create and
@@ -340,6 +340,12 @@ tab on 2026-12-18.
 - **The editor** uses Monaco's generic `sql` language like the filter (D-036) and completes the
   tables and columns of the connection's schema tree, so the UI knows no engine. Settings > Line
   Numbers and Font Size apply to it.
+
+**D-040: Development runs as a separate app, DBrew Dev.** `pnpm dev` merges
+`src-tauri/tauri.dev.conf.json` (product name DBrew Dev, identifier `app.dbrew.dev`), so a dev
+build has its own data folder and its own keychain service, and never touches the connections and
+passwords of the installed DBrew. The keychain service is the app identifier, read at startup.
+Set by Oliver on 2026-12-18, before the MCP server, which follows the same split.
 
 ## Proposed
 

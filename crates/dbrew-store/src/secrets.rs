@@ -3,8 +3,6 @@ use std::sync::{Arc, Mutex};
 
 use crate::{Store, StoreError};
 
-const KEYCHAIN_SERVICE: &str = "app.dbrew.desktop";
-
 #[derive(Debug, thiserror::Error)]
 #[error("keychain error: {0}")]
 pub struct SecretError(#[from] keyring::Error);
@@ -19,18 +17,28 @@ pub fn connection_secret_key(connection_id: &str, name: &str) -> String {
     format!("connection/{connection_id}/{name}")
 }
 
-#[derive(Debug, Default)]
-pub struct Keychain;
+/// The OS keychain, under a service named after the app identifier, so a dev build keeps its
+/// secrets apart from the installed app.
+#[derive(Debug)]
+pub struct Keychain {
+    service: String,
+}
 
 impl Keychain {
-    fn entry(key: &str) -> Result<keyring::Entry, SecretError> {
-        Ok(keyring::Entry::new(KEYCHAIN_SERVICE, key)?)
+    pub fn new(service: impl Into<String>) -> Self {
+        Self {
+            service: service.into(),
+        }
+    }
+
+    fn entry(&self, key: &str) -> Result<keyring::Entry, SecretError> {
+        Ok(keyring::Entry::new(&self.service, key)?)
     }
 }
 
 impl SecretStore for Keychain {
     fn get(&self, key: &str) -> Result<Option<String>, SecretError> {
-        match Self::entry(key)?.get_password() {
+        match self.entry(key)?.get_password() {
             Ok(secret) => Ok(Some(secret)),
             Err(keyring::Error::NoEntry) => Ok(None),
             Err(error) => Err(error.into()),
@@ -38,11 +46,11 @@ impl SecretStore for Keychain {
     }
 
     fn set(&self, key: &str, secret: &str) -> Result<(), SecretError> {
-        Ok(Self::entry(key)?.set_password(secret)?)
+        Ok(self.entry(key)?.set_password(secret)?)
     }
 
     fn delete(&self, key: &str) -> Result<(), SecretError> {
-        match Self::entry(key)?.delete_credential() {
+        match self.entry(key)?.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
             Err(error) => Err(error.into()),
         }

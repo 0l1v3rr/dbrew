@@ -40,6 +40,11 @@ You do not need to install the app while developing. `pnpm dev` runs the real de
 source with hot reload. The first run compiles all Rust dependencies and takes a few minutes; after
 that, starts take seconds.
 
+`pnpm dev` runs as **DBrew Dev** (identifier `app.dbrew.dev`, D-040): its own data folder and
+keychain entries, apart from an installed DBrew (`app.dbrew.desktop`). Both can run at the same
+time. On macOS the data folders are `~/Library/Application Support/app.dbrew.dev` and
+`~/Library/Application Support/app.dbrew.desktop`; delete the dev one to start from scratch.
+
 Build an installable app only when you want to try the release version (startup speed, icon,
 bundle size): `pnpm build`, then open `target/release/bundle/macos/DBrew.app` or the `.dmg` in
 `target/release/bundle/dmg/`. Unsigned builds may need right-click, Open the first time.

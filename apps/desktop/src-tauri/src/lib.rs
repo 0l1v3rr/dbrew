@@ -22,7 +22,7 @@ pub fn run() {
             std::fs::create_dir_all(&data_dir)?;
             let store = tauri::async_runtime::block_on(Store::open(
                 &data_dir.join("dbrew.sqlite"),
-                Arc::new(Keychain),
+                Arc::new(Keychain::new(&app.config().identifier)),
             ))?;
             app.manage(store);
             app.manage(Sessions::default());
