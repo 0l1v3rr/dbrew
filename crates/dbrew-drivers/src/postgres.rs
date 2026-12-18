@@ -2,8 +2,8 @@ use std::collections::HashMap;
 
 use async_trait::async_trait;
 use dbrew_core::{
-    ColumnKey, ConnectionConfig, ConnectionSecrets, DataKind, Endpoint, RowChange, SchemaNode,
-    SchemaNodeKind, ServerEndpoint, TablePage, TableQuery,
+    ColumnKey, ConnectionConfig, ConnectionSecrets, DataKind, Endpoint, QueryResult, RowChange,
+    SchemaNode, SchemaNodeKind, ServerEndpoint, TablePage, TableQuery,
 };
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions, PgSslMode};
 use sqlx::{ConnectOptions, Connection, PgPool};
@@ -11,6 +11,7 @@ use sqlx::{ConnectOptions, Connection, PgPool};
 use crate::{CONNECT_TIMEOUT, Driver, DriverError};
 
 mod condition;
+mod query;
 mod table;
 
 macro_rules! user_schemas {
@@ -104,6 +105,7 @@ struct FunctionRow {
 
 pub(crate) struct Postgres {
     pool: PgPool,
+    runs: query::Runs,
 }
 
 pub(crate) async fn connect(
@@ -142,7 +144,10 @@ pub(crate) async fn connect(
         .max_connections(4)
         .acquire_timeout(CONNECT_TIMEOUT)
         .connect_lazy_with(options);
-    Ok(Postgres { pool })
+    Ok(Postgres {
+        pool,
+        runs: query::Runs::default(),
+    })
 }
 
 fn connect_error(error: sqlx::Error, server: &ServerEndpoint) -> DriverError {
@@ -188,6 +193,14 @@ impl Driver for Postgres {
 
     async fn apply_changes(&self, table: &str, changes: &[RowChange]) -> Result<(), DriverError> {
         table::apply(&self.pool, table, changes).await
+    }
+
+    async fn run_query(&self, run_id: &str, sql: &str) -> Result<QueryResult, DriverError> {
+        query::run(&self.pool, &self.runs, run_id, sql).await
+    }
+
+    async fn stop_query(&self, run_id: &str) -> Result<(), DriverError> {
+        query::stop(&self.pool, &self.runs, run_id).await
     }
 
     async fn close(&self) {

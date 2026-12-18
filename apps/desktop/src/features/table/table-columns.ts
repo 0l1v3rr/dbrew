@@ -50,11 +50,15 @@ export function shownColumns(settings: readonly ColumnSetting[]): ColumnSetting[
   return pinnedFirst(settings).filter((setting) => setting.visible);
 }
 
+export function gridColumnType(kind: DataKind, dataType: string): ColumnType {
+  return dataType === "uuid" ? "uuid" : types[kind];
+}
+
 export function toGridColumn(column: TableColumn): DataGridColumn {
   return {
     id: column.name,
     title: column.name,
-    type: column.dataType === "uuid" ? "uuid" : types[column.kind],
+    type: gridColumnType(column.kind, column.dataType),
     primaryKey: column.primaryKey,
     foreignKey: column.foreignKey,
     readOnly: column.generated,

@@ -3,18 +3,17 @@ import { usePanelRef } from "react-resizable-panels";
 import { MainPanel } from "@/app/main-panel.tsx";
 import { useSavedTabs } from "@/app/use-saved-tabs.ts";
 import { closeTabs } from "@/components/workspace-tabs/tab-actions.ts";
-import {
-  ResizableHandle,
-  ResizablePanel,
-  ResizablePanelGroup,
-} from "@/components/ui/resizable.tsx";
+import { PanelHandle } from "@/components/panel-handle.tsx";
+import { ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable.tsx";
 import { ConnectionSecretsDialog } from "@/features/connections/connection-secrets-dialog.tsx";
 import { ConnectionSidebar } from "@/features/connections/connection-sidebar.tsx";
 import { HostKeyDialog } from "@/features/connections/host-key-dialog.tsx";
 import { type ConnectionDialogRequest, connectionName } from "@/features/connections/types.ts";
 import { useConnectionStore } from "@/features/connections/use-connection-store.ts";
 import { useEngines } from "@/features/engines/use-engines.ts";
+import { defaultQuery, newQueryTab } from "@/features/query/query-tabs.ts";
 import { ConnectionDialog } from "@/features/connection-dialog/connection-dialog.tsx";
+import { getPreferences } from "@/features/settings/preferences-store.ts";
 import { SettingsDialog } from "@/features/settings/settings-dialog.tsx";
 import type { SettingsPageId } from "@/features/settings/settings-items.tsx";
 import { useHotkey } from "@/hooks/use-hotkey.ts";
@@ -44,6 +43,17 @@ export function AppShell(): React.JSX.Element {
   );
   const { secretRequest, hostKeyRequest } = store;
   const asking = secretRequest ? store.connections.get(secretRequest.connectionId) : undefined;
+
+  function openQuery(queryConnectionId: string, table: string | null): void {
+    const tab = newQueryTab(
+      tabs.tabs,
+      queryConnectionId,
+      table,
+      defaultQuery(table, getPreferences().rowLimit),
+    );
+    setTabs((current) => ({ tabs: [...current.tabs, tab], activeId: tab.id }));
+    setActiveConnectionId(queryConnectionId);
+  }
 
   function toggleSidebar(): void {
     if (sidebar.current?.isCollapsed()) {
@@ -77,7 +87,7 @@ export function AppShell(): React.JSX.Element {
         >
           <ConnectionSidebar
             store={store}
-            selection={activeTab ?? null}
+            selection={activeTab?.kind === "table" ? activeTab : null}
             onActivateConnection={(next) => {
               setActiveConnectionId(next.id);
             }}
@@ -88,11 +98,20 @@ export function AppShell(): React.JSX.Element {
                   ? current.tabs
                   : [
                       ...current.tabs,
-                      { id, title: node.label, connectionId: next.id, nodeId: node.id },
+                      {
+                        kind: "table",
+                        id,
+                        title: node.label,
+                        connectionId: next.id,
+                        nodeId: node.id,
+                      },
                     ],
                 activeId: id,
               }));
               setActiveConnectionId(next.id);
+            }}
+            onNewQuery={(next, node) => {
+              openQuery(next.id, node?.id ?? null);
             }}
             onOpenSettings={() => {
               setSettingsPage("general");
@@ -109,7 +128,7 @@ export function AppShell(): React.JSX.Element {
             onCollapse={toggleSidebar}
           />
         </ResizablePanel>
-        <ResizableHandle className="transition-colors data-[separator=active]:bg-primary data-[separator=hover]:bg-primary" />
+        <PanelHandle />
         <ResizablePanel minSize={480}>
           <MainPanel
             tabs={tabs}
@@ -119,6 +138,20 @@ export function AppShell(): React.JSX.Element {
             sidebarCollapsed={sidebarCollapsed}
             onExpandSidebar={toggleSidebar}
             onTabsChange={setTabs}
+            onNewQuery={
+              connection &&
+              (() => {
+                openQuery(connection.id, null);
+              })
+            }
+            onQueryChange={(tabId, sql) => {
+              setTabs((current) => ({
+                ...current,
+                tabs: current.tabs.map((tab) =>
+                  tab.kind === "query" && tab.id === tabId ? { ...tab, sql } : tab,
+                ),
+              }));
+            }}
             onConnect={(id) => void store.connect(id)}
             onRefreshConnection={(id) => void store.refresh(id)}
           />

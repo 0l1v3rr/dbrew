@@ -123,5 +123,5 @@ export function statementAtCursor(sql: string, offset: number): SqlStatement | n
     return following;
   }
 
-  return null;
+  return previous ?? following ?? null;
 }

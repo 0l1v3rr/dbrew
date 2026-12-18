@@ -13,22 +13,25 @@ import { copyText } from "@/lib/copy-text.ts";
 export type SchemaNodeMenuProps = {
   node: SchemaNode;
   onOpen?: (node: SchemaNode) => void;
+  onNewQuery?: (node: SchemaNode) => void;
   onRefresh?: () => void;
 };
 
 export function SchemaNodeMenu({
   node,
   onOpen,
+  onNewQuery,
   onRefresh,
 }: SchemaNodeMenuProps): React.JSX.Element {
   const isTable = node.kind === "table";
+  const hasRows = isTable || node.kind === "view";
   const refreshable = isTable || node.kind === "folder";
 
   return (
     <>
       <ContextMenuGroup>
         <ContextMenuLabel className="font-mono text-xs">{node.id}</ContextMenuLabel>
-        {(isTable || node.kind === "view") && (
+        {hasRows && (
           <ContextMenuItem onClick={() => onOpen?.(node)}>
             <EyeIcon />
             Open
@@ -37,10 +40,10 @@ export function SchemaNodeMenu({
             </ContextMenuShortcut>
           </ContextMenuItem>
         )}
-        {isTable && (
-          <ContextMenuItem>
+        {hasRows && (
+          <ContextMenuItem onClick={() => onNewQuery?.(node)}>
             <FileCodeIcon />
-            Query in New Tab
+            New Query
           </ContextMenuItem>
         )}
         <ContextMenuItem

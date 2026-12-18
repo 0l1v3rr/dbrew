@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use dbrew_core::{Connection, ConnectionSecrets, RowChange, SchemaNode, TablePage, TableQuery};
+use dbrew_core::{
+    Connection, ConnectionSecrets, QueryResult, RowChange, SchemaNode, TablePage, TableQuery,
+};
 use tokio::sync::RwLock;
 
 use crate::{Driver, DriverError, connect};
@@ -59,6 +61,19 @@ impl Sessions {
         changes: &[RowChange],
     ) -> Result<(), DriverError> {
         self.driver(id).await?.apply_changes(table, changes).await
+    }
+
+    pub async fn run_query(
+        &self,
+        id: &str,
+        run_id: &str,
+        sql: &str,
+    ) -> Result<QueryResult, DriverError> {
+        self.driver(id).await?.run_query(run_id, sql).await
+    }
+
+    pub async fn stop_query(&self, id: &str, run_id: &str) -> Result<(), DriverError> {
+        self.driver(id).await?.stop_query(run_id).await
     }
 
     async fn driver(&self, id: &str) -> Result<Arc<dyn Driver>, DriverError> {

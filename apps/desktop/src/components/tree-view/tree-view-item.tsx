@@ -9,6 +9,7 @@ export type TreeViewItemProps = {
   focused: boolean;
   onClick: () => void;
   onDoubleClick: () => void;
+  onContextMenu: () => void;
   onToggle: () => void;
   itemRef: (element: HTMLLIElement | null) => void;
   contextMenu?: React.ReactNode;
@@ -20,6 +21,7 @@ export function TreeViewItem({
   focused,
   onClick,
   onDoubleClick,
+  onContextMenu,
   onToggle,
   itemRef,
   contextMenu,
@@ -38,10 +40,10 @@ export function TreeViewItem({
       tabIndex={focused ? 0 : -1}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
-      onContextMenu={onClick}
+      onContextMenu={onContextMenu}
       style={{ paddingLeft: `${String((level - 1) * 14 + 4)}px` }}
       className={cn(
-        "flex h-7 items-center gap-1.5 rounded-md pr-2 text-sm outline-none select-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/50",
+        "flex h-7 items-center gap-1.5 rounded-md pr-2 text-sm outline-none select-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/50 data-popup-open:bg-accent/60",
         selected && "bg-accent text-accent-foreground hover:bg-accent",
       )}
     >

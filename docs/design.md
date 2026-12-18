@@ -96,7 +96,7 @@ regardless of theme.
   `StatusBar` (the footer of a table or query view; `h-7`, the table view makes it `h-9` for its
   buttons), `OptionalContextMenu` (wraps a trigger in
   a `ContextMenu` only when there is a menu) and `WorkspaceTabMenu` (Close, Close Others, Close All,
-  Duplicate, on the pure helpers in `tab-actions.ts`). `ThemeToggle` and `ReconnectSwitch` live in `features/settings`, `ConnectionState` (what a
+  Duplicate, on the pure helpers in `tab-actions.ts`). `PanelHandle` (the line between two resizable panels; on hover and while dragging a 3 px `primary` bar is drawn over it, so nothing moves: sidebar, query view). `ThemeToggle`, `ReconnectSwitch`, `PreferenceSwitch` and `PreferenceSelect` (a switch or select bound to one saved preference) live in `features/settings`, `NotConnected` (what a tab shows while its connection is closed, with Connect), `ConnectionState` (what a
   connection shows instead of a tree: connecting, failed with Retry, not connected, empty) and
   `ConnectionSecretsDialog` (asks for the secrets that are not saved) and `HostKeyDialog` (shows
   the fingerprint of an SSH server and asks whether to trust it) in `features/connections`,
@@ -108,7 +108,7 @@ regardless of theme.
   pointer cursor. One unlayered rule in `globals.css` does this; do not add `cursor-pointer` by hand.
 - **Right-click:** every item you can act on has a context menu with the same actions as its
   dropdown or toolbar (`ContextMenu`). `TreeView` and `WorkspaceTabs` take a `contextMenu` prop; the
-  data grid has three of its own (cell, column header, row number, D-038). Workspace tabs use `WorkspaceTabMenu`. Right-click also selects the item.
+  data grid has three of its own (cell, column header, row number, D-038). Workspace tabs use `WorkspaceTabMenu`. Right-click activates a tab; a tree row is only highlighted while its menu is open, never selected, opened or expanded.
 - **Engine logos:** `EngineIcon` shows the full-color brand logo, no tile. A logo that is too dark
   on the dark theme gets a lighter `-dark.svg` variant (today MySQL and MariaDB). Logos are the only place
   raw brand colors are allowed.
@@ -151,6 +151,17 @@ regardless of theme.
   paging, the row range with the estimate (`1-500 of ~1,234`) and the tab's limit. Sections are
   split by short vertical separators. Save is the one `default` button, only while there are
   pending changes. Labels collapse to icons when the panel is narrow (container queries).
+- **Query view:** the editor on top, the result below, split by a `PanelHandle` (40 to 60 at
+  first). Above the editor a `h-10` toolbar with Run, the one `default` button (a spinner while it
+  runs, disabled while not connected), and Stop (`outline`, enabled only while a statement runs).
+  Under the editor of a tab opened on a table the `SampleBar`: the table name and one `xs`
+  `outline` button per sample statement. The result is the read-only grid, "Done" with the rows
+  affected for a statement without rows, or the hint to run something. A failed run shows the
+  `Alert` strip with the database message and no stale rows; a stopped one is titled "Query
+  Stopped". The `StatusBar` has the Production
+  chip on the left and the time and the row count on the right ("First 10,000 rows" when cut).
+- **Tabs:** a table tab has the table icon, a query tab the file-code icon and the title
+  "Query N". The plus next to the tabs opens a query on the connection in the header.
 - **Grid selection:** the row number column shows a checkbox on hover and when selected; a
   selected row or column is tinted with `primary`. Grid text follows Settings > Font Size.
 - **Empty and loading:** `Empty` with one next action; `Skeleton` shaped like the content.

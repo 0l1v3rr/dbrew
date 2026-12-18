@@ -1,6 +1,7 @@
-import { PanelLeftOpenIcon, TableIcon } from "lucide-react";
+import { FileCodeIcon, PanelLeftOpenIcon, TableIcon } from "lucide-react";
 import { lazy, Suspense } from "react";
 import { HomePage } from "@/app/home-page.tsx";
+import type { SavedTab } from "@/features/settings/api.ts";
 import { ConnectionSummary } from "@/components/connection-summary.tsx";
 import { TooltipIconButton } from "@/components/tooltip-icon-button.tsx";
 import { WindowHeader } from "@/components/window-header.tsx";
@@ -20,21 +21,20 @@ const TableView = lazy(async () => ({
   default: (await import("@/features/table/table-view.tsx")).TableView,
 }));
 
-export type TableTab = {
-  id: string;
-  title: string;
-  connectionId: string;
-  nodeId: string;
-};
+const QueryView = lazy(async () => ({
+  default: (await import("@/features/query/query-view.tsx")).QueryView,
+}));
 
 export type MainPanelProps = {
-  tabs: TabsState<TableTab>;
+  tabs: TabsState<SavedTab>;
   connection: Connection | undefined;
   connections: ReadonlyMap<string, Connection>;
   project: Project | undefined;
   sidebarCollapsed: boolean;
   onExpandSidebar: () => void;
-  onTabsChange: (tabs: TabsState<TableTab>) => void;
+  onTabsChange: (tabs: TabsState<SavedTab>) => void;
+  onNewQuery?: () => void;
+  onQueryChange: (tabId: string, sql: string) => void;
   onConnect: (connectionId: string) => void;
   onRefreshConnection: (connectionId: string) => void;
 };
@@ -47,6 +47,8 @@ export function MainPanel({
   sidebarCollapsed,
   onExpandSidebar,
   onTabsChange,
+  onNewQuery,
+  onQueryChange,
   onConnect,
   onRefreshConnection,
 }: MainPanelProps): React.JSX.Element {
@@ -87,7 +89,11 @@ export function MainPanel({
       </WindowHeader>
       {tabs.tabs.length > 0 && (
         <WorkspaceTabs
-          tabs={tabs.tabs.map((tab) => ({ id: tab.id, title: tab.title, icon: TableIcon }))}
+          tabs={tabs.tabs.map((tab) => ({
+            id: tab.id,
+            title: tab.title,
+            icon: tab.kind === "query" ? FileCodeIcon : TableIcon,
+          }))}
           activeId={tabs.activeId}
           onActivate={(id) => {
             onTabsChange({ ...tabs, activeId: id });
@@ -95,6 +101,7 @@ export function MainPanel({
           onClose={(id) => {
             onTabsChange(closeTabs(tabs, (tab) => tab.id !== id));
           }}
+          onNew={onNewQuery}
           contextMenu={(data) => {
             const tab = tabs.tabs.find((entry) => entry.id === data.id);
             return tab && <WorkspaceTabMenu tab={tab} state={tabs} onChange={onTabsChange} />;
@@ -103,29 +110,46 @@ export function MainPanel({
       )}
       <div className={cn("min-h-0 flex-1", activeIndex === -1 && "overflow-auto")}>
         {activeIndex === -1 && <HomePage />}
-        <Suspense>
-          {tabs.tabs.map((tab) => {
-            const tabConnection = connections.get(tab.connectionId);
-            return (
-              tabConnection && (
-                <div key={tab.id} className={cn("h-full", tab.id !== tabs.activeId && "hidden")}>
-                  <TableView
-                    connection={tabConnection}
-                    table={tab.nodeId}
-                    title={tab.title}
-                    active={tab.id === tabs.activeId}
-                    onConnect={() => {
-                      onConnect(tab.connectionId);
-                    }}
-                    onRefreshConnection={() => {
-                      onRefreshConnection(tab.connectionId);
-                    }}
-                  />
-                </div>
-              )
-            );
-          })}
-        </Suspense>
+        {tabs.tabs.map((tab) => {
+          const tabConnection = connections.get(tab.connectionId);
+          return (
+            tabConnection && (
+              <div key={tab.id} className={cn("h-full", tab.id !== tabs.activeId && "hidden")}>
+                <Suspense>
+                  {tab.kind === "query" ? (
+                    <QueryView
+                      connection={tabConnection}
+                      table={tab.nodeId}
+                      sql={tab.sql}
+                      onSqlChange={(sql) => {
+                        onQueryChange(tab.id, sql);
+                      }}
+                      onConnect={() => {
+                        onConnect(tab.connectionId);
+                      }}
+                      onRefreshConnection={() => {
+                        onRefreshConnection(tab.connectionId);
+                      }}
+                    />
+                  ) : (
+                    <TableView
+                      connection={tabConnection}
+                      table={tab.nodeId}
+                      title={tab.title}
+                      active={tab.id === tabs.activeId}
+                      onConnect={() => {
+                        onConnect(tab.connectionId);
+                      }}
+                      onRefreshConnection={() => {
+                        onRefreshConnection(tab.connectionId);
+                      }}
+                    />
+                  )}
+                </Suspense>
+              </div>
+            )
+          );
+        })}
       </div>
     </main>
   );

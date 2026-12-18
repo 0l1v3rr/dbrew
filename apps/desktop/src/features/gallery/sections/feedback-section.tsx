@@ -23,6 +23,7 @@ import { Progress, ProgressLabel, ProgressValue } from "@/components/ui/progress
 import { Skeleton } from "@/components/ui/skeleton.tsx";
 import { Spinner } from "@/components/ui/spinner.tsx";
 import { toast } from "@/components/ui/toast.tsx";
+import { NotConnected } from "@/features/connections/not-connected.tsx";
 import { GalleryExample } from "@/features/gallery/gallery-example.tsx";
 import { GallerySection } from "@/features/gallery/gallery-section.tsx";
 
@@ -176,6 +177,17 @@ export function FeedbackSection(): React.JSX.Element {
               </Button>
             </EmptyContent>
           </Empty>
+        </GalleryExample>
+        <GalleryExample
+          title="Not Connected"
+          description="What a table or query tab shows while its connection is closed or failed."
+        >
+          <NotConnected
+            message="Connect to shop to load orders."
+            onConnect={() => {
+              toast.add({ title: "Connecting", type: "info" });
+            }}
+          />
         </GalleryExample>
       </div>
       <GalleryExample

@@ -4,7 +4,23 @@ import { useSavedTabs } from "@/app/use-saved-tabs.ts";
 import { mockCommands } from "@/test/tauri.ts";
 
 const saved = {
-  tabs: [{ id: "c1:public.orders", title: "orders", connectionId: "c1", nodeId: "public.orders" }],
+  tabs: [
+    {
+      kind: "table",
+      id: "c1:public.orders",
+      title: "orders",
+      connectionId: "c1",
+      nodeId: "public.orders",
+    },
+    {
+      kind: "query",
+      id: "c1:query:1",
+      title: "Query 1",
+      connectionId: "c1",
+      nodeId: null,
+      sql: "SELECT 1;",
+    },
+  ],
   activeId: "c1:public.orders",
 };
 

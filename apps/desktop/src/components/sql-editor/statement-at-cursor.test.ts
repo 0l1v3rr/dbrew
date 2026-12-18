@@ -63,8 +63,20 @@ describe("statementAtCursor", () => {
     );
   });
 
-  it("returns nothing when blank lines separate the cursor from any statement", () => {
-    expect(textAt("select 1;\n\n|\n\nselect 2;")).toBeUndefined();
+  it("returns the statement above an empty line", () => {
+    expect(textAt("select 1;\n|")).toBe("select 1");
+  });
+
+  it("returns the statement above when blank lines separate the cursor from both", () => {
+    expect(textAt("select 1;\n\n|\n\nselect 2;")).toBe("select 1");
+  });
+
+  it("returns the first statement when the cursor is far above it", () => {
+    expect(textAt("|\n\n\nselect 1;\n\nselect 2;")).toBe("select 1");
+  });
+
+  it("returns nothing when there is no statement", () => {
+    expect(textAt("-- nothing|\n")).toBeUndefined();
   });
 
   it("finds a multi-line statement from any of its lines", () => {

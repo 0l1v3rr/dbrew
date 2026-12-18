@@ -4,16 +4,13 @@ import { ConnectionSummary } from "@/components/connection-summary.tsx";
 import { DataGrid } from "@/components/data-grid/data-grid.tsx";
 import { usePendingChanges } from "@/components/data-grid/use-pending-changes.ts";
 import { EnvironmentBadge } from "@/components/environment-badge.tsx";
+import { PanelHandle } from "@/components/panel-handle.tsx";
 import { ProductionBadge } from "@/components/production-badge.tsx";
 import { Shortcut } from "@/components/shortcut.tsx";
 import { SqlEditor, type SqlEditorHandle } from "@/components/sql-editor/sql-editor.tsx";
 import { StatusBar } from "@/components/status-bar.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import {
-  ResizableHandle,
-  ResizablePanel,
-  ResizablePanelGroup,
-} from "@/components/ui/resizable.tsx";
+import { ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable.tsx";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx";
 import { toast } from "@/components/ui/toast.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx";
@@ -151,7 +148,7 @@ export function Workbench(): React.JSX.Element {
               />
             </div>
           </ResizablePanel>
-          <ResizableHandle />
+          <PanelHandle />
           <ResizablePanel defaultSize="60" minSize="20">
             <div className="flex h-full flex-col">
               <Tabs defaultValue="results" className="shrink-0 border-b px-2">

@@ -9,6 +9,7 @@ type SidebarHandlers = {
   onEditConnection?: () => void;
   onOpenProjectSettings?: () => void;
   onOpenNode?: () => void;
+  onNewQuery?: () => void;
   onNewConnection?: () => void;
 };
 
@@ -16,6 +17,7 @@ function Sidebar({
   onEditConnection = vi.fn(),
   onOpenProjectSettings = vi.fn(),
   onOpenNode = vi.fn(),
+  onNewQuery = vi.fn(),
   onNewConnection = vi.fn(),
 }: SidebarHandlers): React.JSX.Element {
   const store = useConnectionStore();
@@ -25,6 +27,7 @@ function Sidebar({
       selection={null}
       onActivateConnection={vi.fn()}
       onOpenNode={onOpenNode}
+      onNewQuery={onNewQuery}
       onOpenSettings={vi.fn()}
       onOpenProjectSettings={onOpenProjectSettings}
       onNewConnection={onNewConnection}

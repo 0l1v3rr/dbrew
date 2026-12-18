@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
-import type { TableTab } from "@/app/main-panel.tsx";
+import type { SavedTab } from "@/features/settings/api.ts";
 import type { TabsState } from "@/components/workspace-tabs/tab-actions.ts";
 import { loadTabsToRestore, saveTabs } from "@/features/settings/api.ts";
 
 export function useSavedTabs(): [
-  TabsState<TableTab>,
-  React.Dispatch<React.SetStateAction<TabsState<TableTab>>>,
+  TabsState<SavedTab>,
+  React.Dispatch<React.SetStateAction<TabsState<SavedTab>>>,
 ] {
-  const [tabs, setTabs] = useState<TabsState<TableTab>>({ tabs: [], activeId: null });
+  const [tabs, setTabs] = useState<TabsState<SavedTab>>({ tabs: [], activeId: null });
   const [restored, setRestored] = useState(false);
 
   useEffect(() => {

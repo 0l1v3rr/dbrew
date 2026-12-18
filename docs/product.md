@@ -67,7 +67,14 @@ use AI coding tools such as Claude Code.
 
 ### SQL Editor
 
-- Run SQL, see results in the same grid, keep history and snippets per project.
+- A query tab per connection: a Monaco editor above a result grid, with a split that can be
+  dragged. Run executes the statement under the cursor or the selection, with completion of table
+  and column names (D-039).
+- Any SQL the database user may run is allowed. Rows show in the grid, a change shows the rows it
+  affected. The text is kept with the tab. Stop cancels a running statement.
+- A tab opened on a table has sample buttons (SELECT \*, SELECT, INSERT, UPDATE, DELETE) that
+  add a statement for that table to the editor.
+- Planned: history and snippets per project, Stop, saved `.sql` files.
 
 ### ERD
 

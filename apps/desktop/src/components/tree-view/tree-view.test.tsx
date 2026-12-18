@@ -56,6 +56,17 @@ describe("TreeView", () => {
     expect(await screen.findByRole("menuitem", { name: "Copy public" })).toBeInTheDocument();
   });
 
+  it("neither selects nor expands the right-clicked node", () => {
+    const onSelect = vi.fn();
+    render(<TreeView nodes={nodes} label="Schema" onSelect={onSelect} />);
+    const item = screen.getByRole("treeitem", { name: "public" });
+
+    fireEvent.contextMenu(item);
+
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(item).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("expands a node on one click", () => {
     render(<TreeView nodes={nodes} label="Schema" />);
 

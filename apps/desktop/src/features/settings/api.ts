@@ -3,9 +3,12 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   commands,
   type Preferences_Serialize,
+  type SavedTab_Serialize,
   type SavedTabs_Serialize,
   type Theme,
 } from "@/bindings.gen.ts";
+
+export type SavedTab = SavedTab_Serialize;
 
 export async function loadTheme(): Promise<Theme> {
   if (!isTauri()) {
@@ -46,6 +49,7 @@ export const defaultPreferences: Preferences_Serialize = {
   restoreTabs: true,
   rowLimit: 500,
   fontSize: 13,
+  lineNumbers: true,
 };
 
 export async function loadPreferences(): Promise<Preferences_Serialize> {

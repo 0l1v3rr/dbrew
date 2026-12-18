@@ -3,8 +3,8 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use dbrew_core::{
-    ConnectionConfig, ConnectionSecrets, ConnectionTest, Endpoint, Engine, Field, RowChange,
-    SSH_PASSPHRASE, SchemaNode, ServerEndpoint, SshAuth, TablePage, TableQuery,
+    ConnectionConfig, ConnectionSecrets, ConnectionTest, Endpoint, Engine, Field, QueryResult,
+    RowChange, SSH_PASSPHRASE, SchemaNode, ServerEndpoint, SshAuth, TablePage, TableQuery,
 };
 
 use crate::tunnel::Tunnel;
@@ -45,6 +45,10 @@ pub enum DriverError {
     InvalidChange(&'static str),
     #[error("a row was changed or deleted in the meantime, so nothing was saved")]
     RowNotFound,
+    #[error(
+        "the SQL left a transaction open, so its changes were rolled back: every run is a session of its own, put BEGIN and COMMIT in one run"
+    )]
+    OpenTransaction,
 }
 
 /// One open connection to a database. Everything outside this crate talks to an engine only
@@ -58,6 +62,13 @@ pub trait Driver: Send + Sync {
     async fn table_page(&self, table: &str, query: &TableQuery) -> Result<TablePage, DriverError>;
     /// Applies all changes or none of them.
     async fn apply_changes(&self, table: &str, changes: &[RowChange]) -> Result<(), DriverError>;
+    /// Runs SQL as the user wrote it, one statement or several. Every run is a session of its
+    /// own: settings and transactions do not carry over to the next run. The caller picks
+    /// `run_id`, which names the run to `stop_query`.
+    async fn run_query(&self, run_id: &str, sql: &str) -> Result<QueryResult, DriverError>;
+    /// Cancels a run on the server, which makes its `run_query` fail. A run that has ended is
+    /// left alone.
+    async fn stop_query(&self, run_id: &str) -> Result<(), DriverError>;
     async fn close(&self);
 }
 
@@ -82,6 +93,14 @@ impl Driver for Tunneled {
 
     async fn apply_changes(&self, table: &str, changes: &[RowChange]) -> Result<(), DriverError> {
         self.driver.apply_changes(table, changes).await
+    }
+
+    async fn run_query(&self, run_id: &str, sql: &str) -> Result<QueryResult, DriverError> {
+        self.driver.run_query(run_id, sql).await
+    }
+
+    async fn stop_query(&self, run_id: &str) -> Result<(), DriverError> {
+        self.driver.stop_query(run_id).await
     }
 
     async fn close(&self) {

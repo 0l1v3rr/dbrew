@@ -66,7 +66,7 @@ update it when the spec or the stored config changes.
   password or passphrase). `ConnectionInput::validate` checks it against
   the spec; the UI builds the same rules with Zod in `connection-draft.ts`.
 - Drivers implement one `Driver` trait (D-016, D-031): `server_version`, `schema`, `table_page`,
-  `apply_changes`, `close`. The
+  `apply_changes`, `run_query`, `close`. The
   factory `dbrew_drivers::connect(engine, config, secrets)` is the one place that maps an `Engine`
   to its driver; commands and the MCP server only use the trait. A driver reads `values` into its
   own settings. Today only PostgreSQL has one; the others are `coming_soon` in their spec, so the
@@ -111,6 +111,8 @@ src/
   features/demo/           Demo data of the gallery and the browser build: orders rows, schema tree
   features/table/          The table view of a tab: filter bar, Columns and Sort menus, grid,
                            bottom bar, api.ts (load_table, save_table; demo rows in the browser)
+  features/query/          The query view of a tab: SQL editor above the result grid, api.ts
+                           (run_query; demo rows in the browser)
   components/ui/           shadcn/ui (generated)
   components/data-grid/    DataGrid on Glide Data Grid, pending changes, clipboard, cell, header
                            and row menus, cell inspector
@@ -122,7 +124,7 @@ src/
                            tree), drag and drop, project settings, api.ts
   features/connection-dialog/ New and Edit Connection dialog: engine picker, tabs, draft validation
   features/settings/       Settings dialog; the theme, Reconnect and the preferences (restore
-                           tabs, row limit, font size) are saved in the local store
+                           tabs, row limit, font size, line numbers) are saved in the local store
   hooks/                   Shared hooks (use-hotkey, use-location-hash, use-dark-mode)
   lib/                     Small shared helpers (cn, copy-text, theme-tokens)
   styles/globals.css       Tailwind and theme tokens
@@ -143,10 +145,11 @@ release; a Vitest test enforces it.
 ## Current State
 
 - `dbrew-core` has the `Engine` enum with an `EngineSpec` per engine, the connection config and its
-  validation, the `SchemaNode` tree and the table types (`table.rs`: `TableQuery`, `TablePage`,
-  `RowChange`) and `favicon.rs`, which fetches a project's website icon on request (D-027).
+  validation, the `SchemaNode` tree, the table types (`table.rs`: `TableQuery`, `TablePage`,
+  `RowChange`), `QueryResult` (`query.rs`) and `favicon.rs`, which fetches a project's website icon on request (D-027).
   `dbrew-drivers` has the `Driver` trait, `Sessions` and the PostgreSQL driver
-  (connect, test, schema tree, SSH tunnels, table pages and row changes, D-035).
+  (connect, test, schema tree, SSH tunnels, table pages and row changes, D-035, and `run_query`
+  for query tabs, D-039).
 - `dbrew-store` opens `dbrew.sqlite` in the OS app data folder on startup and runs its migrations
   (`crates/dbrew-store/migrations`). It holds `settings` (the theme, `reconnect`, `preferences`
   and the open `tabs`, D-037), `projects` and
@@ -175,6 +178,12 @@ release; a Vitest test enforces it.
   transaction (D-035, D-036). Every open tab stays mounted and is hidden with CSS, so its filter,
   sort, columns and unsaved changes survive switching tabs. The open tabs are saved and come back
   at the next start when Settings > Restore Tabs is on (D-037).
+- New Query (right-click a connection, a table or a view, or the plus next to the tabs) opens a
+  query tab with `features/query/query-view.tsx`: `SqlEditor` above a `DataGrid`, split by a
+  `PanelHandle`. `run_query` runs the statement under the cursor or the selection and returns a
+  `QueryResult`; `stop_query` cancels that run by the id the UI gave it (D-039). Sample statements
+  for the table a tab was opened on come from `sample-statements.ts`. The SQL text lives in the saved tab. Every tab view is lazy and has its
+  own `Suspense`, so loading one never suspends the others.
 - New Connection (sidebar menu, a project's menu or `Cmd/Ctrl+Shift+N`) opens a two-step dialog in
   `features/connection-dialog`: pick the engine, then the settings (Main and SSH tabs). Edit
   Connection (right-click a connection) opens the same dialog on the settings step. The form is a
@@ -186,7 +195,7 @@ release; a Vitest test enforces it.
   falls back to the saved one. Rust decides what to ask first (unsaved secrets, an unknown SSH
   server key), the same way as for opening a connection.
 - `Cmd/Ctrl+,` opens the settings dialog (General, Appearance, About, one page per project). The
-  theme, Reconnect, Restore Tabs, Row Limit and Font Size are saved; the other controls are
+  theme, Reconnect, Restore Tabs, Row Limit, Font Size and Line Numbers are saved; the other controls are
   placeholders.
 - `#/components` opens the component gallery (dev builds only, linked from Settings > About): every shadcn/ui component, the shared app components,
   the data grid, the SQL editor and a workbench mockup with demo data. Load the grid and editor

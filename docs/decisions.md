@@ -304,6 +304,43 @@ on 2026-12-17.
 - **Clipboard.** The grid handles copy, cut and paste itself (tab-separated text, NULL as empty),
   because Glide's own handling needs the canvas focused and breaks behind a menu.
 
+**D-039: Query tabs run any SQL, each run in a session of its own.** Set with the first query
+tab on 2026-12-18.
+
+- **Tab kinds (refines D-037).** A saved tab has a `kind`: `table` (connection, node) or `query`
+  (connection, SQL text, and the node of the table it was opened on, if any). The text is saved with the tab a moment after typing stops, so it comes
+  back with Restore Tabs; there are no query files and no size limit. Migration 0006 gives the
+  tabs saved before this their `kind`. Closing a query tab drops its text.
+- **Nothing is refused.** `Driver::run_query(run_id, sql)` runs what the user wrote, one statement or
+  several. The database user's permissions are the guard, as in any client; warnings before
+  dangerous statements and a confirmation on production are ideas for later.
+- **Run** takes the selection, or the statement under the cursor (`SqlEditor`), so a tab can hold
+  many statements. A cursor outside every statement takes the nearest one: the one above it
+  first, so an empty line under a statement runs that statement. Several statements in one run are one transaction unless they say otherwise
+  (PostgreSQL's simple query protocol): one fails, none is kept.
+- **A session per run.** PostgreSQL runs it on a connection of its own and closes it, so a
+  `SET`, a role or an open transaction never reaches the app's own queries. SQL that leaves a
+  transaction with changes open gets an error instead of a silent rollback: `BEGIN` and `COMMIT`
+  go in one run.
+- **Result** (`QueryResult`): text values like D-035, of the last statement that returned rows;
+  the statements without rows add up to `rowsAffected`. At most 10,000 rows are kept
+  (`truncated`); the rest are still read, because stopping would cancel the statement and undo
+  what it changed. The grid is read-only and names columns by position, since a result may have
+  two columns with one name. A run that returned no rows refreshes the schema tree.
+- **Stop.** The UI names every run with an id. PostgreSQL keeps the server process of each
+  unfinished run and `Driver::stop_query(run_id)` sends it `pg_cancel_backend` from a connection
+  outside the pool, since runs can hold the whole pool. The run then fails with the server's
+  message, which the UI titles "Query Stopped". Dropping the run on our side would not do: the
+  server would finish the statement anyway.
+- **Sample statements.** A query tab opened on a table or view shows a bar under the editor with
+  SELECT \*, SELECT, INSERT, UPDATE and DELETE for it, built in the UI from the schema node ids
+  (the names as the engine quotes them). A click appends the statement and puts the cursor on
+  it; phpMyAdmin replaces the whole text, we keep what the user wrote. UPDATE and DELETE end in
+  `WHERE false`, so a sample run as it is changes nothing.
+- **The editor** uses Monaco's generic `sql` language like the filter (D-036) and completes the
+  tables and columns of the connection's schema tree, so the UI knows no engine. Settings > Line
+  Numbers and Font Size apply to it.
+
 ## Proposed
 
 **D-P06: Frontend state.** TanStack Query for anything loaded through IPC, Zustand only if shared

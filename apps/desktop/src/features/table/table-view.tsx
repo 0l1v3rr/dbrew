@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/empty.tsx";
 import { Spinner } from "@/components/ui/spinner.tsx";
 import { toast } from "@/components/ui/toast.tsx";
+import { NotConnected } from "@/features/connections/not-connected.tsx";
 import { type Connection, connectionName } from "@/features/connections/types.ts";
 import { usePreferences } from "@/features/settings/use-preferences.ts";
 import { saveTable } from "@/features/table/api.ts";
@@ -209,22 +210,10 @@ export function TableView({
 
   if (status === "disconnected" || status === "failed") {
     return (
-      <Empty className="h-full">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <UnplugIcon />
-          </EmptyMedia>
-          <EmptyTitle>Not Connected</EmptyTitle>
-          <EmptyDescription>
-            {connection.error ?? `Connect to ${connectionName(connection)} to load ${title}.`}
-          </EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
-          <Button size="sm" onClick={onConnect}>
-            Connect
-          </Button>
-        </EmptyContent>
-      </Empty>
+      <NotConnected
+        message={connection.error ?? `Connect to ${connectionName(connection)} to load ${title}.`}
+        onConnect={onConnect}
+      />
     );
   }
 

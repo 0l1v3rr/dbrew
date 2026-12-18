@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use dbrew_core::{
     ColumnKey, Connection, ConnectionConfig, ConnectionSecrets, DataKind, Endpoint, Engine,
-    FieldValue, ReadOnlyReason, RowChange, SchemaNode, SchemaNodeKind, ServerEndpoint, TablePage,
-    TableQuery, TableSort,
+    FieldValue, QueryResult, ReadOnlyReason, RowChange, SchemaNode, SchemaNodeKind, ServerEndpoint,
+    TablePage, TableQuery, TableSort,
 };
 use dbrew_drivers::{Driver, DriverError, Sessions, connect, test};
 
@@ -528,4 +528,210 @@ async fn reads_a_value_of_every_type_as_text() {
         values.len() == page.columns.len() && values.iter().all(Option::is_some),
         "{values:?}"
     );
+}
+
+async fn run(sql: &str) -> Result<QueryResult, DriverError> {
+    let driver = driver_of(&shop()).await;
+    let result = driver.run_query("run", sql).await;
+    driver.close().await;
+    result
+}
+
+fn names(result: &QueryResult) -> Vec<&str> {
+    result
+        .columns
+        .iter()
+        .map(|column| column.name.as_str())
+        .collect()
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn runs_a_query_and_returns_its_rows_as_text() {
+    let result = run("SELECT 1 AS one, NULL::text AS nothing, now()::date > '2020-01-01' AS late")
+        .await
+        .unwrap();
+
+    assert_eq!(
+        (names(&result), &result.rows, result.truncated),
+        (
+            vec!["one", "nothing", "late"],
+            &vec![vec![Some("1".to_owned()), None, Some("t".to_owned())]],
+            false
+        )
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn names_the_type_of_every_query_column() {
+    let result = run("SELECT id, status, public_id, placed_at FROM orders LIMIT 1")
+        .await
+        .unwrap();
+
+    let types: Vec<_> = result
+        .columns
+        .iter()
+        .map(|column| (column.data_type.as_str(), column.kind))
+        .collect();
+    assert_eq!(
+        types,
+        [
+            ("bigint", DataKind::Number),
+            ("order_status", DataKind::Text),
+            ("uuid", DataKind::Other),
+            ("timestamp with time zone", DataKind::Date),
+        ]
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn keeps_the_columns_of_a_query_without_rows() {
+    let result = run("SELECT id, email FROM customers WHERE false")
+        .await
+        .unwrap();
+
+    assert_eq!(
+        (names(&result), result.rows.len()),
+        (vec!["id", "email"], 0)
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn keeps_columns_with_the_same_name_apart() {
+    let result = run("SELECT 1 AS id, 2 AS id").await.unwrap();
+
+    assert_eq!(
+        (names(&result), &result.rows),
+        (
+            vec!["id", "id"],
+            &vec![vec![Some("1".to_owned()), Some("2".to_owned())]]
+        )
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn counts_the_rows_a_statement_changed() {
+    let result = run("CREATE TEMP TABLE scratch (n int); \
+         INSERT INTO scratch VALUES (1), (2), (3); \
+         DELETE FROM scratch WHERE n > 1")
+    .await
+    .unwrap();
+
+    assert_eq!((result.columns.len(), result.rows_affected), (0, 5));
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn returns_the_rows_of_the_last_statement_that_has_some() {
+    let result = run("SELECT 1 AS first; SELECT 2 AS second; SET search_path TO public")
+        .await
+        .unwrap();
+
+    assert_eq!(
+        (names(&result), &result.rows),
+        (vec!["second"], &vec![vec![Some("2".to_owned())]])
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn leaves_out_the_rows_over_the_limit() {
+    let result = run("SELECT generate_series(1, 10001)").await.unwrap();
+
+    assert_eq!(
+        (result.rows.len(), result.truncated),
+        (QueryResult::MAX_ROWS, true)
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn reports_sql_the_server_refuses() {
+    let error = run("SELECT * FROM nowhere").await.unwrap_err();
+
+    assert_eq!(error.to_string(), "relation \"nowhere\" does not exist");
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn changes_nothing_when_a_later_statement_fails() {
+    let driver = driver_of(&shop()).await;
+    let count = "SELECT count(*) FROM categories";
+    let before = driver.run_query("run", count).await.unwrap();
+
+    let failed = driver
+        .run_query("run", "DELETE FROM categories; SELECT 1 / 0")
+        .await;
+
+    let after = driver.run_query("run", count).await.unwrap();
+    driver.close().await;
+    assert_eq!((failed.is_err(), after.rows), (true, before.rows));
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn refuses_sql_that_leaves_a_transaction_open() {
+    let error = run("BEGIN; CREATE TEMP TABLE scratch (n int)")
+        .await
+        .unwrap_err();
+
+    assert_eq!(error, DriverError::OpenTransaction);
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn stops_a_running_query() {
+    let driver = driver_of(&shop()).await;
+    let running = tokio::spawn({
+        let driver = Arc::clone(&driver);
+        async move { driver.run_query("slow", "SELECT pg_sleep(30)").await }
+    });
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+
+    driver.stop_query("slow").await.unwrap();
+
+    let error = running.await.unwrap().unwrap_err();
+    driver.close().await;
+    assert_eq!(
+        error,
+        DriverError::Database("canceling statement due to user request".to_owned())
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn leaves_a_run_that_ended_alone_when_asked_to_stop_it() {
+    let driver = driver_of(&shop()).await;
+    driver.run_query("done", "SELECT 1").await.unwrap();
+
+    let stopped = driver.stop_query("done").await;
+
+    driver.close().await;
+    assert_eq!(stopped, Ok(()));
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn keeps_a_setting_of_one_run_out_of_the_next() {
+    let driver = driver_of(&shop()).await;
+    driver
+        .run_query("run", "SET statement_timeout TO '1234ms'")
+        .await
+        .unwrap();
+
+    let mut timeouts = Vec::new();
+    for _ in 0..5 {
+        let result = driver
+            .run_query("run", "SHOW statement_timeout")
+            .await
+            .unwrap();
+        timeouts.extend(result.rows.into_iter().flatten().flatten());
+    }
+    driver.close().await;
+
+    assert!(timeouts.iter().all(|value| value == "0"), "{timeouts:?}");
 }

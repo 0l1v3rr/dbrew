@@ -27,6 +27,12 @@ Format: `- **Name:** one sentence. (date, who)`
 - **Saved SSH tunnels:** name a bastion once (in Settings or a project) and pick it in the SSH tab,
   for several databases behind one server. Until then each connection has its own settings
   (D-033). (2026-12-17, Oliver)
+- **Query tab extras:** Run All, format SQL, open and save `.sql` files, a tab per result of a
+  script, export the result, sample statements that put the primary key in `WHERE`. (2026-12-18,
+  Oliver and Claude)
+- **One session per query tab:** keep a connection per tab so BEGIN, SET and temporary tables
+  last between runs, like psql. Today every run is a session of its own (D-039). (2026-12-18,
+  Claude)
 - **SQL preview before Save:** show the statements the pending changes will run, with the
   `SqlDiffViewer`. (2026-12-17, Claude)
 - **Confirm on production:** Save and Delete on a prod connection ask first and show the SQL.

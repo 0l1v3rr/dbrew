@@ -28,6 +28,8 @@ pub fn builder() -> Builder<tauri::Wry> {
             commands::sessions::load_schema,
             commands::sessions::load_table,
             commands::sessions::save_table,
+            commands::sessions::run_query,
+            commands::sessions::stop_query,
             commands::sessions::connections_to_reconnect,
             commands::settings::get_theme,
             commands::settings::set_theme,

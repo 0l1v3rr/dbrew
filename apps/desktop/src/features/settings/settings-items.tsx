@@ -2,9 +2,9 @@ import { InfoIcon, PaletteIcon, SlidersHorizontalIcon } from "lucide-react";
 import { Switch } from "@/components/ui/switch.tsx";
 import { ColorSchemePicker } from "@/features/settings/color-scheme-picker.tsx";
 import { PreferenceSelect } from "@/features/settings/preference-select.tsx";
+import { PreferenceSwitch } from "@/features/settings/preference-switch.tsx";
 import { rowLimits } from "@/features/settings/preferences-store.ts";
 import { ReconnectSwitch } from "@/features/settings/reconnect-switch.tsx";
-import { RestoreTabsSwitch } from "@/features/settings/restore-tabs-switch.tsx";
 
 export type SettingsPageId = "general" | "appearance" | "about" | `project:${string}`;
 
@@ -29,7 +29,7 @@ export const settingsItems: SettingsItem[] = [
     section: "Startup",
     title: "Restore Tabs",
     description: "Reopen the tabs of your last session when DBrew starts.",
-    control: <RestoreTabsSwitch />,
+    control: <PreferenceSwitch name="restoreTabs" label="Restore tabs" />,
   },
   {
     page: "general",
@@ -81,7 +81,7 @@ export const settingsItems: SettingsItem[] = [
     page: "appearance",
     section: "Editor",
     title: "Font Size",
-    description: "Text size in the data grid and its filter.",
+    description: "Text size in the data grid and the SQL editor.",
     control: (
       <PreferenceSelect
         name="fontSize"
@@ -95,7 +95,7 @@ export const settingsItems: SettingsItem[] = [
     section: "Editor",
     title: "Line Numbers",
     description: "Show line numbers next to SQL.",
-    control: <Switch defaultChecked aria-label="Line numbers" />,
+    control: <PreferenceSwitch name="lineNumbers" label="Line numbers" />,
   },
 ];
 

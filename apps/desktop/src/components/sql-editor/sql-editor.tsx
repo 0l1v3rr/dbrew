@@ -16,6 +16,7 @@ export type SqlLanguage = "sql" | "pgsql" | "mysql" | "redis";
 export type SqlEditorHandle = {
   run: () => void;
   focus: () => void;
+  append: (statement: string) => void;
 };
 
 export type SqlEditorProps = {
@@ -27,6 +28,8 @@ export type SqlEditorProps = {
   language?: SqlLanguage;
   readOnly?: boolean;
   schema?: readonly SqlTable[];
+  lineNumbers?: boolean;
+  fontSize?: number;
   className?: string;
   "aria-label"?: string;
 };
@@ -125,6 +128,34 @@ function registerSchemaCompletions(
   });
 }
 
+function appendStatement(editor: CodeEditor, statement: string): void {
+  const model = editor.getModel();
+
+  if (!model) {
+    return;
+  }
+
+  const kept = model.getValue().trimEnd().length;
+  const gap = kept === 0 ? "" : "\n\n";
+
+  editor.pushUndoStop();
+  editor.executeEdits("dbrew.append-statement", [
+    {
+      range: monaco.Range.fromPositions(
+        model.getPositionAt(kept),
+        model.getFullModelRange().getEndPosition(),
+      ),
+      text: `${gap}${statement}\n`,
+    },
+  ]);
+  editor.pushUndoStop();
+
+  const start = model.getPositionAt(kept + gap.length);
+  editor.setPosition(start);
+  editor.revealPositionInCenterIfOutsideViewport(start);
+  editor.focus();
+}
+
 const runActionId = "dbrew.run-statement";
 
 export function SqlEditor({
@@ -136,6 +167,8 @@ export function SqlEditor({
   language = "sql",
   readOnly = false,
   schema,
+  lineNumbers = true,
+  fontSize = 13,
   className,
   "aria-label": ariaLabel = "SQL editor",
 }: SqlEditorProps): React.JSX.Element {
@@ -182,6 +215,43 @@ export function SqlEditor({
     };
   }, [editor]);
 
+  useEffect(() => {
+    if (!editor) {
+      return;
+    }
+
+    // Monaco drops a double-click when the pointer crossed to the next character between the
+    // two clicks, or when they are more than 400 ms apart. The browser still counts it as one.
+    const listener = editor.onMouseUp((event) => {
+      const { position, type } = event.target;
+
+      if (
+        event.event.detail !== 2 ||
+        type !== monaco.editor.MouseTargetType.CONTENT_TEXT ||
+        !editor.getSelection()?.isEmpty()
+      ) {
+        return;
+      }
+
+      const word = editor.getModel()?.getWordAtPosition(position);
+
+      if (word) {
+        editor.setSelection(
+          new monaco.Range(
+            position.lineNumber,
+            word.startColumn,
+            position.lineNumber,
+            word.endColumn,
+          ),
+        );
+      }
+    });
+
+    return () => {
+      listener.dispose();
+    };
+  }, [editor]);
+
   useImperativeHandle(
     ref,
     () => ({
@@ -190,6 +260,11 @@ export function SqlEditor({
       },
       focus: () => {
         editor?.focus();
+      },
+      append: (statement) => {
+        if (editor) {
+          appendStatement(editor, statement);
+        }
       },
     }),
     [editor],
@@ -220,7 +295,14 @@ export function SqlEditor({
           onChange?.(next ?? "");
         }}
         loading={<Skeleton className="size-full rounded-none" />}
-        options={{ ...baseEditorOptions, readOnly, ariaLabel }}
+        options={{
+          ...baseEditorOptions,
+          readOnly,
+          ariaLabel,
+          fontSize,
+          lineHeight: fontSize + 7,
+          lineNumbers: lineNumbers ? "on" : "off",
+        }}
       />
     </div>
   );

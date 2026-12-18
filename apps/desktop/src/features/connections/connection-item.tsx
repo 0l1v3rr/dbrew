@@ -2,6 +2,7 @@ import { useSortable } from "@dnd-kit/react/sortable";
 import {
   ChevronRightIcon,
   CopyIcon,
+  FileCodeIcon,
   FolderInputIcon,
   FolderMinusIcon,
   PencilIcon,
@@ -52,6 +53,7 @@ export type ConnectionItemProps = {
   onRefresh: () => void;
   onMove: (groupId: string) => void;
   onOpenNode: (node: SchemaNode) => void;
+  onNewQuery: (node?: SchemaNode) => void;
   onEdit: () => void;
   onDelete: () => void;
 };
@@ -70,6 +72,7 @@ export function ConnectionItem({
   onRefresh,
   onMove,
   onOpenNode,
+  onNewQuery,
   onEdit,
   onDelete,
 }: ConnectionItemProps): React.JSX.Element {
@@ -126,6 +129,14 @@ export function ConnectionItem({
         </ContextMenuTrigger>
         <ContextMenuContent className="min-w-48">
           <ContextMenuGroup>
+            <ContextMenuItem
+              onClick={() => {
+                onNewQuery();
+              }}
+            >
+              <FileCodeIcon />
+              New Query
+            </ContextMenuItem>
             {status === "connected" ? (
               <>
                 <ContextMenuItem onClick={onRefresh}>
@@ -221,7 +232,12 @@ export function ConnectionItem({
           onSelect={openTable}
           onActivate={openTable}
           contextMenu={(node) => (
-            <SchemaNodeMenu node={node} onOpen={onOpenNode} onRefresh={onRefresh} />
+            <SchemaNodeMenu
+              node={node}
+              onOpen={onOpenNode}
+              onNewQuery={onNewQuery}
+              onRefresh={onRefresh}
+            />
           )}
           className="py-0.5 pl-4"
         />

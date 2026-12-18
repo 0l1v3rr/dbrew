@@ -2,6 +2,11 @@
 
 One line per lesson: date, what happened, the rule now. Newest first.
 
+- 2026-12-18: Opening the first query tab next to a table tab left the app blank. All tabs shared
+  one `Suspense`, so loading the second lazy view suspended it again, React disconnected the
+  effects of the mounted tab and `@monaco-editor/react` then set a model on its disposed editor.
+  Every lazy view gets its own `Suspense`; test a new kind of tab next to an open tab of another
+  kind.
 - 2026-12-17: The MySQL seed did not run on MariaDB: `cte_max_recursion_depth` is
   `max_recursive_iterations` there, `UUID_TO_BIN` does not exist, and InnoDB strict mode refuses a
   row over 8 KB that MySQL accepts. MariaDB has its own seed folder; try a seed with `db:up`.
@@ -81,3 +86,9 @@ IDENTITY`, which refuses any value, and we only treated generated columns as rea
 - 2026-12-17: The grid looked blurry "sometimes". A canvas that starts at a fractional pixel is
   resampled by the browser; any resizable panel can cause it. Measure `getBoundingClientRect()`
   before blaming fonts; see [research.md](research.md#glide-data-grid-notes-2026-12-16).
+- 2026-12-18: The first query tabs shipped without the sample buttons Oliver had asked for, and I
+  reported an unwanted behaviour (right-click opened the table) as a note instead of fixing it.
+  Before handing over, go through the request sentence by sentence and tick every ask, also the
+  ones marked "not important"; a behaviour I would not want myself is a bug to raise as a question.
+- 2026-12-18: Run did nothing with the cursor on the empty line under a statement. A command
+  that silently does nothing reads as broken: make it pick the nearest sensible target.

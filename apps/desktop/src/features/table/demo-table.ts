@@ -28,7 +28,7 @@ const dataTypes: Record<ColumnType, string> = {
   uuid: "uuid",
 };
 
-const columns: TableColumn[] = orderColumns.map((column) => ({
+export const demoColumns: TableColumn[] = orderColumns.map((column) => ({
   name: column.id,
   ident: column.id,
   dataType: dataTypes[column.type],
@@ -83,7 +83,7 @@ export async function loadDemoTable(
     throw new Error("A filter is one condition: remove the semicolon.");
   }
 
-  const names = query.columns ?? columns.map((column) => column.name);
+  const names = query.columns ?? demoColumns.map((column) => column.name);
   const matching = sortRows(
     filtered(rowsOf(table), query.filter),
     query.sort.map((entry) => ({
@@ -94,7 +94,7 @@ export async function loadDemoTable(
   const rows = matching.slice(query.offset, query.offset + query.limit);
 
   return {
-    columns,
+    columns: demoColumns,
     rows: rows.map((row) => ({
       key: [row.key],
       values: names.map((name) => row.values[name] ?? null),

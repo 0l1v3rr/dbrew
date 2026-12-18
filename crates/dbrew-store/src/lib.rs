@@ -269,6 +269,7 @@ mod tests {
             restore_tabs: false,
             row_limit: 1000,
             font_size: 200,
+            line_numbers: false,
         };
 
         store.set_preferences(saved).await.unwrap();
@@ -284,12 +285,21 @@ mod tests {
 
     fn one_tab() -> SavedTabs {
         SavedTabs {
-            tabs: vec![SavedTab {
-                id: "c1:public.orders".to_owned(),
-                title: "orders".to_owned(),
-                connection_id: "c1".to_owned(),
-                node_id: "public.orders".to_owned(),
-            }],
+            tabs: vec![
+                SavedTab::Table {
+                    id: "c1:public.orders".to_owned(),
+                    title: "orders".to_owned(),
+                    connection_id: "c1".to_owned(),
+                    node_id: "public.orders".to_owned(),
+                },
+                SavedTab::Query {
+                    id: "c1:query:1".to_owned(),
+                    title: "Query 1".to_owned(),
+                    connection_id: "c1".to_owned(),
+                    node_id: Some("public.orders".to_owned()),
+                    sql: "SELECT 1;".to_owned(),
+                },
+            ],
             active_id: Some("c1:public.orders".to_owned()),
         }
     }
@@ -301,6 +311,37 @@ mod tests {
         store.set_tabs(&one_tab()).await.unwrap();
 
         assert_eq!(store.tabs_to_restore().await.unwrap(), one_tab());
+    }
+
+    #[tokio::test]
+    async fn rewrites_tabs_saved_before_query_tabs() {
+        let (store, _) = test_store().await;
+        store
+            .set_setting(
+                TABS_KEY,
+                r#"{"tabs":[{"id":"c1:public.orders","title":"orders","connectionId":"c1","nodeId":"public.orders"}],"activeId":"c1:public.orders"}"#,
+            )
+            .await
+            .unwrap();
+
+        sqlx::query(include_str!("../migrations/0006_tab_kinds.sql"))
+            .execute(&store.pool)
+            .await
+            .unwrap();
+
+        let tabs = store.tabs_to_restore().await.unwrap();
+        assert_eq!(
+            tabs,
+            SavedTabs {
+                tabs: vec![SavedTab::Table {
+                    id: "c1:public.orders".to_owned(),
+                    title: "orders".to_owned(),
+                    connection_id: "c1".to_owned(),
+                    node_id: "public.orders".to_owned(),
+                }],
+                active_id: Some("c1:public.orders".to_owned()),
+            }
+        );
     }
 
     #[tokio::test]

@@ -10,6 +10,7 @@ authors.workspace = true
 [dependencies]
 dbrew-core.workspace = true
 async-trait = "0.1"
+futures-util = { version = "0.3", default-features = false }
 # The defaults with ring instead of aws-lc-rs: one crypto backend with sqlx, no CMake to build.
 russh = { version = "0.66", default-features = false, features = [
   "ring",

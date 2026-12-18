@@ -218,7 +218,7 @@ export function OverlaysSection(): React.JSX.Element {
                 </DropdownMenuItem>
                 <DropdownMenuItem>
                   <FileCodeIcon />
-                  Query in New Tab
+                  New Query
                 </DropdownMenuItem>
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger>

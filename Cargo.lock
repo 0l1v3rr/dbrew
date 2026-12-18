@@ -944,6 +944,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "dbrew-core",
+ "futures-util",
  "russh",
  "sqlx",
  "thiserror 2.0.21",

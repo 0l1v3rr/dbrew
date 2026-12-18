@@ -47,6 +47,7 @@ pub struct Preferences {
     pub restore_tabs: bool,
     pub row_limit: u32,
     pub font_size: u8,
+    pub line_numbers: bool,
 }
 
 impl Preferences {
@@ -62,6 +63,7 @@ impl Preferences {
             font_size: self
                 .font_size
                 .clamp(*Self::FONT_SIZES.start(), *Self::FONT_SIZES.end()),
+            line_numbers: self.line_numbers,
         }
     }
 }
@@ -72,18 +74,34 @@ impl Default for Preferences {
             restore_tabs: true,
             row_limit: 500,
             font_size: 13,
+            line_numbers: true,
         }
     }
 }
 
-/// A table tab of the main panel, kept so the next start can open it again.
+/// A tab of the main panel, kept so the next start can open it again: a table, or a query with
+/// its text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct SavedTab {
-    pub id: String,
-    pub title: String,
-    pub connection_id: String,
-    pub node_id: String,
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum SavedTab {
+    Table {
+        id: String,
+        title: String,
+        connection_id: String,
+        node_id: String,
+    },
+    Query {
+        id: String,
+        title: String,
+        connection_id: String,
+        /// The table or view the tab was opened on, which its sample statements are for.
+        node_id: Option<String>,
+        sql: String,
+    },
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -116,6 +134,7 @@ mod tests {
             restore_tabs: false,
             row_limit: 0,
             font_size: 99,
+            line_numbers: false,
         };
 
         assert_eq!(
@@ -124,6 +143,7 @@ mod tests {
                 restore_tabs: false,
                 row_limit: 1,
                 font_size: 20,
+                line_numbers: false,
             }
         );
     }

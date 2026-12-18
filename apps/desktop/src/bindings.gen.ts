@@ -28,6 +28,8 @@ export const commands = {
 	loadSchema: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<SchemaNode_Serialize[]>("load_schema", { id }, options),
 	loadTable: (id: string, table: string, query: TableQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TablePage_Serialize>("load_table", { id, table, query }, options),
 	saveTable: (id: string, table: string, changes: RowChange[], options?: InvokeOptions) => __TAURI_INVOKE<null>("save_table", { id, table, changes }, options),
+	runQuery: (id: string, runId: string, sql: string, options?: InvokeOptions) => __TAURI_INVOKE<QueryResult>("run_query", { id, runId, sql }, options),
+	stopQuery: (id: string, runId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("stop_query", { id, runId }, options),
 	connectionsToReconnect: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("connections_to_reconnect", undefined, options),
 	getTheme: (options?: InvokeOptions) => __TAURI_INVOKE<Theme>("get_theme", undefined, options),
 	setTheme: (theme: Theme, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_theme", { theme }, options),
@@ -297,6 +299,7 @@ export type Preferences_Deserialize = {
 	restoreTabs?: boolean,
 	rowLimit?: number,
 	fontSize?: number,
+	lineNumbers?: boolean,
 };
 
 /**
@@ -307,6 +310,7 @@ export type Preferences_Serialize = {
 	restoreTabs: boolean,
 	rowLimit: number,
 	fontSize: number,
+	lineNumbers: boolean,
 };
 
 export type Project = Project_Serialize | Project_Deserialize;
@@ -325,6 +329,25 @@ export type Project_Serialize = {
 	icon: string | null,
 };
 
+export type QueryColumn = {
+	name: string,
+	dataType: string,
+	kind: DataKind,
+};
+
+/**
+ *  What a run of SQL gave back: the rows of its last statement that returned any, every value as
+ *  the text the engine shows for it. `columns` is empty when no statement returned rows.
+ *  `rows_affected` adds up the statements that returned none.
+ */
+export type QueryResult = {
+	columns: QueryColumn[],
+	rows: ((string | null)[])[],
+	/**  The statement returned more than `MAX_ROWS` rows; the rest were left out. */
+	truncated: boolean,
+	rowsAffected: number,
+};
+
 export type ReadOnlyReason = "view" | "noPrimaryKey" | "noPermission";
 
 /**
@@ -333,23 +356,37 @@ export type ReadOnlyReason = "view" | "noPrimaryKey" | "noPermission";
  */
 export type RowChange = { kind: "insert"; values: { [key in string]: string | null } } | { kind: "update"; key: string[]; values: { [key in string]: string | null } } | { kind: "delete"; key: string[] };
 
-/**  A table tab of the main panel, kept so the next start can open it again. */
-export type SavedTab = {
-	id: string,
-	title: string,
-	connectionId: string,
-	nodeId: string,
-};
+/**
+ *  A tab of the main panel, kept so the next start can open it again: a table, or a query with
+ *  its text.
+ */
+export type SavedTab = SavedTab_Serialize | SavedTab_Deserialize;
+
+/**
+ *  A tab of the main panel, kept so the next start can open it again: a table, or a query with
+ *  its text.
+ */
+export type SavedTab_Deserialize = { kind: "table"; id: string; title: string; connectionId: string; nodeId: string } | { kind: "query"; id: string; title: string; connectionId: string; 
+/**  The table or view the tab was opened on, which its sample statements are for. */
+nodeId?: string | null; sql: string };
+
+/**
+ *  A tab of the main panel, kept so the next start can open it again: a table, or a query with
+ *  its text.
+ */
+export type SavedTab_Serialize = { kind: "table"; id: string; title: string; connectionId: string; nodeId: string } | { kind: "query"; id: string; title: string; connectionId: string; 
+/**  The table or view the tab was opened on, which its sample statements are for. */
+nodeId: string | null; sql: string };
 
 export type SavedTabs = SavedTabs_Serialize | SavedTabs_Deserialize;
 
 export type SavedTabs_Deserialize = {
-	tabs: SavedTab[],
+	tabs: SavedTab_Deserialize[],
 	activeId?: string | null,
 };
 
 export type SavedTabs_Serialize = {
-	tabs: SavedTab[],
+	tabs: SavedTab_Serialize[],
 	activeId: string | null,
 };
 

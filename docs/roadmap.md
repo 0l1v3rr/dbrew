@@ -41,7 +41,9 @@ Rough order, not dates. Each milestone should end with a usable app.
 
 ## 0.6: SQL and ERD
 
-- SQL editor with history and snippets.
+- SQL editor with history and snippets. Done for PostgreSQL: query tabs that run any SQL and
+  show the rows or the rows affected, with Stop and sample statements (D-039). Next: history,
+  snippets.
 - ERD view.
 
 ## Later

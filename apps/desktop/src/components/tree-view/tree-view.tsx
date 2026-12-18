@@ -143,6 +143,9 @@ export function TreeView<T extends TreeNodeOf<T> = TreeNode>({
               setExpanded(item.node.id, !item.expanded);
             }
           }}
+          onContextMenu={() => {
+            setFocusedId(item.node.id);
+          }}
           onDoubleClick={() => {
             if ((item.node.children ?? []).length === 0) {
               onActivate?.(item.node);

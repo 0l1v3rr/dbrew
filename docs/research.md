@@ -104,6 +104,12 @@ Monaco via `@monaco-editor/react` (D-023).
   `monaco-editor/features/register.all` and `monaco-editor/languages/...`; the old
   `esm/vs/editor/editor.api` paths are gone. The `Monaco` type from `@monaco-editor/react` resolves
   to `any`; use the namespace exported from `monaco.ts`.
+- Monaco counts clicks itself (`MouseDownState.trySetCount` in `mouseHandler.js`): a second click
+  more than 400 ms after the first, or on another column (the column changes in the middle of a
+  character, so 1 or 2 px of movement is enough), is a single click again and selects no word.
+  The browser still reports `detail: 2`, so `SqlEditor` selects the word itself on such a
+  mouse-up. Reproduced in Chromium with Playwright (`mouse.down({ clickCount: 2 })` 2 px to the
+  right, or 450 ms later). (2026-12-18)
 - Workers come from Vite `?worker` imports; no Vite config change was needed.
 - Size: about 4 MB main chunk (1 MB gzip), editor worker 341 KB, JSON worker 470 KB, 190 KB CSS.
 - The built-in `vs` and `vs-dark` themes have explicit rules such as `string.sql` and
@@ -172,6 +178,13 @@ Takeaways for the form model:
   when the server offers it and does not verify the certificate.
 - SQLite: a scalar subquery loses the JSON subtype, so `json_object('k', (SELECT json_group_array(...)))`
   stores a string. Wrap the subquery in `json(...)`.
+- Running SQL as the user wrote it (2026-12-18): `raw_sql(...).fetch_many` uses the simple query
+  protocol, so several statements work and every value arrives as text
+  (`row.try_get_raw(i)?.as_str()`). It needs `futures-util` for `try_next`. Limits: a statement
+  without rows gives no columns (prepare it afterwards to get them; `describe` is behind the
+  `offline` feature), a type that is not built in is named `?` (look the oid up in `pg_type`),
+  the command tag (`CREATE TABLE`) and the transaction status are not public, and there is no
+  row limit or cancel: dropping the stream makes the next use of the connection read the rest.
 
 ## russh Notes (2026-12-17)
 

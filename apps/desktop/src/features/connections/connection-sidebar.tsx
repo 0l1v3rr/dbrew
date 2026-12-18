@@ -22,6 +22,7 @@ export type ConnectionSidebarProps = {
   selection: TableSelection | null;
   onActivateConnection: (connection: Connection) => void;
   onOpenNode: (connection: Connection, node: SchemaNode) => void;
+  onNewQuery: (connection: Connection, node?: SchemaNode) => void;
   onOpenSettings: () => void;
   onOpenProjectSettings: (projectId: string) => void;
   onNewConnection: (request: NewConnectionRequest) => void;
@@ -34,6 +35,7 @@ export function ConnectionSidebar({
   selection,
   onActivateConnection,
   onOpenNode,
+  onNewQuery,
   onOpenSettings,
   onOpenProjectSettings,
   onNewConnection,
@@ -100,6 +102,7 @@ export function ConnectionSidebar({
             selection={selection}
             onActivateConnection={onActivateConnection}
             onOpenNode={onOpenNode}
+            onNewQuery={onNewQuery}
             onOpenProjectSettings={onOpenProjectSettings}
             onNewConnection={onNewConnection}
             onEditConnection={onEditConnection}
