@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/lockup-dark.svg" />
-    <img src="assets/brand/lockup-light.svg" alt="DBrew" width="360" />
-  </picture>
+  <img src="assets/brand/social-preview.png" alt="DBrew: a clean database client with a built-in MCP server, next to the app showing a table and its schema tree" width="900" />
 </p>
 
 <p align="center">
@@ -13,10 +10,6 @@
 <p align="center">
   <a href="https://github.com/0l1v3rr/dbrew/releases/latest"><img src="https://img.shields.io/github/v/release/0l1v3rr/dbrew" alt="Latest release" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a>
-</p>
-
-<p align="center">
-  <img src="assets/screenshots/table-view.png" alt="DBrew showing the orders table of a PostgreSQL database next to its schema tree" width="900" />
 </p>
 
 ## Why
