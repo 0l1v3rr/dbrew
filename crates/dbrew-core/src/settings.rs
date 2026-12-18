@@ -48,6 +48,7 @@ pub struct Preferences {
     pub row_limit: u32,
     pub font_size: u8,
     pub line_numbers: bool,
+    pub check_for_updates: bool,
 }
 
 impl Preferences {
@@ -64,6 +65,7 @@ impl Preferences {
                 .font_size
                 .clamp(*Self::FONT_SIZES.start(), *Self::FONT_SIZES.end()),
             line_numbers: self.line_numbers,
+            check_for_updates: self.check_for_updates,
         }
     }
 }
@@ -75,6 +77,7 @@ impl Default for Preferences {
             row_limit: 500,
             font_size: 13,
             line_numbers: true,
+            check_for_updates: true,
         }
     }
 }
@@ -135,6 +138,7 @@ mod tests {
             row_limit: 0,
             font_size: 99,
             line_numbers: false,
+            check_for_updates: false,
         };
 
         assert_eq!(
@@ -144,6 +148,7 @@ mod tests {
                 row_limit: 1,
                 font_size: 20,
                 line_numbers: false,
+                check_for_updates: false,
             }
         );
     }

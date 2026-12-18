@@ -114,6 +114,10 @@ it lands: skills run with full agent permissions.
 - **Secrets:** credentials go to the OS keychain, never to files, logs, IPC payloads to the AI or
   test fixtures.
 - **Version:** the only version number lives in the root `Cargo.toml` (`[workspace.package]`).
+- **User data survives updates:** never change the app identifier, never edit a released
+  migration, give every new setting a default. The rules are in
+  [architecture.md](docs/architecture.md#user-data-across-updates).
+- **Logs:** never log queries, data, connection details or secrets (D-043).
 - **No CI.** GitHub Actions only build releases when a `vX.Y.Z` tag is pushed (D-018). Nothing
   checks a push, so run `pnpm check` and make it pass before every push.
 - **Engines:** never branch on a specific engine outside its spec and driver (D-020). Connection
@@ -123,7 +127,9 @@ it lands: skills run with full agent permissions.
 
 ## Keep the Docs Up to Date
 
-Docs change in the same change as the code. Whenever you learn, decide or notice something worth
+Docs change in the same change as the code. The README is the front page of a public repo: it must
+always describe the app as it is today (what works, how to install, how to set up MCP), with links
+into `docs/`. Whenever you learn, decide or notice something worth
 keeping (a decision, a gotcha, a tool quirk, a pattern, an outdated statement), write it into the
 right Markdown file without being asked. If you are not sure it is worth keeping or where it
 belongs, ask. Keep every doc short, current and true: fix or delete outdated text when you see it,
@@ -131,7 +137,7 @@ and follow current practice for the tools we use. Before you finish, check:
 
 | If you...                                | Update                                                    |
 | ---------------------------------------- | --------------------------------------------------------- |
-| changed something a user can notice      | `unreleased` in `changelog.json`                          |
+| changed something a user can notice      | `unreleased` in `changelog.json`, `README.md`             |
 | added or moved folders, crates, layers   | `docs/architecture.md`, Repository Map                    |
 | changed UI patterns, tokens or brand     | `docs/design.md`                                          |
 | made a technical or product decision     | `docs/decisions.md`                                       |

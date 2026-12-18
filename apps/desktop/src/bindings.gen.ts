@@ -49,6 +49,7 @@ export const commands = {
 	clearMcpLog: (options?: InvokeOptions) => __TAURI_INVOKE<null>("clear_mcp_log", undefined, options),
 	listMcpApprovals: (options?: InvokeOptions) => __TAURI_INVOKE<McpApproval_Serialize[]>("list_mcp_approvals", undefined, options),
 	answerMcpApproval: (id: number, approved: boolean, options?: InvokeOptions) => __TAURI_INVOKE<void>("answer_mcp_approval", { id, approved }, options),
+	getDiagnostics: (options?: InvokeOptions) => __TAURI_INVOKE<Diagnostics>("get_diagnostics", undefined, options),
 };
 
 /** Events */
@@ -204,6 +205,14 @@ export type Connection_Serialize = {
 
 /**  The family a column type belongs to, so the UI can show it without knowing the engine's types. */
 export type DataKind = "number" | "text" | "date" | "bool" | "json" | "other";
+
+/**  What a bug report needs: the version, the system and the end of the log file. */
+export type Diagnostics = {
+	version: string,
+	os: string,
+	arch: string,
+	log: string,
+};
 
 export type Endpoint = Endpoint_Serialize | Endpoint_Deserialize;
 
@@ -426,6 +435,7 @@ export type Preferences_Deserialize = {
 	rowLimit?: number,
 	fontSize?: number,
 	lineNumbers?: boolean,
+	checkForUpdates?: boolean,
 };
 
 /**
@@ -437,6 +447,7 @@ export type Preferences_Serialize = {
 	rowLimit: number,
 	fontSize: number,
 	lineNumbers: boolean,
+	checkForUpdates: boolean,
 };
 
 export type Project = Project_Serialize | Project_Deserialize;

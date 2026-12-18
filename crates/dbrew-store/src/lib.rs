@@ -74,23 +74,17 @@ impl Store {
             .filename(path)
             .create_if_missing(true)
             .journal_mode(SqliteJournalMode::Wal);
-        Self::connect(options, 4, secrets).await
+        let pool = connect(options, 4).await?;
+        back_up_before_migrating(&pool, path).await?;
+        Self::migrate(pool, secrets).await
     }
 
     pub async fn in_memory(secrets: Arc<dyn SecretStore>) -> Result<Self, StoreError> {
         let options = SqliteConnectOptions::from_str("sqlite::memory:")?;
-        Self::connect(options, 1, secrets).await
+        Self::migrate(connect(options, 1).await?, secrets).await
     }
 
-    async fn connect(
-        options: SqliteConnectOptions,
-        max_connections: u32,
-        secrets: Arc<dyn SecretStore>,
-    ) -> Result<Self, StoreError> {
-        let pool = SqlitePoolOptions::new()
-            .max_connections(max_connections)
-            .connect_with(options)
-            .await?;
+    async fn migrate(pool: SqlitePool, secrets: Arc<dyn SecretStore>) -> Result<Self, StoreError> {
         MIGRATOR.run(&pool).await?;
         Ok(Self { pool, secrets })
     }
@@ -184,6 +178,47 @@ impl Store {
     }
 }
 
+async fn connect(
+    options: SqliteConnectOptions,
+    max_connections: u32,
+) -> Result<SqlitePool, StoreError> {
+    Ok(SqlitePoolOptions::new()
+        .max_connections(max_connections)
+        .connect_with(options)
+        .await?)
+}
+
+/// Before a new version changes the schema of an existing store, a copy of it goes next to it,
+/// for example `dbrew-backup-0007.sqlite` for a store at migration 7. A copy that is already
+/// there is kept: it is the state before the first try.
+async fn back_up_before_migrating(pool: &SqlitePool, path: &Path) -> Result<(), StoreError> {
+    let migrated: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '_sqlx_migrations')",
+    )
+    .fetch_one(pool)
+    .await?;
+    if !migrated {
+        return Ok(());
+    }
+    let applied: i64 =
+        sqlx::query_scalar("SELECT COALESCE(MAX(version), 0) FROM _sqlx_migrations WHERE success")
+            .fetch_one(pool)
+            .await?;
+    let latest = MIGRATOR.iter().map(|migration| migration.version).max();
+    if latest.is_none_or(|latest| latest <= applied) {
+        return Ok(());
+    }
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    let backup = path.with_file_name(format!("{stem}-backup-{applied:04}.sqlite"));
+    if !backup.exists() {
+        sqlx::query("VACUUM INTO ?")
+            .bind(backup.to_string_lossy())
+            .execute(pool)
+            .await?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
@@ -262,6 +297,42 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn backs_up_a_store_that_needs_new_migrations() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("dbrew.sqlite");
+        let store = Store::open(&path, Arc::new(MemorySecrets::default()))
+            .await
+            .unwrap();
+        let latest = MIGRATOR
+            .iter()
+            .map(|migration| migration.version)
+            .max()
+            .unwrap();
+        let backup = dir
+            .path()
+            .join(format!("dbrew-backup-{:04}.sqlite", latest - 1));
+
+        back_up_before_migrating(&store.pool, &path).await.unwrap();
+        assert!(!backup.exists());
+
+        sqlx::query("DELETE FROM _sqlx_migrations WHERE version = ?")
+            .bind(latest)
+            .execute(&store.pool)
+            .await
+            .unwrap();
+        back_up_before_migrating(&store.pool, &path).await.unwrap();
+
+        let copy = connect(SqliteConnectOptions::new().filename(&backup), 1)
+            .await
+            .unwrap();
+        let applied: i64 = sqlx::query_scalar("SELECT MAX(version) FROM _sqlx_migrations")
+            .fetch_one(&copy)
+            .await
+            .unwrap();
+        assert_eq!(applied, latest - 1);
+    }
+
+    #[tokio::test]
     async fn starts_with_the_default_preferences() {
         let (store, _) = test_store().await;
 
@@ -276,6 +347,7 @@ mod tests {
             row_limit: 1000,
             font_size: 200,
             line_numbers: false,
+            check_for_updates: false,
         };
 
         store.set_preferences(saved).await.unwrap();

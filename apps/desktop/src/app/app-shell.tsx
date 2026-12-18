@@ -17,6 +17,7 @@ import { getPreferences } from "@/features/settings/preferences-store.ts";
 import { McpApprovalDialog } from "@/features/mcp/mcp-approval-dialog.tsx";
 import { useMcpApprovals } from "@/features/mcp/use-mcp-approvals.ts";
 import { SettingsDialog } from "@/features/settings/settings-dialog.tsx";
+import { useUpdateCheck } from "@/features/updates/use-update-check.ts";
 import type { SettingsPageId } from "@/features/settings/settings-items.tsx";
 import { useHotkey } from "@/hooks/use-hotkey.ts";
 
@@ -24,6 +25,7 @@ export function AppShell(): React.JSX.Element {
   const store = useConnectionStore();
   const mcpApprovals = useMcpApprovals();
   const engines = useEngines();
+  useUpdateCheck();
   const [connectionDialog, setConnectionDialog] = useState<ConnectionDialogRequest | null>(null);
   const sidebar = usePanelRef();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);

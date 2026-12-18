@@ -39,7 +39,8 @@ Rough order, not dates. Each milestone should end with a usable app.
 
 - In-place editing, multi-row changes, copy and paste. Done as text editing: edit, add,
   duplicate and delete rows, saved in one transaction.
-- Next: typed editors (dates, booleans, enums), a pending changes tray with SQL preview.
+- Next: typed editors (dates, booleans, enums), a pending changes tray with SQL preview, and a
+  confirmation that shows the SQL before saving changes on a production connection.
 
 ## 0.6: SQL and ERD
 
@@ -48,9 +49,15 @@ Rough order, not dates. Each milestone should end with a usable app.
   snippets.
 - ERD view.
 
+## 0.7: MVP Release
+
+- Done: updates from GitHub Releases (D-042), a backup of the store before new migrations, the
+  local log file and Copy Diagnostics (D-043), the README with a screenshot.
+- Next: make the repo public, release v0.7.0.
+
 ## Later
 
 - MySQL, MariaDB, SQLite, Redis, themes.
-- Auto updates and signed releases (D-P09).
-- Crash and error reporting (D-P10).
+- Apple and Windows code signing (D-042).
+- Opt-in remote crash reporting (D-P10).
 - End-to-end tests on Linux and Windows CI.

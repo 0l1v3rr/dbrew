@@ -1,5 +1,4 @@
 import { InfoIcon, PaletteIcon, PlugIcon, SlidersHorizontalIcon } from "lucide-react";
-import { Switch } from "@/components/ui/switch.tsx";
 import { ColorSchemePicker } from "@/features/settings/color-scheme-picker.tsx";
 import { PreferenceSelect } from "@/features/settings/preference-select.tsx";
 import { PreferenceSwitch } from "@/features/settings/preference-switch.tsx";
@@ -58,17 +57,10 @@ export const settingsItems: SettingsItem[] = [
   },
   {
     page: "general",
-    section: "Data",
-    title: "Confirm Changes on Production",
-    description: "Show the SQL and ask before saving changes on a production connection.",
-    control: <Switch defaultChecked aria-label="Confirm changes on production" />,
-  },
-  {
-    page: "general",
     section: "Updates",
     title: "Check for Updates",
     description: "Ask GitHub for a new version on startup. Nothing else leaves this machine.",
-    control: <Switch defaultChecked aria-label="Check for updates" />,
+    control: <PreferenceSwitch name="checkForUpdates" label="Check for updates" />,
   },
   {
     page: "appearance",

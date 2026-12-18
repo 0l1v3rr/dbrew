@@ -11,10 +11,13 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/0l1v3rr/dbrew/releases/latest"><img src="https://img.shields.io/github/v/release/0l1v3rr/dbrew" alt="Latest release" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a>
 </p>
 
-> **Status:** early development. Nothing is usable yet. Star or watch the repo to follow along.
+<p align="center">
+  <img src="assets/screenshots/table-view.png" alt="DBrew showing the orders table of a PostgreSQL database next to its schema tree" width="900" />
+</p>
 
 ## Why
 
@@ -22,62 +25,129 @@ Most database tools are heavy and busy. DBrew aims to be the opposite: a fast na
 calm UI, and an MCP server so tools like Claude Code can explore and query your databases for you.
 
 **Everything stays on your machine.** No accounts, no cloud, no telemetry. Credentials live in your
-OS keychain, and the MCP server runs locally.
+OS keychain, and the MCP server only listens on your own computer. The one request DBrew makes on
+its own is the update check, which you can turn off.
 
-## Planned Features
+## Features
 
-- **Connections:** PostgreSQL, MySQL, MariaDB, SQLite and Redis, grouped by project and environment (dev,
-  test, prod), with icons, colors and automatic SSH tunnels.
-- **Data grid:** fast, spreadsheet-like editing with multi-cell selection, copy and paste.
-- **Safe changes:** review the generated SQL before anything is saved.
-- **SQL editor:** run queries, keep history and snippets per project.
-- **ERD:** a live, auto-laid-out diagram of your schema.
-- **MCP server:** connect your AI client and query your data in plain language, with per-connection
-  permissions, read-only by default, and your approval before any change on production.
-- **Themes:** light, dark and custom themes.
+- **Connections:** grouped by project and environment (dev, test, prod) with icons and colors,
+  SSH tunnels, passwords in the OS keychain. Production is always marked in red.
+- **Schema tree:** schemas, tables, views, functions and columns with their types and keys.
+- **Data grid:** filter with a SQL `WHERE`, sort by several columns, pick columns, page through
+  large tables. Edit, add, duplicate and delete rows, saved in one transaction.
+- **SQL editor:** query tabs with completion, run the statement under the cursor or the selection,
+  stop a running query, sample statements for a table.
+- **MCP server:** let Claude Code, Cursor or any MCP client list connections, read schemas and run
+  queries, with AI access set per connection and your approval before any change on production.
+- **Comfort:** light and dark themes, tabs that come back at the next start, automatic updates.
 
-See [docs/roadmap.md](docs/roadmap.md) for the order we plan to build them in.
+The full picture, and what is planned, is in [docs/product.md](docs/product.md).
 
-## Tech Stack
+## Install
 
-| Layer    | Technology                                                 |
-| -------- | ---------------------------------------------------------- |
-| Shell    | [Tauri 2](https://tauri.app) (Rust, system webview)        |
-| Backend  | Rust, in a Cargo workspace (`crates/*`)                    |
-| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, shadcn/ui      |
-| Tooling  | pnpm workspaces, ESLint, Prettier, Vitest, Clippy, rustfmt |
+Download the latest version from [Releases](https://github.com/0l1v3rr/dbrew/releases/latest):
 
-## Getting Started
+| System                | File                                            |
+| --------------------- | ----------------------------------------------- |
+| macOS (Apple silicon) | `DBrew_<version>_aarch64.dmg`                   |
+| macOS (Intel)         | `DBrew_<version>_x64.dmg`                       |
+| Windows               | `DBrew_<version>_x64-setup.exe` (or the `.msi`) |
+| Linux                 | `.AppImage` (updates itself), `.deb` or `.rpm`  |
+
+DBrew is not signed by Apple or Microsoft yet, so the first start shows a warning:
+
+- **macOS:** open DBrew once, then System Settings > Privacy & Security > Open Anyway. If macOS
+  says the app is damaged, run `xattr -dr com.apple.quarantine /Applications/DBrew.app`.
+- **Windows:** in the SmartScreen dialog click More info, then Run anyway.
+
+**Updates:** DBrew checks for a new version at startup and installs it when you click Update. Your
+connections, settings and saved passwords are kept; DBrew even backs up its own database before an
+update changes it. Turn the check off in Settings > General.
+
+## Connect Your AI
+
+DBrew serves MCP on `127.0.0.1` while the app is open. In DBrew, open **Settings > MCP > Connect a
+Client** and copy the setup for your client. For Claude Code it looks like this:
+
+```bash
+claude mcp add --transport http dbrew http://127.0.0.1:7480/mcp --header "Authorization: Bearer <token>"
+```
+
+Each connection has an **AI access** level: No Access, Schema Only, Read (the default) or Read and Write.
+Read queries run in a read-only transaction, and a change on a production connection waits until
+you approve it in DBrew. Then just ask:
+
+- "Which tables in shop-dev hold customer data, and how are they related?"
+- "How many orders per month did we get this year? Use the shop-dev connection."
+- "Find customers on shop-dev who have not ordered in the last 90 days."
+- "Are there duplicate emails in the customers table?"
+- "Add an index on orders(customer_id) on shop-test." (needs Read and Write)
+
+How the server works, and why, is in [docs/decisions.md](docs/decisions.md) (D-041).
+
+## Documentation
+
+| Doc                                  | What is in it                                     |
+| ------------------------------------ | ------------------------------------------------- |
+| [Product](docs/product.md)           | Why DBrew exists, principles, features, non-goals |
+| [Roadmap](docs/roadmap.md)           | What is done and what comes next                  |
+| [Architecture](docs/architecture.md) | Layers, folders, data flow, where your data lives |
+| [Decisions](docs/decisions.md)       | Every technical and product decision, numbered    |
+| [Design](docs/design.md)             | Brand, colors, UI patterns and shared components  |
+| [Development](docs/development.md)   | Setup, commands, test databases, debugging        |
+| [Testing](docs/testing.md)           | Test layers and what must be tested               |
+| [Releasing](docs/releasing.md)       | How a version is built and published              |
+| [All docs](docs/README.md)           | The full index                                    |
+
+What changed in each version is in [changelog.json](changelog.json), and in the app under What's
+New.
+
+## Build From Source
 
 You need Node.js 24+, pnpm, Rust (stable) and the Tauri system dependencies for your OS. The full
 list and troubleshooting are in [docs/development.md](docs/development.md).
 
 ```bash
 pnpm install
-pnpm dev        # starts the desktop app with hot reload
+pnpm dev        # the desktop app with hot reload (runs as DBrew Dev, next to an installed DBrew)
 pnpm check      # format, lint, typecheck and tests
-pnpm build      # builds an installable app into target/release/bundle
+pnpm build      # an installable app in target/release/bundle
 pnpm db:up      # optional: seeded PostgreSQL, MySQL, MariaDB, Redis (Docker) and SQLite;
                 # logins in docs/development.md#test-databases
 ```
+
+## Tech Stack
+
+| Layer    | Technology                                                                        |
+| -------- | --------------------------------------------------------------------------------- |
+| Shell    | [Tauri 2](https://tauri.app) (Rust, system webview)                               |
+| Backend  | Rust, in a Cargo workspace (`crates/*`)                                           |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, shadcn/ui                             |
+| MCP      | [rmcp](https://github.com/modelcontextprotocol/rust-sdk) on axum, Streamable HTTP |
+| Tooling  | pnpm workspaces, ESLint, Prettier, Vitest, Clippy, rustfmt                        |
 
 ## Repository Layout
 
 ```text
 apps/desktop/          Tauri app: React UI (src/) and the Rust shell (src-tauri/)
 crates/dbrew-core/     Engine-agnostic domain logic in Rust, no Tauri dependency
-crates/dbrew-store/    Local SQLite store for app data
-crates/dbrew-drivers/  Database drivers (PostgreSQL first)
+crates/dbrew-store/    Local SQLite store for app data, keychain, migrations
+crates/dbrew-drivers/  Database drivers behind one trait (PostgreSQL first)
+crates/dbrew-mcp/      The MCP server inside the app
 assets/brand/          Logo, app icon and brand pack
 docker/seed/           Seed data for the test databases in compose.yaml
-docs/                  Architecture, design, decisions, ideas and dev guides
+docs/                  Architecture, design, decisions, roadmap and dev guides
 changelog.json         Release notes, also shown in the app
 ```
+
+More detail in [docs/architecture.md](docs/architecture.md).
 
 ## Contributing
 
 Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the
-[docs](docs/README.md). Please report security issues privately, see [SECURITY.md](SECURITY.md).
+[docs](docs/README.md). Found a bug? [Open an issue](https://github.com/0l1v3rr/dbrew/issues/new)
+and paste Settings > About > Copy Diagnostics into it. Please report security issues privately, see
+[SECURITY.md](SECURITY.md).
 
 ## License
 

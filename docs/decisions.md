@@ -51,7 +51,7 @@ for example `claude mcp add dbrew -- /Applications/DBrew.app/Contents/MacOS/dbre
 
 **D-013: Local only, no telemetry (includes D-P08).** All user data stays on the machine. No cloud
 services, accounts or sync. The only network traffic goes to databases and SSH hosts the user
-configured, and later an update check that can be turned off. See [product.md](product.md).
+configured, and the update check of D-042, which can be turned off. See [product.md](product.md).
 
 **D-014: Local storage (was D-P02).** App data (projects, connections without secrets, history, MCP
 log) in a SQLite file in the OS app data folder. Secrets in the OS keychain via the `keyring`
@@ -381,15 +381,43 @@ Approved by Oliver on 2026-12-18.
 - **Activity.** Every call (client, connection, tool, statement, outcome, duration) goes to
   `mcp_log`, the newest 1,000 are kept, and Settings > MCP shows the latest 200.
 
+**D-042: Updates from GitHub Releases (was D-P09).** Approved by Oliver on 2026-12-18.
+
+- **Where.** Every version is a GitHub Release of `0l1v3rr/dbrew`, built by `release.yml` (D-018).
+  The repo must be public: the app downloads release files without a login.
+- **How.** The Tauri updater plugin reads
+  `https://github.com/0l1v3rr/dbrew/releases/latest/download/latest.json`, which `tauri-action`
+  writes. Drafts are not "latest", so users see a version only once it is published.
+- **Signing.** Updates are signed with our own minisign key (`pnpm tauri signer generate`). The
+  public key is in `tauri.conf.json`, the private key only in the GitHub secret
+  `TAURI_SIGNING_PRIVATE_KEY` and in Oliver's password manager. Losing it means installed apps can
+  never update again. `createUpdaterArtifacts` is set only by `tauri.release.conf.json` in the
+  workflow, so a local `pnpm build` needs no key.
+- **In the app.** At startup, unless Settings > Check for Updates is off, a toast offers the new
+  version; Update downloads it, installs it and restarts. Settings > About has Check for Updates.
+  Dev and browser builds never check. This is the only request DBrew makes on its own (D-013).
+- **No OS code signing yet.** No Apple Developer ID and no Windows certificate for now: macOS
+  Gatekeeper and Windows SmartScreen warn on the first start, and the README says how to get past
+  them. Signing comes when the app has users who need it.
+- **User data survives.** The store and the keychain live outside the app bundle, so an update
+  only replaces the app. The rules that keep it that way are in
+  [architecture.md](architecture.md#user-data-across-updates).
+
+**D-043: Local log file and Copy Diagnostics (from D-P10).** Approved by Oliver on 2026-12-18.
+
+- `tauri-plugin-log` writes `dbrew.log` in the OS log folder, at most 512 KB, with two old files
+  kept. Uncaught UI errors, panics and failed update checks go there too.
+- The log holds warnings and errors, plus DBrew's own info lines. It never holds queries, data,
+  connection details or secrets: `sqlx`, which logs statements, is off, and new log lines must
+  follow the same rule.
+- Settings > About > Copy Diagnostics copies the version, the OS and the last 200 log lines for a
+  bug report. Nothing is sent anywhere.
+
 ## Proposed
 
 **D-P06: Frontend state.** TanStack Query for anything loaded through IPC, Zustand only if shared
 client state appears. No router until there are real pages; tabs are app state.
 
-**D-P09: Distribution.** Auto updates with the Tauri updater plugin, macOS signing and
-notarization once there is an Apple Developer account. Release builds are D-018.
-
-**D-P10: Crash and error reporting, later.** Local first: errors and panics go to a rotating log
-file in the app data folder, and a "Copy Diagnostics" action prepares a scrubbed report the user can
-paste into a GitHub issue. Any remote reporting (for example Sentry) is opt-in, off by default, and
-must strip connection details, queries and data. Fits D-013.
+**D-P10: Remote crash reporting, later.** The local part is D-043. Any remote reporting (for
+example Sentry) is opt-in, off by default, and must strip connection details, queries and data.
+Fits D-013.

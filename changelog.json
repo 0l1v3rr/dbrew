@@ -160,13 +160,22 @@
       "type": "added",
       "text": "Liquid Glass app icon on macOS 26 that follows the light, dark, clear and tinted appearances."
     },
-    { "type": "changed", "text": "The app is now called DBrew." },
+    {
+      "type": "changed",
+      "text": "The app is now called DBrew."
+    },
     {
       "type": "added",
       "text": "Component gallery (development builds, Settings > About) with the design system, the data grid and the SQL editor."
     },
-    { "type": "added", "text": "Light, dark and system themes, saved in the local database." },
-    { "type": "added", "text": "Engine logos next to PostgreSQL, MySQL, SQLite and Redis." },
+    {
+      "type": "added",
+      "text": "Light, dark and system themes, saved in the local database."
+    },
+    {
+      "type": "added",
+      "text": "Engine logos next to PostgreSQL, MySQL, SQLite and Redis."
+    },
     {
       "type": "added",
       "text": "Sidebar with projects and connections: search, environment badges, schema tree, drag and drop, resizable and collapsible (Cmd/Ctrl+B)."
@@ -175,7 +184,10 @@
       "type": "added",
       "text": "Settings dialog (Cmd/Ctrl+,) with search, General, Appearance, About with the changelog, and a settings page per project."
     },
-    { "type": "added", "text": "Projects can have a website and an icon from your computer." },
+    {
+      "type": "added",
+      "text": "Projects can have a website and an icon from your computer."
+    },
     {
       "type": "added",
       "text": "New Connection dialog: pick an engine, then host, port, database, user, password, project, environment and an SSH tunnel (password, public key or agent). Projects and connections are saved on your computer, passwords in the system keychain."
@@ -203,6 +215,22 @@
     {
       "type": "added",
       "text": "A change an AI client wants to make on a production connection waits for you: DBrew shows the SQL and runs it only after Run on Production. Passwords and keys never go to the AI."
+    },
+    {
+      "type": "added",
+      "text": "DBrew checks GitHub for a new version at startup and offers it in a toast: Update downloads and installs it, then restarts. Settings > About has Check for Updates, and Settings > Check for Updates turns the startup check off. Your connections, settings and saved passwords are kept."
+    },
+    {
+      "type": "added",
+      "text": "Before an update changes the format of DBrew's own database, a backup of it is saved next to it."
+    },
+    {
+      "type": "added",
+      "text": "Settings > About > Copy Diagnostics copies your version, system and the recent log for a bug report. Errors go to a local log file that never holds queries, data or passwords."
+    },
+    {
+      "type": "removed",
+      "text": "The Confirm Changes on Production switch, which did nothing yet. The confirmation comes with the SQL preview of pending changes."
     }
   ],
   "releases": [
@@ -215,8 +243,14 @@
           "type": "added",
           "text": "Monorepo with the Tauri desktop app and the dbrew-core crate."
         },
-        { "type": "added", "text": "Brand pack: app icon, glyph and lockup in light and dark." },
-        { "type": "added", "text": "What's New panel that reads this changelog." }
+        {
+          "type": "added",
+          "text": "Brand pack: app icon, glyph and lockup in light and dark."
+        },
+        {
+          "type": "added",
+          "text": "What's New panel that reads this changelog."
+        }
       ]
     }
   ]

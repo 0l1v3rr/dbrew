@@ -18,6 +18,7 @@ describe("PreferenceSwitch", () => {
   it.each([
     ["restoreTabs", "Restore tabs"],
     ["lineNumbers", "Line numbers"],
+    ["checkForUpdates", "Check for updates"],
   ] as const)("saves %s when it is switched off", async (name, label) => {
     const save = vi.fn(() => null);
     mockCommands({ get_preferences: () => defaultPreferences, set_preferences: save });

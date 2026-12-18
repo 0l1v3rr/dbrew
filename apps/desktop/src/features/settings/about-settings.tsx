@@ -1,19 +1,44 @@
-import { BugIcon, ExternalLinkIcon, LayoutGridIcon, ScaleIcon } from "lucide-react";
+import {
+  BugIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+  LayoutGridIcon,
+  RefreshCwIcon,
+  ScaleIcon,
+} from "lucide-react";
 import { BrandMark } from "@/components/brand-mark.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { toast } from "@/components/ui/toast.tsx";
+import { loadDiagnostics } from "@/features/diagnostics/api.ts";
 import { openExternal } from "@/features/settings/api.ts";
 import { SettingsRow } from "@/features/settings/settings-row.tsx";
 import { SettingsSection } from "@/features/settings/settings-section.tsx";
 import { changelog, latestRelease } from "@/features/whats-new/changelog.ts";
 import { repoUrl } from "@/lib/links.ts";
 import { ReleaseNotes } from "@/features/whats-new/release-notes.tsx";
+import { canUpdate } from "@/features/updates/api.ts";
+import { checkForUpdates } from "@/features/updates/check-for-updates.ts";
+import { copyText } from "@/lib/copy-text.ts";
+import { errorMessage } from "@/lib/error-message.ts";
 
 function open(url: string): void {
   openExternal(url).catch(() => {
     toast.add({ title: "Could not open the link", type: "error" });
   });
+}
+
+function copyDiagnostics(): void {
+  loadDiagnostics().then(
+    (text) => copyText(text, "the diagnostics"),
+    (error: unknown) => {
+      toast.add({
+        title: "Could not read the diagnostics",
+        description: errorMessage(error),
+        type: "error",
+      });
+    },
+  );
 }
 
 export function AboutSettings(): React.JSX.Element {
@@ -38,6 +63,18 @@ export function AboutSettings(): React.JSX.Element {
       <SettingsSection title="App">
         <SettingsRow title="Version" description="The version of DBrew you are running.">
           <span className="font-mono text-sm">{version}</span>
+          {canUpdate() && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                void checkForUpdates(false);
+              }}
+            >
+              <RefreshCwIcon data-icon="inline-start" className="text-muted-foreground" />
+              Check for Updates
+            </Button>
+          )}
         </SettingsRow>
         <SettingsRow title="Source Code" description="DBrew is free and open source on GitHub.">
           <Button
@@ -73,6 +110,15 @@ export function AboutSettings(): React.JSX.Element {
           >
             <BugIcon data-icon="inline-start" className="text-muted-foreground" />
             Report Issue
+          </Button>
+        </SettingsRow>
+        <SettingsRow
+          title="Diagnostics"
+          description="Your version, system and the recent log, to paste into a bug report. Read it before you share it."
+        >
+          <Button variant="outline" size="sm" onClick={copyDiagnostics}>
+            <CopyIcon data-icon="inline-start" className="text-muted-foreground" />
+            Copy Diagnostics
           </Button>
         </SettingsRow>
         <SettingsRow

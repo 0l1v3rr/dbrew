@@ -20,7 +20,7 @@ DBrew is **not** trying to be a full DBA suite or a phpMyAdmin clone. Clean UI a
 1. **Local only.** Everything stays on the user's machine: connections, history, settings and
    query results. No cloud database, no accounts, no sync, no telemetry. Passwords and keys live in
    the OS keychain. The MCP server is a local process. DBrew only talks to the databases and SSH
-   hosts the user configured (and, later, to GitHub to check for updates, which can be turned off).
+   hosts the user configured, and to GitHub to check for updates, which can be turned off (D-042).
 2. **Clean over complete.** Fewer, better features. Calm UI, keyboard first.
 3. **Safe by default.** Production is always visibly marked and read-only for the AI unless the user
    allows more. Changes show their SQL before they run.

@@ -125,7 +125,10 @@ src/
                            tree), drag and drop, project settings, api.ts
   features/connection-dialog/ New and Edit Connection dialog: engine picker, tabs, draft validation
   features/settings/       Settings dialog; the theme, Reconnect and the preferences (restore
-                           tabs, row limit, font size, line numbers) are saved in the local store
+                           tabs, row limit, font size, line numbers, check for updates) are saved
+                           in the local store
+  features/updates/        Update check at startup and in Settings > About (D-042)
+  features/diagnostics/    Log helpers for the UI and Copy Diagnostics (D-043)
   hooks/                   Shared hooks (use-hotkey, use-location-hash, use-dark-mode)
   lib/                     Small shared helpers (cn, copy-text, theme-tokens)
   styles/globals.css       Tailwind and theme tokens
@@ -136,6 +139,24 @@ src/
 
 Aliases: `@/` is `apps/desktop/src`, `@repo/` is the repository root (used for `changelog.json`
 and the brand assets).
+
+## User Data Across Updates
+
+An update replaces only the app. These keep the user's data safe:
+
+- **Where data lives.** `dbrew.sqlite` in the OS app data folder, secrets in the OS keychain. On
+  macOS that is `~/Library/Application Support/app.dbrew.desktop`, on Windows
+  `%APPDATA%\app.dbrew.desktop`. Nothing is stored inside the app bundle.
+- **Never change the identifier** `app.dbrew.desktop` (or the keychain service name): the data
+  folder and the keychain entries are found by it.
+- **Migrations only move forward.** Add a new file to `crates/dbrew-store/migrations`; never edit,
+  rename or delete one that is in a release. Migrations add tables and columns with defaults;
+  dropping or rewriting user data needs a decision first.
+- **New fields need defaults.** A field added to a stored JSON value (like `Preferences`, which
+  has `#[serde(default)]`) must have a default, so a value saved by an older version still loads.
+- **The store backs itself up** before new migrations (`dbrew-backup-NNNN.sqlite`).
+- **Test the upgrade before publishing** a release that adds migrations: install the previous
+  release, add data, update, check everything is there ([releasing.md](releasing.md)).
 
 ## Versioning
 
@@ -157,7 +178,11 @@ release; a Vitest test enforces it.
   `connections` (D-028), with `is_open` marking the connections to reconnect at startup (D-032),
   and `ssh_hosts`, the SSH server keys the user trusted (D-033). Secrets go through the `SecretStore` trait: `Keychain` (the `keyring` crate) in the app,
   `MemorySecrets` in tests. Keychain calls run in `spawn_blocking`. The Tauri shell manages the
-  `Store` as state; commands get it with `State<'_, Store>`.
+  `Store` as state; commands get it with `State<'_, Store>`. Before it runs new migrations on an
+  existing store it copies it to `dbrew-backup-<last migration>.sqlite` next to it.
+- The shell registers `tauri-plugin-updater` and `tauri-plugin-process` for updates (D-042) and
+  `tauri-plugin-log` for `dbrew.log` in the OS log folder, with a panic hook that logs the panic
+  first (D-043). `get_diagnostics` returns the version, the OS and the end of the log.
 - `dbrew-mcp` is the MCP server (D-041). `tools.rs` has the four tools on `Mcp` (access check,
   approval, driver lookup, activity log) with no HTTP in it; `server.rs` wraps them with `rmcp`
   and the token check; `service.rs` (`McpService`, managed Tauri state) starts, stops and moves
@@ -203,9 +228,8 @@ release; a Vitest test enforces it.
   server version and the time it took, or the database message. When editing, an empty secret
   falls back to the saved one. Rust decides what to ask first (unsaved secrets, an unknown SSH
   server key), the same way as for opening a connection.
-- `Cmd/Ctrl+,` opens the settings dialog (General, Appearance, MCP, About, one page per project). The
-  theme, Reconnect, Restore Tabs, Row Limit, Font Size and Line Numbers are saved; the other controls are
-  placeholders.
+- `Cmd/Ctrl+,` opens the settings dialog (General, Appearance, MCP, About, one page per project).
+  Every control in it is saved and works; a setting that does nothing yet is not shown.
 - `#/components` opens the component gallery (dev builds only, linked from Settings > About): every shadcn/ui component, the shared app components,
   the data grid, the SQL editor and a workbench mockup with demo data. Load the grid and editor
   lazily (`React.lazy`): Monaco alone is about 4 MB.

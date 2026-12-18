@@ -48,6 +48,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             commands::mcp::clear_mcp_log,
             commands::mcp::list_mcp_approvals,
             commands::mcp::answer_mcp_approval,
+            commands::diagnostics::get_diagnostics,
         ])
         .events(collect_events![commands::mcp::McpApprovalsChanged])
 }

@@ -4,6 +4,9 @@ import { App } from "@/app/app.tsx";
 import "@/styles/globals.css";
 import { initPreferences } from "@/features/settings/preferences-store.ts";
 import { initTheme } from "@/features/settings/theme-store.ts";
+import { logUncaughtErrors } from "@/features/diagnostics/api.ts";
+
+logUncaughtErrors();
 
 await Promise.all([initTheme(), initPreferences()]);
 

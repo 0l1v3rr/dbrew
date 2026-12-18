@@ -1,9 +1,9 @@
 import { Switch } from "@/components/ui/switch.tsx";
-import { setPreferences } from "@/features/settings/preferences-store.ts";
+import { type Preferences, setPreferences } from "@/features/settings/preferences-store.ts";
 import { usePreferences } from "@/features/settings/use-preferences.ts";
 
 export type PreferenceSwitchProps = {
-  name: "restoreTabs" | "lineNumbers";
+  name: "restoreTabs" | "lineNumbers" | "checkForUpdates";
   label: string;
 };
 
@@ -15,7 +15,9 @@ export function PreferenceSwitch({ name, label }: PreferenceSwitchProps): React.
       aria-label={label}
       checked={preferences[name]}
       onCheckedChange={(next) => {
-        setPreferences(name === "restoreTabs" ? { restoreTabs: next } : { lineNumbers: next });
+        const changes: Partial<Preferences> = {};
+        changes[name] = next;
+        setPreferences(changes);
       }}
     />
   );

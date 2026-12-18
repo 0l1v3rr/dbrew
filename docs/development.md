@@ -73,6 +73,12 @@ setup, sets the AI access of each connection and lists every call.
 - **Rust:** `println!` and `eprintln!` show in the terminal running `pnpm dev`. rust-analyzer in VS
   Code gives inline errors.
 - **Generated bindings out of date:** run `cargo test -p dbrew-desktop` or start `pnpm dev`.
+- **Log file (D-043):** `~/Library/Logs/app.dbrew.dev/dbrew.log` for `pnpm dev`,
+  `~/Library/Logs/app.dbrew.desktop/dbrew.log` for the installed app (on Windows under
+  `%LOCALAPPDATA%\<identifier>\logs`). Use `log::info!` and `log::warn!` in the shell; never log
+  queries, data, connection details or secrets.
+- **Updates:** dev builds never check (D-042). To try the updater, install a published release
+  and publish a newer one.
 
 ## Test Databases
 

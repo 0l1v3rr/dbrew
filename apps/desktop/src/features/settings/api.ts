@@ -50,6 +50,7 @@ export const defaultPreferences: Preferences_Serialize = {
   rowLimit: 500,
   fontSize: 13,
   lineNumbers: true,
+  checkForUpdates: true,
 };
 
 export async function loadPreferences(): Promise<Preferences_Serialize> {

@@ -12,5 +12,6 @@ Follow [docs/releasing.md](../../../docs/releasing.md). In short:
 3. In `changelog.json`, move every `unreleased` entry into a new release at the top of `releases`
    with today's date (`YYYY-MM-DD`) and a short title. Leave `unreleased` as `[]`.
 4. Run `cargo check --workspace` so `Cargo.lock` picks up the new version, then `pnpm check`.
-   The changelog test fails if the versions do not match.
+   The changelog test fails if the versions do not match. Check that `README.md` still matches
+   what the app does.
 5. Do not commit, tag or push. Hand the changes over for review with the list of changed files.
