@@ -1,39 +1,45 @@
 {
-  "unreleased": [
-    {
-      "type": "added",
-      "text": "Diagram: View Diagram in the right-click menu of a connection opens its tables as an ER diagram in a tab. Badges mark primary, foreign and unique keys, indexed fields and fields that take NULL, and each table shows its row estimate. Lines join the keys and show the relation at their ends (crow's foot), and a line, a key or a table lights up its relations on hover. Scroll to move, pinch or Cmd/Ctrl+scroll to zoom, drag a table to move it. Search, hide tables, switch between All Fields and Keys Only, Fit to Screen, Auto Layout and Save Image (a PNG of the whole diagram). Double-click a table to open it. A large diagram opens at 85% instead of shrinking to fit. The layout is kept with the tab."
-    },
-    {
-      "type": "changed",
-      "text": "Every right-click and dropdown menu uses the smaller text of the sidebar menus."
-    },
-    {
-      "type": "added",
-      "text": "MySQL connections: test, open, schema tree, table data with filter, sort and editing, query tabs with Stop, SSH tunnels and the MCP server, everything PostgreSQL has. Leave Database empty to see every database on the server. Binary data shows as hex (0xCAFE), bits as binary digits and geometry as WKT, and each can be edited in that form."
-    },
-    {
-      "type": "changed",
-      "text": "The sidebar is more compact: its text and its menus are 1 px smaller."
-    },
-    {
-      "type": "added",
-      "text": "Connections, databases, folders and tables in the sidebar show three dots on hover that open the same menu as a right-click."
-    },
-    {
-      "type": "added",
-      "text": "Font Size goes from 9 to 16 px."
-    },
-    {
-      "type": "changed",
-      "text": "The changelog in Settings > About shows one version at a time, with arrows to page through older ones."
-    },
-    {
-      "type": "added",
-      "text": "The sidebar search also finds tables and views of connected databases: a connection with a match opens and shows only the matching tables."
-    }
-  ],
+  "unreleased": [],
   "releases": [
+    {
+      "version": "0.8.0",
+      "date": "2026-12-19",
+      "title": "MySQL and ER diagrams",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Diagram: View Diagram in the right-click menu of a connection opens its tables as an ER diagram in a tab. Badges mark primary, foreign and unique keys, indexed fields and fields that take NULL, and each table shows its row estimate. Lines join the keys and show the relation at their ends (crow's foot), and a line, a key or a table lights up its relations on hover. Scroll to move, pinch or Cmd/Ctrl+scroll to zoom, drag a table to move it. Search, hide tables, switch between All Fields and Keys Only, Fit to Screen, Auto Layout and Save Image (a PNG of the whole diagram). Double-click a table to open it. A large diagram opens at 85% instead of shrinking to fit. The layout is kept with the tab."
+        },
+        {
+          "type": "changed",
+          "text": "Every right-click and dropdown menu uses the smaller text of the sidebar menus."
+        },
+        {
+          "type": "added",
+          "text": "MySQL connections: test, open, schema tree, table data with filter, sort and editing, query tabs with Stop, SSH tunnels and the MCP server, everything PostgreSQL has. Leave Database empty to see every database on the server. Binary data shows as hex (0xCAFE), bits as binary digits and geometry as WKT, and each can be edited in that form."
+        },
+        {
+          "type": "changed",
+          "text": "The sidebar is more compact: its text and its menus are 1 px smaller."
+        },
+        {
+          "type": "added",
+          "text": "Connections, databases, folders and tables in the sidebar show three dots on hover that open the same menu as a right-click."
+        },
+        {
+          "type": "added",
+          "text": "Font Size goes from 9 to 16 px."
+        },
+        {
+          "type": "changed",
+          "text": "The changelog in Settings > About shows one version at a time, with arrows to page through older ones."
+        },
+        {
+          "type": "added",
+          "text": "The sidebar search also finds tables and views of connected databases: a connection with a match opens and shows only the matching tables."
+        }
+      ]
+    },
     {
       "version": "0.7.0",
       "date": "2026-12-18",
