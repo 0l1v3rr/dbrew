@@ -66,8 +66,8 @@ export function ConnectionSidebar({
         <SearchInput
           value={filter}
           onValueChange={setFilter}
-          placeholder="Name, host, project"
-          label="Search connections by name, host or project"
+          placeholder="Search"
+          label="Search connections and tables"
         />
         <TooltipIconButton
           label="New Project"

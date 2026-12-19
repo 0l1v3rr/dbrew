@@ -32,7 +32,7 @@ export function UngroupedConnections({
     >
       {children}
       {empty && draggingConnection && (
-        <li className="rounded-md border border-dashed px-2 py-2 text-center text-xs text-muted-foreground">
+        <li className="rounded-md border border-dashed px-2 py-2 text-center text-[11px] text-muted-foreground">
           Drop here to remove from the project
         </li>
       )}

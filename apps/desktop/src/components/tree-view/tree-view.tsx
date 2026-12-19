@@ -68,7 +68,10 @@ export function TreeView<T extends TreeNodeOf<T> = TreeNode>({
     itemRefs.current.get(id)?.focus();
   }
 
-  function onKeyDown(event: React.KeyboardEvent): void {
+  function onKeyDown(event: React.KeyboardEvent<HTMLElement>): void {
+    if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) {
+      return;
+    }
     const index = visible.findIndex(({ node }) => node.id === activeId);
     const current = visible[index];
     if (!current) {

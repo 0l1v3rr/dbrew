@@ -3,12 +3,29 @@ import {
   type ConnectionLayout,
   connectionName,
   type Project,
+  type SchemaNode,
   UNGROUPED,
 } from "@/features/connections/types.ts";
 
+export function filterSchema(nodes: SchemaNode[], filter: string): SchemaNode[] {
+  const query = filter.trim().toLowerCase();
+  if (!query) {
+    return [];
+  }
+  return nodes.flatMap((node) => {
+    if (node.kind === "table" || node.kind === "view") {
+      return node.label.toLowerCase().includes(query) ? [node] : [];
+    }
+    const children = filterSchema(node.children ?? [], query);
+    return children.length > 0 ? [{ ...node, children }] : [];
+  });
+}
+
 function connectionMatches(connection: Connection, query: string): boolean {
-  return [connectionName(connection), connection.database, connection.host].some((value) =>
-    value.toLowerCase().includes(query),
+  return (
+    [connectionName(connection), connection.database, connection.host].some((value) =>
+      value.toLowerCase().includes(query),
+    ) || filterSchema(connection.schema, query).length > 0
   );
 }
 

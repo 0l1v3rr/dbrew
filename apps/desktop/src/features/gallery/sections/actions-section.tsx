@@ -16,6 +16,7 @@ import {
   WrapTextIcon,
 } from "lucide-react";
 import { EnvironmentBadge } from "@/components/environment-badge.tsx";
+import { RowActionsMenu } from "@/components/row-actions-menu.tsx";
 import { environments } from "@/components/environment.ts";
 import { Shortcut } from "@/components/shortcut.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
@@ -199,6 +200,27 @@ export function ActionsSection(): React.JSX.Element {
             <Badge>
               <PlusIcon data-icon="inline-start" />3 pending
             </Badge>
+          </div>
+        </GalleryExample>
+        <GalleryExample
+          title="Row Actions"
+          description="RowActionsMenu: three dots on hover with the same items as the right-click menu."
+        >
+          <div className="group/row flex h-7 items-center gap-1.5 rounded-md pr-1 pl-2 text-[13px] hover:bg-accent/60 has-data-popup-open:bg-accent/60">
+            <TableIcon className="size-4 text-muted-foreground" />
+            <span className="truncate">orders</span>
+            <RowActionsMenu label="Table Actions" className="ml-auto">
+              <DropdownMenuGroup>
+                <DropdownMenuItem>
+                  <RefreshCwIcon />
+                  Refresh
+                </DropdownMenuItem>
+                <DropdownMenuItem variant="destructive">
+                  <Trash2Icon />
+                  Drop Table
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
+            </RowActionsMenu>
           </div>
         </GalleryExample>
         <GalleryExample

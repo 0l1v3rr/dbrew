@@ -1,23 +1,19 @@
 import { CollisionPriority } from "@dnd-kit/abstract";
 import { useSortable } from "@dnd-kit/react/sortable";
-import { ChevronRightIcon, EllipsisIcon } from "lucide-react";
-import { Button } from "@/components/ui/button.tsx";
+import { ChevronRightIcon } from "lucide-react";
+import { RowActionsMenu } from "@/components/row-actions-menu.tsx";
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu.tsx";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu.tsx";
 import { ProjectIcon } from "@/features/connections/project-icon.tsx";
 import {
   ProjectMenuItems,
   type ProjectMenuItemsProps,
 } from "@/features/connections/project-menu-items.tsx";
 import type { Project } from "@/features/connections/types.ts";
+import { sidebarMenuText } from "@/lib/sidebar-menu.ts";
 import { cn } from "@/lib/utils.ts";
 
 export type ProjectGroupProps = ProjectMenuItemsProps & {
@@ -64,7 +60,7 @@ export function ProjectGroup({
           render={
             <div
               ref={handleRef}
-              className="group/project flex h-8 items-center gap-1 rounded-md pr-1 select-none hover:bg-sidebar-accent/60 has-data-popup-open:bg-sidebar-accent/60"
+              className="group/row flex h-8 items-center gap-1 rounded-md pr-1 select-none hover:bg-sidebar-accent/60 has-data-popup-open:bg-sidebar-accent/60"
             />
           }
         >
@@ -72,7 +68,7 @@ export function ProjectGroup({
             type="button"
             aria-expanded={expanded}
             onClick={onToggle}
-            className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-md pl-1 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring/50"
+            className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-md pl-1 text-left text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring/50"
           >
             <ChevronRightIcon
               aria-hidden
@@ -83,27 +79,13 @@ export function ProjectGroup({
             />
             <ProjectIcon project={project} />
             <span className="truncate font-medium">{project.name}</span>
-            <span className="ml-auto text-xs text-muted-foreground tabular-nums">{count}</span>
+            <span className="ml-auto text-[11px] text-muted-foreground tabular-nums">{count}</span>
           </button>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label="Project Actions"
-                  className="text-muted-foreground opacity-0 group-hover/project:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100"
-                />
-              }
-            >
-              <EllipsisIcon />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-48">
-              <ProjectMenuItems {...menu} />
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <RowActionsMenu label="Project Actions">
+            <ProjectMenuItems {...menu} />
+          </RowActionsMenu>
         </ContextMenuTrigger>
-        <ContextMenuContent className="min-w-48">
+        <ContextMenuContent className={cn("min-w-48", sidebarMenuText)}>
           <ProjectMenuItems {...menu} />
         </ContextMenuContent>
       </ContextMenu>
@@ -111,7 +93,7 @@ export function ProjectGroup({
         <ul className="mt-0.5 ml-3 flex flex-col gap-px border-l border-sidebar-border pl-1.5">
           {children}
           {count === 0 && (
-            <li className="px-2 py-1.5 text-xs text-muted-foreground">Drag connections here</li>
+            <li className="px-2 py-1.5 text-[11px] text-muted-foreground">Drag connections here</li>
           )}
         </ul>
       )}

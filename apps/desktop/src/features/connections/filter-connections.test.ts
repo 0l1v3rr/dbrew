@@ -1,6 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { filterConnections } from "@/features/connections/filter-connections.ts";
-import type { Connection, ConnectionLayout, Project } from "@/features/connections/types.ts";
+import { filterConnections, filterSchema } from "@/features/connections/filter-connections.ts";
+import type {
+  Connection,
+  ConnectionLayout,
+  Project,
+  SchemaNode,
+} from "@/features/connections/types.ts";
+
+const schema: SchemaNode[] = [
+  {
+    id: "public",
+    label: "public",
+    kind: "folder",
+    children: [
+      {
+        id: "public.orders",
+        label: "orders",
+        kind: "table",
+        children: [{ id: "public.orders.id", label: "id", kind: "column" }],
+      },
+      { id: "public.customers", label: "customers", kind: "table" },
+      {
+        id: "public.views",
+        label: "Views",
+        kind: "folder",
+        children: [{ id: "public.order_totals", label: "order_totals", kind: "view" }],
+      },
+    ],
+  },
+];
 
 function connection(id: string, host: string, name?: string): Connection {
   return {
@@ -48,7 +76,51 @@ describe("filterConnections", () => {
     expect(filterConnections(layout, projects, connections, filter)).toEqual(expected);
   });
 
+  it("matches connections by the tables of their loaded schema", () => {
+    const withSchema = new Map(connections);
+    withSchema.set("scratch", { ...connection("scratch", "localhost:5433"), schema });
+
+    expect(filterConnections(layout, projects, withSchema, "customers")).toEqual({
+      ungrouped: ["scratch"],
+    });
+  });
+
   it("drops groups without a match", () => {
     expect(filterConnections(layout, projects, connections, "nothing")).toEqual({});
+  });
+});
+
+describe("filterSchema", () => {
+  it("keeps matching tables and views with their folders", () => {
+    expect(filterSchema(schema, "ORDER")).toEqual([
+      {
+        id: "public",
+        label: "public",
+        kind: "folder",
+        children: [
+          {
+            id: "public.orders",
+            label: "orders",
+            kind: "table",
+            children: [{ id: "public.orders.id", label: "id", kind: "column" }],
+          },
+          {
+            id: "public.views",
+            label: "Views",
+            kind: "folder",
+            children: [{ id: "public.order_totals", label: "order_totals", kind: "view" }],
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("does not match columns or folders", () => {
+    expect(filterSchema(schema, "id")).toEqual([]);
+    expect(filterSchema(schema, "public")).toEqual([]);
+  });
+
+  it("returns nothing for an empty filter", () => {
+    expect(filterSchema(schema, " ")).toEqual([]);
   });
 });

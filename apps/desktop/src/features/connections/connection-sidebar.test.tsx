@@ -162,6 +162,47 @@ describe("ConnectionSidebar", () => {
     expect(screen.getByRole("img", { name: "Connected" })).toBeInTheDocument();
   });
 
+  it("finds a table of a connected database and opens its folders", async () => {
+    const column = (id: string, label: string) => ({
+      id,
+      label,
+      kind: { type: "column", key: null, data: "number" },
+      detail: "integer",
+      children: [],
+    });
+    const table = (id: string, label: string) => ({
+      id,
+      label,
+      kind: { type: "table" },
+      detail: null,
+      children: [column(`${id}.id`, "id")],
+    });
+    mockShop({
+      load_schema: () => [
+        {
+          id: "public",
+          label: "public",
+          kind: { type: "schema" },
+          detail: null,
+          children: [table("public.orders", "orders"), table("public.customers", "customers")],
+        },
+      ],
+    });
+    await renderSidebar({}, /Shop Dev/);
+    fireEvent.click(screen.getByRole("button", { name: /Shop Dev/ }));
+    await screen.findByRole("img", { name: "Connected" });
+    fireEvent.click(screen.getByRole("button", { name: /Shop Dev/ }));
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Search connections and tables" }), {
+      target: { value: "ORD" },
+    });
+
+    const tree = within(screen.getByRole("tree", { name: "Shop Dev schema" }));
+    expect(tree.getByRole("treeitem", { name: "orders" })).toBeInTheDocument();
+    expect(tree.queryByRole("treeitem", { name: "customers" })).not.toBeInTheDocument();
+    expect(tree.queryByRole("treeitem", { name: /^id/ })).not.toBeInTheDocument();
+  });
+
   it("shows why connecting failed and offers to retry", async () => {
     mockShop({ open_connection: () => Promise.reject(new Error("database is starting up")) });
     await renderSidebar({}, /Shop Dev/);

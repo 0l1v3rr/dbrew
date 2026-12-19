@@ -1,32 +1,17 @@
 import { useSortable } from "@dnd-kit/react/sortable";
-import {
-  ChevronRightIcon,
-  CopyIcon,
-  FileCodeIcon,
-  FolderInputIcon,
-  FolderMinusIcon,
-  PencilIcon,
-  PlugIcon,
-  RefreshCwIcon,
-  Trash2Icon,
-  UnplugIcon,
-} from "lucide-react";
+import { ChevronRightIcon } from "lucide-react";
 import { ConnectionSummary } from "@/components/connection-summary.tsx";
+import { RowActionsMenu } from "@/components/row-actions-menu.tsx";
 import { TreeView } from "@/components/tree-view/tree-view.tsx";
 import {
   ContextMenu,
   ContextMenuContent,
-  ContextMenuGroup,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu.tsx";
 import { Spinner } from "@/components/ui/spinner.tsx";
 import { ConnectionState } from "@/features/connections/connection-state.tsx";
-import { ProjectIcon } from "@/features/connections/project-icon.tsx";
+import { ConnectionMenuItems } from "@/features/connections/connection-menu-items.tsx";
+import { filterSchema } from "@/features/connections/filter-connections.ts";
 import { SchemaNodeMenu } from "@/features/connections/schema-node-menu.tsx";
 import {
   type Connection,
@@ -34,9 +19,8 @@ import {
   type Project,
   type SchemaNode,
   statusDot,
-  UNGROUPED,
 } from "@/features/connections/types.ts";
-import { copyText } from "@/lib/copy-text.ts";
+import { sidebarMenuText } from "@/lib/sidebar-menu.ts";
 import { cn } from "@/lib/utils.ts";
 
 export type ConnectionItemProps = {
@@ -47,6 +31,7 @@ export type ConnectionItemProps = {
   selectedNodeId: string | null;
   expanded: boolean;
   sortable: boolean;
+  filter: string;
   onToggle: () => void;
   onConnect: () => void;
   onDisconnect: () => void;
@@ -58,6 +43,14 @@ export type ConnectionItemProps = {
   onDelete: () => void;
 };
 
+function folderIds(nodes: SchemaNode[]): string[] {
+  return nodes.flatMap((node) =>
+    node.kind === "table" || node.kind === "view"
+      ? []
+      : [node.id, ...folderIds(node.children ?? [])],
+  );
+}
+
 export function ConnectionItem({
   connection,
   index,
@@ -66,6 +59,7 @@ export function ConnectionItem({
   selectedNodeId,
   expanded,
   sortable,
+  filter,
   onToggle,
   onConnect,
   onDisconnect,
@@ -85,8 +79,24 @@ export function ConnectionItem({
     disabled: !sortable,
   });
   const name = connectionName(connection);
-  const { status, schema } = connection;
-  const otherProjects = projects.filter((project) => project.id !== groupId);
+  const { status } = connection;
+  const found = filterSchema(connection.schema, filter);
+  const searching = found.length > 0;
+  const schema = searching ? found : connection.schema;
+  const open = expanded || searching;
+  const menu = {
+    status,
+    host: connection.host,
+    groupId,
+    otherProjects: projects.filter((project) => project.id !== groupId),
+    onNewQuery,
+    onConnect,
+    onDisconnect,
+    onRefresh,
+    onMove,
+    onEdit,
+    onDelete,
+  };
 
   function openTable(node: SchemaNode): void {
     if (node.kind === "table" || node.kind === "view") {
@@ -99,135 +109,59 @@ export function ConnectionItem({
       <ContextMenu>
         <ContextMenuTrigger
           render={
-            <button
-              ref={handleRef}
-              type="button"
-              aria-expanded={expanded}
-              onClick={onToggle}
-              className="flex w-full items-center gap-2 rounded-md py-1.5 pr-2 pl-1 text-left outline-none select-none hover:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-sidebar-ring/50"
-            />
+            <div className="group/row flex items-center gap-1 rounded-md pr-1 select-none hover:bg-sidebar-accent/60 has-data-popup-open:bg-sidebar-accent/60" />
           }
         >
-          {status === "connecting" ? (
-            <Spinner aria-label="Connecting" className="size-3.5 shrink-0 text-muted-foreground" />
-          ) : (
-            <ChevronRightIcon
-              aria-hidden
-              className={cn(
-                "size-3.5 shrink-0 text-muted-foreground transition-transform",
-                expanded && "rotate-90",
-              )}
-            />
-          )}
-          <ConnectionSummary
-            engine={connection.engine}
-            name={name}
-            host={connection.host}
-            environment={connection.environment}
-            status={statusDot(status)}
-          />
-        </ContextMenuTrigger>
-        <ContextMenuContent className="min-w-48">
-          <ContextMenuGroup>
-            <ContextMenuItem
-              onClick={() => {
-                onNewQuery();
-              }}
-            >
-              <FileCodeIcon />
-              New Query
-            </ContextMenuItem>
-            {status === "connected" ? (
-              <>
-                <ContextMenuItem onClick={onRefresh}>
-                  <RefreshCwIcon />
-                  Refresh
-                </ContextMenuItem>
-                <ContextMenuItem onClick={onDisconnect}>
-                  <UnplugIcon />
-                  Disconnect
-                </ContextMenuItem>
-              </>
+          <button
+            ref={handleRef}
+            type="button"
+            aria-expanded={open}
+            onClick={onToggle}
+            className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1.5 pl-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring/50"
+          >
+            {status === "connecting" ? (
+              <Spinner
+                aria-label="Connecting"
+                className="size-3.5 shrink-0 text-muted-foreground"
+              />
             ) : (
-              <ContextMenuItem disabled={status === "connecting"} onClick={onConnect}>
-                <PlugIcon />
-                Connect
-              </ContextMenuItem>
+              <ChevronRightIcon
+                aria-hidden
+                className={cn(
+                  "size-3.5 shrink-0 text-muted-foreground transition-transform",
+                  open && "rotate-90",
+                )}
+              />
             )}
-          </ContextMenuGroup>
-          <ContextMenuSeparator />
-          <ContextMenuGroup>
-            <ContextMenuItem onClick={onEdit}>
-              <PencilIcon />
-              Edit Connection
-            </ContextMenuItem>
-            <ContextMenuItem
-              onClick={() => {
-                void copyText(connection.host);
-              }}
-            >
-              <CopyIcon />
-              Copy Host
-            </ContextMenuItem>
-          </ContextMenuGroup>
-          {(otherProjects.length > 0 || groupId !== UNGROUPED) && (
-            <>
-              <ContextMenuSeparator />
-              <ContextMenuGroup>
-                {otherProjects.length > 0 && (
-                  <ContextMenuSub>
-                    <ContextMenuSubTrigger className="gap-2">
-                      <FolderInputIcon />
-                      Move to Project
-                    </ContextMenuSubTrigger>
-                    <ContextMenuSubContent className="min-w-40">
-                      <ContextMenuGroup>
-                        {otherProjects.map((project) => (
-                          <ContextMenuItem
-                            key={project.id}
-                            onClick={() => {
-                              onMove(project.id);
-                            }}
-                          >
-                            <ProjectIcon project={project} />
-                            <span className="truncate">{project.name}</span>
-                          </ContextMenuItem>
-                        ))}
-                      </ContextMenuGroup>
-                    </ContextMenuSubContent>
-                  </ContextMenuSub>
-                )}
-                {groupId !== UNGROUPED && (
-                  <ContextMenuItem
-                    onClick={() => {
-                      onMove(UNGROUPED);
-                    }}
-                  >
-                    <FolderMinusIcon />
-                    Remove from Project
-                  </ContextMenuItem>
-                )}
-              </ContextMenuGroup>
-            </>
-          )}
-          <ContextMenuSeparator />
-          <ContextMenuGroup>
-            <ContextMenuItem variant="destructive" onClick={onDelete}>
-              <Trash2Icon />
-              Delete Connection
-            </ContextMenuItem>
-          </ContextMenuGroup>
+            <ConnectionSummary
+              engine={connection.engine}
+              name={name}
+              host={connection.host}
+              environment={connection.environment}
+              status={statusDot(status)}
+              size="sm"
+            />
+          </button>
+          <RowActionsMenu label="Connection Actions">
+            <ConnectionMenuItems {...menu} />
+          </RowActionsMenu>
+        </ContextMenuTrigger>
+        <ContextMenuContent className={cn("min-w-48", sidebarMenuText)}>
+          <ConnectionMenuItems {...menu} />
         </ContextMenuContent>
       </ContextMenu>
-      {expanded && schema.length === 0 && (
+      {open && schema.length === 0 && (
         <ConnectionState status={status} error={connection.error} onConnect={onConnect} />
       )}
-      {expanded && schema.length > 0 && (
+      {open && schema.length > 0 && (
         <TreeView
+          key={searching ? `search:${filter}` : "schema"}
           nodes={schema}
           label={`${name} schema`}
           selectedId={selectedNodeId}
-          defaultExpandedIds={schema.length === 1 ? schema.map((node) => node.id) : []}
+          defaultExpandedIds={
+            searching ? folderIds(schema) : schema.length === 1 ? schema.map((node) => node.id) : []
+          }
           expandOnClick={(node) => node.kind !== "table" && node.kind !== "view"}
           onSelect={openTable}
           onActivate={openTable}

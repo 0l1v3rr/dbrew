@@ -93,6 +93,7 @@ export function ConnectionTree({
             selectedNodeId={selection?.connectionId === id ? selection.nodeId : null}
             expanded={expandedIds.has(id)}
             sortable={!filtering}
+            filter={filter}
             onToggle={() => {
               const opening = !expandedIds.has(id);
               toggle(id);

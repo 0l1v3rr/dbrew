@@ -1,0 +1,146 @@
+import {
+  CopyIcon,
+  FileCodeIcon,
+  FolderInputIcon,
+  FolderMinusIcon,
+  PencilIcon,
+  PlugIcon,
+  RefreshCwIcon,
+  Trash2Icon,
+  UnplugIcon,
+} from "lucide-react";
+import {
+  ContextMenuGroup,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
+} from "@/components/ui/context-menu.tsx";
+import { ProjectIcon } from "@/features/connections/project-icon.tsx";
+import { type ConnectionStatus, type Project, UNGROUPED } from "@/features/connections/types.ts";
+import { copyText } from "@/lib/copy-text.ts";
+import { sidebarMenuText } from "@/lib/sidebar-menu.ts";
+import { cn } from "@/lib/utils.ts";
+
+export type ConnectionMenuItemsProps = {
+  status: ConnectionStatus;
+  host: string;
+  groupId: string;
+  otherProjects: Project[];
+  onNewQuery: () => void;
+  onConnect: () => void;
+  onDisconnect: () => void;
+  onRefresh: () => void;
+  onMove: (groupId: string) => void;
+  onEdit: () => void;
+  onDelete: () => void;
+};
+
+export function ConnectionMenuItems({
+  status,
+  host,
+  groupId,
+  otherProjects,
+  onNewQuery,
+  onConnect,
+  onDisconnect,
+  onRefresh,
+  onMove,
+  onEdit,
+  onDelete,
+}: ConnectionMenuItemsProps): React.JSX.Element {
+  return (
+    <>
+      <ContextMenuGroup>
+        <ContextMenuItem
+          onClick={() => {
+            onNewQuery();
+          }}
+        >
+          <FileCodeIcon />
+          New Query
+        </ContextMenuItem>
+        {status === "connected" ? (
+          <>
+            <ContextMenuItem onClick={onRefresh}>
+              <RefreshCwIcon />
+              Refresh
+            </ContextMenuItem>
+            <ContextMenuItem onClick={onDisconnect}>
+              <UnplugIcon />
+              Disconnect
+            </ContextMenuItem>
+          </>
+        ) : (
+          <ContextMenuItem disabled={status === "connecting"} onClick={onConnect}>
+            <PlugIcon />
+            Connect
+          </ContextMenuItem>
+        )}
+      </ContextMenuGroup>
+      <ContextMenuSeparator />
+      <ContextMenuGroup>
+        <ContextMenuItem onClick={onEdit}>
+          <PencilIcon />
+          Edit Connection
+        </ContextMenuItem>
+        <ContextMenuItem
+          onClick={() => {
+            void copyText(host);
+          }}
+        >
+          <CopyIcon />
+          Copy Host
+        </ContextMenuItem>
+      </ContextMenuGroup>
+      {(otherProjects.length > 0 || groupId !== UNGROUPED) && (
+        <>
+          <ContextMenuSeparator />
+          <ContextMenuGroup>
+            {otherProjects.length > 0 && (
+              <ContextMenuSub>
+                <ContextMenuSubTrigger className="gap-2">
+                  <FolderInputIcon />
+                  Move to Project
+                </ContextMenuSubTrigger>
+                <ContextMenuSubContent className={cn("min-w-40", sidebarMenuText)}>
+                  <ContextMenuGroup>
+                    {otherProjects.map((project) => (
+                      <ContextMenuItem
+                        key={project.id}
+                        onClick={() => {
+                          onMove(project.id);
+                        }}
+                      >
+                        <ProjectIcon project={project} />
+                        <span className="truncate">{project.name}</span>
+                      </ContextMenuItem>
+                    ))}
+                  </ContextMenuGroup>
+                </ContextMenuSubContent>
+              </ContextMenuSub>
+            )}
+            {groupId !== UNGROUPED && (
+              <ContextMenuItem
+                onClick={() => {
+                  onMove(UNGROUPED);
+                }}
+              >
+                <FolderMinusIcon />
+                Remove from Project
+              </ContextMenuItem>
+            )}
+          </ContextMenuGroup>
+        </>
+      )}
+      <ContextMenuSeparator />
+      <ContextMenuGroup>
+        <ContextMenuItem variant="destructive" onClick={onDelete}>
+          <Trash2Icon />
+          Delete Connection
+        </ContextMenuItem>
+      </ContextMenuGroup>
+    </>
+  );
+}

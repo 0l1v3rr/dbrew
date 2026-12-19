@@ -355,7 +355,7 @@ mod tests {
         assert_eq!(
             store.preferences().await.unwrap(),
             Preferences {
-                font_size: 20,
+                font_size: 16,
                 ..saved
             }
         );

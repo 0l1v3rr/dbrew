@@ -93,7 +93,8 @@ regardless of theme.
   (engine logo, name with the environment badge right after it, host in mono, and a `status` dot before the host: green
   connected, red failed), `TooltipIconButton` (an icon button whose
   one `label` is its tooltip and `aria-label`, with an optional shortcut), `ProductionBadge` (a red chip with a tooltip, in the bottom bar of a production connection),
-  `StatusBar` (the footer of a table or query view; `h-7`, the table view makes it `h-9` for its
+  `RowActionsMenu` (the three dots that show on hover of a row in a `group/row`, with the same items
+  as its right-click menu: projects, connections, tree rows), `StatusBar` (the footer of a table or query view; `h-7`, the table view makes it `h-9` for its
   buttons), `OptionalContextMenu` (wraps a trigger in
   a `ContextMenu` only when there is a menu) and `WorkspaceTabMenu` (Close, Close Others, Close All,
   Duplicate, on the pure helpers in `tab-actions.ts`). `PanelHandle` (the line between two resizable panels; on hover and while dragging a 3 px `primary` bar is drawn over it, so nothing moves: sidebar, query view). `ThemeToggle`, `ReconnectSwitch`, `PreferenceSwitch` and `PreferenceSelect` (a switch or select bound to one saved preference) live in `features/settings`, `NotConnected` (what a tab shows while its connection is closed, with Connect), `ConnectionState` (what a
@@ -102,7 +103,8 @@ regardless of theme.
   the fingerprint of an SSH server and asks whether to trust it) in `features/connections`,
   `McpApprovalDialog` (shows the SQL an AI client wants to run on production: Deny or the red Run
   on Production; closing it denies) in `features/mcp`,
-  `ChangeList` (a release's changes with colored type dots) in `features/whats-new`.
+  `ChangeList` (a release's changes with colored type dots) and `ReleaseNotes` (one version at a
+  time with Newer and Older arrows, unreleased first) in `features/whats-new`.
 
 ## Patterns
 
@@ -211,11 +213,16 @@ regardless of theme.
   title bar for now. Empty header space drags the window; mark text inside it `data-drag-through`.
 - **Search fields** in side panels use `SearchInput` (ghost, background on hover and focus); opening
   a dialog never focuses its search.
-- **Sidebar rows:** a ghost search field, then New Project and New Connection (plug icon, a menu
+- **Sidebar rows:** a ghost search field ("Search": connection name, host, database, project, and
+  the tables and views of connected databases; a connection with a matching table opens with only
+  those tables, their folders open), then New Project and New Connection (plug icon, a menu
   of the engines with "New Connection..." at the bottom), all ghost. Projects are
-  folders (chevron, icon, name, count, a three-dots menu on hover with the same items as the
-  right-click menu); the hover covers the whole row. Connections are two-line cards (engine logo,
-  name, environment badge, host in mono). Both open and close with the chevron row and can be
+  folders (chevron, icon, name, count); the hover covers the whole row. Connections are two-line
+  cards (engine logo, name, environment badge, host in mono). Projects, connections and tree rows
+  without a detail (not columns) show a `RowActionsMenu` on hover with the right-click items. Sidebar
+  text is 1 px under the usual sizes: rows 13 px, counts and notes 11 px, mono hosts and column
+  types 10 px (`ConnectionSummary size="sm"`). Sidebar menus (right-click and three dots) add
+  `sidebarMenuText` from `lib/sidebar-menu.ts`: items 13 px, labels 11 px. Both open and close with the chevron row and can be
   dragged.
 - **Selection:** the sidebar highlights only the table of the active tab. Clicks do not leave
   other rows highlighted. Only tables open a tab; columns and folders are information. Schema nodes

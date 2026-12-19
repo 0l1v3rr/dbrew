@@ -79,7 +79,10 @@ export const settingsItems: SettingsItem[] = [
       <PreferenceSelect
         name="fontSize"
         label="Font size"
-        options={["12", "13", "14", "15", "16"].map((value) => ({ label: `${value} px`, value }))}
+        options={["9", "10", "11", "12", "13", "14", "15", "16"].map((value) => ({
+          label: `${value} px`,
+          value,
+        }))}
       />
     ),
   },

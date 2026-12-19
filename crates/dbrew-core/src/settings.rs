@@ -53,7 +53,7 @@ pub struct Preferences {
 
 impl Preferences {
     pub const MAX_ROW_LIMIT: u32 = 10_000;
-    pub const FONT_SIZES: std::ops::RangeInclusive<u8> = 10..=20;
+    pub const FONT_SIZES: std::ops::RangeInclusive<u8> = 9..=16;
 
     /// The same preferences with every value inside its allowed range.
     #[must_use]
@@ -146,7 +146,7 @@ mod tests {
             Preferences {
                 restore_tabs: false,
                 row_limit: 1,
-                font_size: 20,
+                font_size: 16,
                 line_numbers: false,
                 check_for_updates: false,
             }

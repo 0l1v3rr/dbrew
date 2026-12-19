@@ -56,6 +56,23 @@ describe("TreeView", () => {
     expect(await screen.findByRole("menuitem", { name: "Copy public" })).toBeInTheDocument();
   });
 
+  it("opens the same menu from the three dots without selecting the node", async () => {
+    const onSelect = vi.fn();
+    render(
+      <TreeView
+        nodes={nodes}
+        label="Schema"
+        onSelect={onSelect}
+        contextMenu={(node) => <ContextMenuItem>Copy {node.label}</ContextMenuItem>}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "More Actions" }));
+
+    expect(await screen.findByRole("menuitem", { name: "Copy public" })).toBeInTheDocument();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
   it("neither selects nor expands the right-clicked node", () => {
     const onSelect = vi.fn();
     render(<TreeView nodes={nodes} label="Schema" onSelect={onSelect} />);

@@ -1,6 +1,8 @@
 import { ChevronRightIcon } from "lucide-react";
 import type { VisibleTreeNode } from "@/components/tree-view/flatten-tree.ts";
 import { OptionalContextMenu } from "@/components/optional-context-menu.tsx";
+import { RowActionsMenu } from "@/components/row-actions-menu.tsx";
+import { sidebarMenuText } from "@/lib/sidebar-menu.ts";
 import { cn } from "@/lib/utils.ts";
 
 export type TreeViewItemProps = {
@@ -14,6 +16,10 @@ export type TreeViewItemProps = {
   itemRef: (element: HTMLLIElement | null) => void;
   contextMenu?: React.ReactNode;
 };
+
+function fromRow(event: React.MouseEvent<HTMLElement>): boolean {
+  return event.target instanceof Node && event.currentTarget.contains(event.target);
+}
 
 export function TreeViewItem({
   item,
@@ -38,12 +44,20 @@ export function TreeViewItem({
       aria-expanded={hasChildren ? expanded : undefined}
       aria-selected={selected}
       tabIndex={focused ? 0 : -1}
-      onClick={onClick}
-      onDoubleClick={onDoubleClick}
+      onClick={(event) => {
+        if (fromRow(event)) {
+          onClick();
+        }
+      }}
+      onDoubleClick={(event) => {
+        if (fromRow(event)) {
+          onDoubleClick();
+        }
+      }}
       onContextMenu={onContextMenu}
       style={{ paddingLeft: `${String((level - 1) * 14 + 4)}px` }}
       className={cn(
-        "flex h-7 items-center gap-1.5 rounded-md pr-2 text-sm outline-none select-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/50 data-popup-open:bg-accent/60",
+        "group/row flex h-7 items-center gap-1.5 rounded-md pr-2 text-[13px] outline-none select-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/50 has-data-popup-open:bg-accent/60 data-popup-open:bg-accent/60",
         selected && "bg-accent text-accent-foreground hover:bg-accent",
       )}
     >
@@ -63,17 +77,25 @@ export function TreeViewItem({
         />
       </span>
       {Icon && <Icon className="size-4 shrink-0 text-muted-foreground" />}
-      <span className={cn("min-w-0 truncate", node.detail && "text-[13px]")}>{node.label}</span>
+      <span className={cn("min-w-0 truncate", node.detail && "text-xs")}>{node.label}</span>
       {node.detail && (
         <span
           title={node.detail}
-          className="ml-auto max-w-1/2 min-w-8 shrink-[100] truncate pl-2 font-mono text-[11px] text-muted-foreground"
+          className="ml-auto max-w-1/2 min-w-8 shrink-[100] truncate pl-2 font-mono text-[10px] text-muted-foreground"
         >
           {node.detail}
         </span>
       )}
+      {contextMenu && !node.detail && (
+        <RowActionsMenu
+          label="More Actions"
+          className="-mr-1 ml-auto hidden group-hover/row:inline-flex data-popup-open:inline-flex"
+        >
+          {contextMenu}
+        </RowActionsMenu>
+      )}
     </li>
   );
 
-  return <OptionalContextMenu trigger={row} menu={contextMenu} />;
+  return <OptionalContextMenu trigger={row} menu={contextMenu} className={sidebarMenuText} />;
 }
