@@ -1,5 +1,8 @@
 use std::collections::HashMap;
 
+use super::data_kind;
+use crate::DriverError;
+use crate::sql::{Results, Runs};
 use dbrew_core::{DataKind, QueryColumn, QueryResult};
 use futures_util::TryStreamExt;
 use sqlx::postgres::types::Oid;
@@ -8,10 +11,6 @@ use sqlx::{
     AssertSqlSafe, Column, ConnectOptions, Connection, Either, Executor, PgConnection, PgPool, Row,
     SqlSafeStr, Statement, ValueRef,
 };
-use tokio::sync::Mutex;
-
-use super::data_kind;
-use crate::DriverError;
 
 const SEVERAL_STATEMENTS: &str = "multiple commands into a prepared statement";
 
@@ -29,27 +28,24 @@ struct TypeRow {
     type_name: String,
 }
 
-/// The server process of every run that has not ended, by run id.
-pub(super) type Runs = Mutex<HashMap<String, i32>>;
-
 /// Runs the SQL on a connection of its own and closes it, so nothing the SQL sets (a search
 /// path, a role, an open transaction) reaches the queries the app runs itself.
 pub(super) async fn run(
     pool: &PgPool,
-    runs: &Runs,
+    runs: &Runs<i32>,
     run_id: &str,
     sql: &str,
 ) -> Result<QueryResult, DriverError> {
     let mut connection = pool.acquire().await?;
     let result = run_stoppable(&mut connection, runs, run_id, sql).await;
-    runs.lock().await.remove(run_id);
+    runs.end(run_id).await;
     let _ = connection.close().await;
     result
 }
 
 async fn run_stoppable(
     connection: &mut PgConnection,
-    runs: &Runs,
+    runs: &Runs<i32>,
     run_id: &str,
     sql: &str,
 ) -> Result<QueryResult, DriverError> {
@@ -59,13 +55,13 @@ async fn run_stoppable(
 
 async fn register(
     connection: &mut PgConnection,
-    runs: &Runs,
+    runs: &Runs<i32>,
     run_id: &str,
 ) -> Result<(), DriverError> {
     let process: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
         .fetch_one(&mut *connection)
         .await?;
-    runs.lock().await.insert(run_id.to_owned(), process);
+    runs.start(run_id, process).await;
     Ok(())
 }
 
@@ -73,20 +69,20 @@ async fn register(
 /// afterwards, which rolls the transaction back.
 pub(super) async fn run_read_only(
     pool: &PgPool,
-    runs: &Runs,
+    runs: &Runs<i32>,
     run_id: &str,
     sql: &str,
 ) -> Result<QueryResult, DriverError> {
     let mut connection = pool.acquire().await?;
     let result = read_only(&mut connection, runs, run_id, sql).await;
-    runs.lock().await.remove(run_id);
+    runs.end(run_id).await;
     let _ = connection.close().await;
     result
 }
 
 async fn read_only(
     connection: &mut PgConnection,
-    runs: &Runs,
+    runs: &Runs<i32>,
     run_id: &str,
     sql: &str,
 ) -> Result<QueryResult, DriverError> {
@@ -109,8 +105,8 @@ async fn read_only(
 }
 
 /// Asks the server to cancel the run. The run itself then ends with the server's error.
-pub(super) async fn stop(pool: &PgPool, runs: &Runs, run_id: &str) -> Result<(), DriverError> {
-    let Some(process) = runs.lock().await.get(run_id).copied() else {
+pub(super) async fn stop(pool: &PgPool, runs: &Runs<i32>, run_id: &str) -> Result<(), DriverError> {
+    let Some(process) = runs.session(run_id).await else {
         return Ok(());
     };
     // Not a connection of the pool: runs can hold all of them.
@@ -125,40 +121,16 @@ pub(super) async fn stop(pool: &PgPool, runs: &Runs, run_id: &str) -> Result<(),
 }
 
 async fn run_on(connection: &mut PgConnection, sql: &str) -> Result<QueryResult, DriverError> {
-    let mut columns: Vec<PgColumn> = Vec::new();
-    let mut rows = Vec::new();
-    let mut truncated = false;
-    let mut rows_affected: u64 = 0;
-    let mut returning_rows = false;
-
+    let mut results: Results<PgColumn> = Results::default();
     // The simple query protocol: any number of statements, and every value arrives as text.
-    let mut results = sqlx::raw_sql(AssertSqlSafe(sql)).fetch_many(&mut *connection);
-    while let Some(result) = results.try_next().await? {
-        match result {
-            Either::Left(done) => {
-                if !returning_rows {
-                    rows_affected += done.rows_affected();
-                }
-                returning_rows = false;
-            }
-            Either::Right(row) => {
-                if !returning_rows {
-                    returning_rows = true;
-                    columns = row.columns().to_vec();
-                    rows.clear();
-                    truncated = false;
-                }
-                // The rows over the limit are still read: stopping here would cancel the
-                // statement and undo what it changed.
-                if rows.len() < QueryResult::MAX_ROWS {
-                    rows.push(texts(&row)?);
-                } else {
-                    truncated = true;
-                }
-            }
+    let mut stream = sqlx::raw_sql(AssertSqlSafe(sql)).fetch_many(&mut *connection);
+    while let Some(item) = stream.try_next().await? {
+        match item {
+            Either::Left(done) => results.done(done.rows_affected()),
+            Either::Right(row) => results.row(row.columns(), || texts(&row))?,
         }
     }
-    drop(results);
+    drop(stream);
 
     let open: bool = sqlx::query_scalar(OPEN_TRANSACTION)
         .fetch_one(&mut *connection)
@@ -169,18 +141,14 @@ async fn run_on(connection: &mut PgConnection, sql: &str) -> Result<QueryResult,
 
     // A statement that returned no rows did not say whether it has columns. Preparing it tells;
     // that fails for several statements, which then count as having none.
-    if columns.is_empty()
+    if results.columns().is_empty()
         && let Ok(statement) = connection.prepare(AssertSqlSafe(sql).into_sql_str()).await
     {
-        columns = statement.columns().to_vec();
+        results.set_columns(statement.columns().to_vec());
     }
 
-    Ok(QueryResult {
-        columns: describe(connection, &columns).await?,
-        rows,
-        truncated,
-        rows_affected: u32::try_from(rows_affected).unwrap_or(u32::MAX),
-    })
+    let columns = describe(connection, results.columns()).await?;
+    Ok(results.into_result(columns))
 }
 
 fn texts(row: &PgRow) -> Result<Vec<Option<String>>, DriverError> {

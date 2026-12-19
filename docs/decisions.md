@@ -244,7 +244,7 @@ connection always connects it. Set on 2026-12-17.
 engine the UI shows but does not let you pick: a disabled card in the engine picker and a disabled
 item in the New Connection menu, each with a Coming Soon badge, so users see what is planned.
 `dbrew_drivers::connect` refuses such an engine before it opens a tunnel. Saved connections of
-such an engine can still be edited. Only PostgreSQL is selectable today; MariaDB is listed as its
+such an engine can still be edited. PostgreSQL and MySQL (D-044) are selectable today; MariaDB is listed as its
 own engine (same fields as MySQL, port 3306). Oliver asked for this on 2026-12-17.
 
 **D-035: Table data is text end to end.** Set with the table view on 2026-12-17.
@@ -412,6 +412,31 @@ Approved by Oliver on 2026-12-18.
   follow the same rule.
 - Settings > About > Copy Diagnostics copies the version, the OS and the last 200 log lines for a
   bug report. Nothing is sent anywhere.
+
+**D-044: The MySQL driver follows the PostgreSQL one, with MySQL's own rules.** Set with the
+MySQL driver on 2026-12-19. D-035, D-036 and D-039 apply; where MySQL differs:
+
+- **Databases are the schemas.** With a database in the connection, the tree shows only that
+  one; without, every database the user sees except the server's own (`mysql`, `sys`,
+  `information_schema`, `performance_schema`). Node ids always quote with backticks
+  (`` `shop`.`orders` ``), so they work as SQL whatever the name. Functions and procedures share the
+  Functions folder; their ids say which one they are, since one of each may have the same name.
+- **Text end to end (D-035).** A page reads `CAST(column AS CHAR)`, binary data as hex
+  (`0xCAFE`), `BIT` as binary digits and geometry as WKT, and writes them back through `UNHEX`,
+  `CONV` and `ST_GeomFromText`, so every value survives an edit. Integer keys are compared as
+  integers, not as the floating point numbers MySQL compares text and numbers as. The page query is
+  prepared (the page is bound), so the server takes one statement only. Editable needs INSERT,
+  UPDATE and DELETE, asked by explaining each statement (that needs the statement's privileges and
+  runs nothing), and a server without `read_only`. The row count is `TABLE_ROWS`, read with
+  `information_schema_stats_expiry = 0` so it is not a day old.
+- **Filter (D-036)** knows backticks, `#` comments and backslash escapes in strings.
+- **Runs (D-039).** Several statements are not one transaction: MySQL commits each one on its own
+  and DDL commits anything open, as in every MySQL client. SQL that leaves a transaction open is
+  refused (MySQL tells by refusing to change the characteristics of a transaction in progress).
+  Stop sends `KILL QUERY`. A read-only run (MCP) makes the session and its transaction read only
+  and runs one statement; a trailing semicolon is fine.
+- **sqlx defaults that a client must not have** are off: `PIPES_AS_CONCAT` (`||` is OR) and the
+  UTC session time zone. `found_rows` stays on, so an update counts the rows it matched.
 
 ## Proposed
 

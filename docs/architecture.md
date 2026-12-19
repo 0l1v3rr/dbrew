@@ -56,6 +56,7 @@ update it when the spec or the stored config changes.
 | ----------------- | -------------------------------------- | -------------------------------------------------- |
 | `Engine` and spec | `crates/dbrew-core/src/engine.rs`      | Label, endpoint, fields, auth methods, coming soon |
 | Driver            | `crates/dbrew-drivers/src/<engine>.rs` | Connect, test, list schema, run queries, map types |
+| SQL layer         | `crates/dbrew-drivers/src/sql/`        | What every SQL engine shares (below)               |
 
 - `Engine::spec()` is an exhaustive `match`, so a new variant does not compile until it has a spec.
 - A spec declares its connection fields: the endpoint (server with a default port, or a file),
@@ -70,8 +71,17 @@ update it when the spec or the stored config changes.
   `apply_changes`, `run_query`, `run_read_only`, `foreign_keys`, `close`. The
   factory `dbrew_drivers::connect(engine, config, secrets)` is the one place that maps an `Engine`
   to its driver; commands and the MCP server only use the trait. A driver reads `values` into its
-  own settings. Today only PostgreSQL has one; the others are `coming_soon` in their spec, so the
+  own settings. PostgreSQL and MySQL have one (D-044); the others are `coming_soon` in their spec, so the
   UI lists them disabled with a Coming Soon badge and `connect` answers "not supported yet" (D-034).
+- Engines that speak SQL through sqlx share `sql/`: `Relation` builds the page query and the row
+  changes of D-035 from the columns an engine read from its catalog (each with the SQL that reads
+  it as text, writes it and finds a row by it), `scan.rs` checks a filter (D-036) and cuts out one
+  statement, `Results` collects a run (D-039), `Runs` keeps what `stop_query` cancels and `tree`
+  builds the schema tree from the engine's catalog rows. An engine says how its SQL differs in
+  one `Dialect` (placeholders, the row of defaults, quotes and comments) and keeps only its
+  catalog queries, connect options and value conversions in `<engine>.rs`, `<engine>/table.rs`
+  and `<engine>/query.rs`. An engine that does not speak SQL (Redis, document stores) implements
+  `Driver` on its own and uses none of `sql/`.
 - An SSH tunnel is not the driver's business (D-033): `connect` opens it (`tunnel.rs`, `russh`),
   points the config at the forwarded local port and wraps the driver so closing it closes the
   tunnel too. Every engine with a server endpoint gets tunnels this way.
@@ -89,9 +99,10 @@ To add an engine:
 1. Add the variant to `Engine` and `Engine::ALL`, and its `EngineSpec` (endpoint, fields, auth
    methods) to `Engine::spec()`. Reuse the well-known keys `database` and `user`. No form,
    validation or storage code changes.
-2. Add `crates/dbrew-drivers/src/<engine>.rs` implementing `Driver`, register it in the factory
-   and set `coming_soon: false` in the spec.
-3. Add a seeded container to `compose.yaml` and `docker/seed/`, and driver tests against it.
+2. Add `crates/dbrew-drivers/src/<engine>.rs` implementing `Driver` (on top of `sql/` for a SQL
+   engine), register it in the factory and set `coming_soon: false` in the spec.
+3. Add a seeded container to `compose.yaml` and `docker/seed/`, and driver tests against it
+   (`tests/<engine>.rs`, with the helpers in `tests/common/`).
 4. Run `cargo test` to regenerate the bindings and `engines.gen.ts`, add the logo to
    `components/engine-icon.tsx`, then `pnpm check`.
 5. Add the engine to `changelog.json`, [product.md](product.md) and the README.
@@ -171,7 +182,7 @@ release; a Vitest test enforces it.
   `RowChange`), `QueryResult` (`query.rs`) and `favicon.rs`, which fetches a project's website icon on request (D-027).
   `dbrew-drivers` has the `Driver` trait, `Sessions` and the PostgreSQL driver
   (connect, test, schema tree, SSH tunnels, table pages and row changes, D-035, and `run_query`
-  for query tabs, D-039).
+  for query tabs, D-039), and the MySQL driver with the same parts (`mysql.rs`, D-044).
 - `dbrew-store` opens `dbrew.sqlite` in the OS app data folder on startup and runs its migrations
   (`crates/dbrew-store/migrations`). It holds `settings` (the theme, `reconnect`, `preferences`
   and the open `tabs`, D-037), `projects` and

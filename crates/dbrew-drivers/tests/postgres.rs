@@ -1,66 +1,26 @@
 //! Runs against the seeded PostgreSQL from `pnpm db:up`: `pnpm test:db`.
 
-use std::collections::{BTreeMap, BTreeSet};
-
 use std::sync::Arc;
 
 use dbrew_core::{
-    AiAccess, ColumnKey, Connection, ConnectionConfig, ConnectionSecrets, DataKind, Endpoint,
-    Engine, FieldValue, QueryResult, ReadOnlyReason, RowChange, SchemaNode, SchemaNodeKind,
-    ServerEndpoint, TablePage, TableQuery, TableSort,
+    AiAccess, ColumnKey, Connection, DataKind, Engine, QueryResult, ReadOnlyReason, RowChange,
+    SchemaNodeKind, TableQuery, TableSort,
 };
-use dbrew_drivers::{Driver, DriverError, Sessions, connect, test};
+use dbrew_drivers::{DriverError, Sessions, test};
 
-fn config(port: u16, user: &str, database: &str) -> ConnectionConfig {
-    ConnectionConfig {
-        endpoint: Endpoint::Server(ServerEndpoint {
-            host: "localhost".to_owned(),
-            port,
-            ssh: None,
-        }),
-        auth_method: Some("password".to_owned()),
-        values: BTreeMap::from([
-            ("database".to_owned(), FieldValue::Text(database.to_owned())),
-            ("user".to_owned(), FieldValue::Text(user.to_owned())),
-        ]),
-        saved_secrets: BTreeSet::new(),
-    }
-}
+mod common;
 
-fn shop() -> ConnectionConfig {
-    config(54320, "dbrew", "shop")
-}
+use common::{Server, cells, child, names, password, rows, texts};
 
-fn password(value: &str) -> ConnectionSecrets {
-    ConnectionSecrets([("password".to_owned(), value.to_owned())].into())
-}
-
-async fn schema_of(config: &ConnectionConfig) -> Vec<SchemaNode> {
-    let driver = connect(Engine::Postgres, config, &password("dbrew"), None)
-        .await
-        .unwrap();
-    let schema = driver.schema().await.unwrap();
-    driver.close().await;
-    schema
-}
-
-async fn error_of(config: &ConnectionConfig, secret: &str) -> DriverError {
-    test(Engine::Postgres, config, &password(secret), None)
-        .await
-        .unwrap_err()
-}
-
-fn child<'a>(nodes: &'a [SchemaNode], label: &str) -> &'a SchemaNode {
-    nodes
-        .iter()
-        .find(|node| node.label == label)
-        .unwrap_or_else(|| panic!("no node {label}"))
-}
+const DB: Server = Server {
+    engine: Engine::Postgres,
+    port: 54320,
+};
 
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn reports_the_server_version_when_the_test_succeeds() {
-    let result = test(Engine::Postgres, &shop(), &password("dbrew"), None)
+    let result = test(Engine::Postgres, &DB.shop(), &password("dbrew"), None)
         .await
         .unwrap();
 
@@ -70,7 +30,7 @@ async fn reports_the_server_version_when_the_test_succeeds() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn reports_a_wrong_password_with_the_message_of_the_server() {
-    let error = error_of(&shop(), "wrong").await;
+    let error = DB.test_error(&DB.shop(), "wrong").await;
 
     assert_eq!(
         error.to_string(),
@@ -81,7 +41,7 @@ async fn reports_a_wrong_password_with_the_message_of_the_server() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn reports_an_unknown_database() {
-    let error = error_of(&config(54320, "dbrew", "missing"), "dbrew").await;
+    let error = DB.test_error(&DB.config("dbrew", "missing"), "dbrew").await;
 
     assert_eq!(error.to_string(), "database \"missing\" does not exist");
 }
@@ -89,7 +49,8 @@ async fn reports_an_unknown_database() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn reports_a_closed_port_at_once() {
-    let error = error_of(&config(54329, "dbrew", "shop"), "dbrew").await;
+    let closed = Server { port: 54329, ..DB };
+    let error = closed.test_error(&closed.shop(), "dbrew").await;
 
     assert!(
         matches!(&error, DriverError::Unreachable { address, .. } if address == "localhost:54329"),
@@ -100,7 +61,7 @@ async fn reports_a_closed_port_at_once() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn lists_the_schemas_of_the_database() {
-    let schema = schema_of(&shop()).await;
+    let schema = DB.schema(&DB.shop()).await;
 
     let labels: Vec<_> = schema.iter().map(|node| node.label.as_str()).collect();
     assert_eq!(labels, ["inventory", "public", "reporting"]);
@@ -109,7 +70,7 @@ async fn lists_the_schemas_of_the_database() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn lists_columns_with_their_type_and_keys() {
-    let schema = schema_of(&shop()).await;
+    let schema = DB.schema(&DB.shop()).await;
 
     let orders = child(&child(&schema, "public").children, "orders");
     let id = child(&orders.children, "id");
@@ -133,7 +94,7 @@ async fn lists_columns_with_their_type_and_keys() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn puts_views_and_functions_in_folders() {
-    let schema = schema_of(&shop()).await;
+    let schema = DB.schema(&DB.shop()).await;
 
     let views = child(&child(&schema, "reporting").children, "Views");
     let functions = child(&child(&schema, "public").children, "Functions");
@@ -149,7 +110,7 @@ async fn puts_views_and_functions_in_folders() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn quotes_awkward_names_in_node_ids() {
-    let schema = schema_of(&shop()).await;
+    let schema = DB.schema(&DB.shop()).await;
 
     let public = &child(&schema, "public").children;
     assert_eq!(
@@ -164,7 +125,7 @@ async fn quotes_awkward_names_in_node_ids() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn connects_as_the_read_only_user_to_another_database() {
-    let schema = schema_of(&config(54320, "dbrew_readonly", "playground")).await;
+    let schema = DB.schema(&DB.config("dbrew_readonly", "playground")).await;
 
     assert!(schema.iter().any(|node| node.label == "public"));
 }
@@ -180,7 +141,7 @@ async fn keeps_a_session_until_it_is_closed() {
         engine: Engine::Postgres,
         environment: None,
         ai_access: AiAccess::default(),
-        config: shop(),
+        config: DB.shop(),
     };
     sessions
         .open(&connection, &password("dbrew"), None)
@@ -197,51 +158,11 @@ async fn keeps_a_session_until_it_is_closed() {
     );
 }
 
-async fn driver_of(config: &ConnectionConfig) -> Arc<dyn Driver> {
-    connect(Engine::Postgres, config, &password("dbrew"), None)
-        .await
-        .unwrap()
-}
-
-fn rows(limit: u32) -> TableQuery {
-    TableQuery {
-        columns: None,
-        filter: String::new(),
-        sort: Vec::new(),
-        limit,
-        offset: 0,
-    }
-}
-
-async fn page_of(
-    config: &ConnectionConfig,
-    table: &str,
-    query: &TableQuery,
-) -> Result<TablePage, DriverError> {
-    let driver = driver_of(config).await;
-    let page = driver.table_page(table, query).await;
-    driver.close().await;
-    page
-}
-
-fn cells(page: &TablePage) -> Vec<Vec<Option<&str>>> {
-    page.rows
-        .iter()
-        .map(|row| row.values.iter().map(Option::as_deref).collect())
-        .collect()
-}
-
-fn texts(entries: &[(&str, Option<&str>)]) -> BTreeMap<String, Option<String>> {
-    entries
-        .iter()
-        .map(|(name, value)| ((*name).to_owned(), value.map(str::to_owned)))
-        .collect()
-}
-
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn loads_the_first_rows_of_a_table_in_key_order() {
-    let page = page_of(&shop(), "public.page_views", &rows(3))
+    let page = DB
+        .page(&DB.shop(), "public.page_views", &rows(3))
         .await
         .unwrap();
 
@@ -260,7 +181,8 @@ async fn loads_the_first_rows_of_a_table_in_key_order() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn describes_the_columns_of_a_table() {
-    let page = page_of(&shop(), "public.customers", &rows(1))
+    let page = DB
+        .page(&DB.shop(), "public.customers", &rows(1))
         .await
         .unwrap();
 
@@ -282,7 +204,8 @@ async fn describes_the_columns_of_a_table() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn treats_an_identity_that_is_generated_always_as_read_only() {
-    let page = page_of(&shop(), "public.all_types", &rows(1))
+    let page = DB
+        .page(&DB.shop(), "public.all_types", &rows(1))
         .await
         .unwrap();
 
@@ -293,7 +216,10 @@ async fn treats_an_identity_that_is_generated_always_as_read_only() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn marks_foreign_key_columns() {
-    let page = page_of(&shop(), "public.orders", &rows(1)).await.unwrap();
+    let page = DB
+        .page(&DB.shop(), "public.orders", &rows(1))
+        .await
+        .unwrap();
 
     let foreign: Vec<&str> = page
         .columns
@@ -317,7 +243,10 @@ async fn filters_sorts_and_reads_only_the_asked_columns() {
         ..rows(2)
     };
 
-    let page = page_of(&shop(), "public.customers", &query).await.unwrap();
+    let page = DB
+        .page(&DB.shop(), "public.customers", &query)
+        .await
+        .unwrap();
 
     assert_eq!(
         (cells(&page), page.rows[0].key.clone(), page.has_more),
@@ -335,7 +264,9 @@ async fn filters_sorts_and_reads_only_the_asked_columns() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn opens_a_table_with_an_awkward_name() {
-    let page = page_of(&shop(), "public.\"Weird Names\"", &rows(5)).await;
+    let page = DB
+        .page(&DB.shop(), "public.\"Weird Names\"", &rows(5))
+        .await;
 
     assert!(page.is_ok(), "{page:?}");
 }
@@ -348,7 +279,8 @@ async fn reports_a_filter_the_server_does_not_understand() {
         ..rows(5)
     };
 
-    let error = page_of(&shop(), "public.customers", &query)
+    let error = DB
+        .page(&DB.shop(), "public.customers", &query)
         .await
         .unwrap_err();
 
@@ -366,7 +298,8 @@ async fn refuses_a_filter_with_a_second_statement() {
         ..rows(5)
     };
 
-    let error = page_of(&shop(), "public.customers", &query)
+    let error = DB
+        .page(&DB.shop(), "public.customers", &query)
         .await
         .unwrap_err();
 
@@ -381,7 +314,8 @@ async fn a_filter_cannot_write() {
         ..rows(5)
     };
 
-    let error = page_of(&shop(), "public.customers", &query)
+    let error = DB
+        .page(&DB.shop(), "public.customers", &query)
         .await
         .unwrap_err();
 
@@ -394,7 +328,8 @@ async fn a_filter_cannot_write() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn reports_a_table_that_does_not_exist() {
-    let error = page_of(&shop(), "public.missing", &rows(5))
+    let error = DB
+        .page(&DB.shop(), "public.missing", &rows(5))
         .await
         .unwrap_err();
 
@@ -407,12 +342,13 @@ async fn reports_a_table_that_does_not_exist() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn says_why_rows_cannot_be_edited() {
-    let read_only = config(54320, "dbrew_readonly", "shop");
+    let read_only = DB.config("dbrew_readonly", "shop");
 
     let reasons = [
-        page_of(&shop(), "reporting.customer_revenue", &rows(1)).await,
-        page_of(&shop(), "public.audit_log", &rows(1)).await,
-        page_of(&read_only, "public.customers", &rows(1)).await,
+        DB.page(&DB.shop(), "reporting.customer_revenue", &rows(1))
+            .await,
+        DB.page(&DB.shop(), "public.audit_log", &rows(1)).await,
+        DB.page(&read_only, "public.customers", &rows(1)).await,
     ]
     .map(|page| page.unwrap().read_only);
 
@@ -429,7 +365,7 @@ async fn says_why_rows_cannot_be_edited() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn inserts_updates_and_deletes_a_row() {
-    let driver = driver_of(&shop()).await;
+    let driver = DB.driver(&DB.shop()).await;
     let table = "public.customers";
     let mine = |email: &str| TableQuery {
         columns: Some(vec!["full_name".to_owned(), "country".to_owned()]),
@@ -468,7 +404,7 @@ async fn inserts_updates_and_deletes_a_row() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn saves_nothing_when_one_change_fails() {
-    let driver = driver_of(&shop()).await;
+    let driver = DB.driver(&DB.shop()).await;
     let table = "public.customers";
     let first = TableQuery {
         columns: Some(vec!["full_name".to_owned()]),
@@ -499,7 +435,7 @@ async fn saves_nothing_when_one_change_fails() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn reports_a_value_the_column_does_not_take() {
-    let driver = driver_of(&shop()).await;
+    let driver = DB.driver(&DB.shop()).await;
     let change = RowChange::Update {
         key: vec!["1".to_owned()],
         values: texts(&[("country", Some("HUN"))]),
@@ -522,7 +458,10 @@ async fn reads_a_value_of_every_type_as_text() {
         ..rows(1)
     };
 
-    let page = page_of(&shop(), "public.all_types", &query).await.unwrap();
+    let page = DB
+        .page(&DB.shop(), "public.all_types", &query)
+        .await
+        .unwrap();
 
     let values = &page.rows[0].values;
     assert!(
@@ -531,25 +470,11 @@ async fn reads_a_value_of_every_type_as_text() {
     );
 }
 
-async fn run(sql: &str) -> Result<QueryResult, DriverError> {
-    let driver = driver_of(&shop()).await;
-    let result = driver.run_query("run", sql).await;
-    driver.close().await;
-    result
-}
-
-fn names(result: &QueryResult) -> Vec<&str> {
-    result
-        .columns
-        .iter()
-        .map(|column| column.name.as_str())
-        .collect()
-}
-
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn runs_a_query_and_returns_its_rows_as_text() {
-    let result = run("SELECT 1 AS one, NULL::text AS nothing, now()::date > '2020-01-01' AS late")
+    let result = DB
+        .run("SELECT 1 AS one, NULL::text AS nothing, now()::date > '2020-01-01' AS late")
         .await
         .unwrap();
 
@@ -566,7 +491,8 @@ async fn runs_a_query_and_returns_its_rows_as_text() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn names_the_type_of_every_query_column() {
-    let result = run("SELECT id, status, public_id, placed_at FROM orders LIMIT 1")
+    let result = DB
+        .run("SELECT id, status, public_id, placed_at FROM orders LIMIT 1")
         .await
         .unwrap();
 
@@ -589,7 +515,8 @@ async fn names_the_type_of_every_query_column() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn keeps_the_columns_of_a_query_without_rows() {
-    let result = run("SELECT id, email FROM customers WHERE false")
+    let result = DB
+        .run("SELECT id, email FROM customers WHERE false")
         .await
         .unwrap();
 
@@ -602,7 +529,7 @@ async fn keeps_the_columns_of_a_query_without_rows() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn keeps_columns_with_the_same_name_apart() {
-    let result = run("SELECT 1 AS id, 2 AS id").await.unwrap();
+    let result = DB.run("SELECT 1 AS id, 2 AS id").await.unwrap();
 
     assert_eq!(
         (names(&result), &result.rows),
@@ -616,11 +543,14 @@ async fn keeps_columns_with_the_same_name_apart() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn counts_the_rows_a_statement_changed() {
-    let result = run("CREATE TEMP TABLE scratch (n int); \
+    let result = DB
+        .run(
+            "CREATE TEMP TABLE scratch (n int); \
          INSERT INTO scratch VALUES (1), (2), (3); \
-         DELETE FROM scratch WHERE n > 1")
-    .await
-    .unwrap();
+         DELETE FROM scratch WHERE n > 1",
+        )
+        .await
+        .unwrap();
 
     assert_eq!((result.columns.len(), result.rows_affected), (0, 5));
 }
@@ -628,7 +558,8 @@ async fn counts_the_rows_a_statement_changed() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn returns_the_rows_of_the_last_statement_that_has_some() {
-    let result = run("SELECT 1 AS first; SELECT 2 AS second; SET search_path TO public")
+    let result = DB
+        .run("SELECT 1 AS first; SELECT 2 AS second; SET search_path TO public")
         .await
         .unwrap();
 
@@ -641,7 +572,7 @@ async fn returns_the_rows_of_the_last_statement_that_has_some() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn leaves_out_the_rows_over_the_limit() {
-    let result = run("SELECT generate_series(1, 10001)").await.unwrap();
+    let result = DB.run("SELECT generate_series(1, 10001)").await.unwrap();
 
     assert_eq!(
         (result.rows.len(), result.truncated),
@@ -652,7 +583,7 @@ async fn leaves_out_the_rows_over_the_limit() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn reports_sql_the_server_refuses() {
-    let error = run("SELECT * FROM nowhere").await.unwrap_err();
+    let error = DB.run("SELECT * FROM nowhere").await.unwrap_err();
 
     assert_eq!(error.to_string(), "relation \"nowhere\" does not exist");
 }
@@ -660,7 +591,7 @@ async fn reports_sql_the_server_refuses() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn changes_nothing_when_a_later_statement_fails() {
-    let driver = driver_of(&shop()).await;
+    let driver = DB.driver(&DB.shop()).await;
     let count = "SELECT count(*) FROM categories";
     let before = driver.run_query("run", count).await.unwrap();
 
@@ -676,7 +607,8 @@ async fn changes_nothing_when_a_later_statement_fails() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn refuses_sql_that_leaves_a_transaction_open() {
-    let error = run("BEGIN; CREATE TEMP TABLE scratch (n int)")
+    let error = DB
+        .run("BEGIN; CREATE TEMP TABLE scratch (n int)")
         .await
         .unwrap_err();
 
@@ -686,7 +618,7 @@ async fn refuses_sql_that_leaves_a_transaction_open() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn stops_a_running_query() {
-    let driver = driver_of(&shop()).await;
+    let driver = DB.driver(&DB.shop()).await;
     let running = tokio::spawn({
         let driver = Arc::clone(&driver);
         async move { driver.run_query("slow", "SELECT pg_sleep(30)").await }
@@ -706,7 +638,7 @@ async fn stops_a_running_query() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn leaves_a_run_that_ended_alone_when_asked_to_stop_it() {
-    let driver = driver_of(&shop()).await;
+    let driver = DB.driver(&DB.shop()).await;
     driver.run_query("done", "SELECT 1").await.unwrap();
 
     let stopped = driver.stop_query("done").await;
@@ -718,7 +650,7 @@ async fn leaves_a_run_that_ended_alone_when_asked_to_stop_it() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn keeps_a_setting_of_one_run_out_of_the_next() {
-    let driver = driver_of(&shop()).await;
+    let driver = DB.driver(&DB.shop()).await;
     driver
         .run_query("run", "SET statement_timeout TO '1234ms'")
         .await
@@ -737,17 +669,11 @@ async fn keeps_a_setting_of_one_run_out_of_the_next() {
     assert!(timeouts.iter().all(|value| value == "0"), "{timeouts:?}");
 }
 
-async fn read_only(sql: &str) -> Result<QueryResult, DriverError> {
-    let driver = driver_of(&shop()).await;
-    let result = driver.run_read_only("run", sql).await;
-    driver.close().await;
-    result
-}
-
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn a_read_only_run_returns_rows_as_text() {
-    let result = read_only("SELECT 1 AS one, NULL::text AS nothing")
+    let result = DB
+        .read_only("SELECT 1 AS one, NULL::text AS nothing")
         .await
         .unwrap();
 
@@ -773,7 +699,7 @@ async fn a_read_only_run_refuses_every_kind_of_write() {
     ];
 
     for sql in writes {
-        let error = read_only(sql).await.unwrap_err().to_string();
+        let error = DB.read_only(sql).await.unwrap_err().to_string();
 
         assert!(error.contains("read-only transaction"), "{sql}: {error}");
     }
@@ -782,7 +708,7 @@ async fn a_read_only_run_refuses_every_kind_of_write() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn a_read_only_run_cannot_end_its_transaction_and_then_write() {
-    let driver = driver_of(&shop()).await;
+    let driver = DB.driver(&DB.shop()).await;
     let count = "SELECT count(*) FROM categories";
     let before = driver.run_read_only("run", count).await.unwrap();
 
@@ -806,7 +732,7 @@ async fn a_read_only_run_cannot_end_its_transaction_and_then_write() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn a_read_only_run_cannot_turn_writes_on_inside_one_statement() {
-    let driver = driver_of(&shop()).await;
+    let driver = DB.driver(&DB.shop()).await;
     let count = "SELECT count(*) FROM tags";
     let before = driver.run_read_only("run", count).await.unwrap();
     let insert = "INSERT INTO tags (name) VALUES ('escaped')";
@@ -834,7 +760,7 @@ async fn a_read_only_run_cannot_turn_writes_on_inside_one_statement() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn a_read_only_run_leaves_nothing_behind_for_the_next_run() {
-    let driver = driver_of(&shop()).await;
+    let driver = DB.driver(&DB.shop()).await;
     driver
         .run_read_only("run", "SET default_transaction_read_only TO off")
         .await
@@ -854,7 +780,7 @@ async fn a_read_only_run_leaves_nothing_behind_for_the_next_run() {
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
 async fn lists_the_foreign_keys_with_the_table_they_point_to() {
-    let driver = driver_of(&shop()).await;
+    let driver = DB.driver(&DB.shop()).await;
 
     let keys = driver.foreign_keys().await.unwrap();
 

@@ -57,7 +57,8 @@ Rough order, not dates. Each milestone should end with a usable app.
 
 ## Later
 
-- MySQL, MariaDB, SQLite, Redis, themes.
+- MySQL: done, with everything PostgreSQL has (D-044).
+- MariaDB, SQLite, Redis, themes.
 - Apple and Windows code signing (D-042).
 - Opt-in remote crash reporting (D-P10).
 - End-to-end tests on Linux and Windows CI.

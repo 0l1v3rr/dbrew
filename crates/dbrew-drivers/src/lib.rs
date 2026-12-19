@@ -10,8 +10,10 @@ use dbrew_core::{
 
 use crate::tunnel::Tunnel;
 
+mod mysql;
 mod postgres;
 mod sessions;
+mod sql;
 mod tunnel;
 
 pub use sessions::Sessions;
@@ -193,7 +195,8 @@ async fn direct(
 ) -> Result<Arc<dyn Driver>, DriverError> {
     match engine {
         Engine::Postgres => Ok(Arc::new(postgres::connect(config, secrets).await?)),
-        Engine::Mysql | Engine::Mariadb | Engine::Sqlite | Engine::Redis => {
+        Engine::Mysql => Ok(Arc::new(mysql::connect(config, secrets).await?)),
+        Engine::Mariadb | Engine::Sqlite | Engine::Redis => {
             Err(DriverError::UnsupportedEngine(engine.spec().label))
         }
     }
@@ -269,9 +272,12 @@ mod tests {
     async fn opens_no_tunnel_for_an_engine_that_has_no_driver_yet() {
         let config = server(Some(tunnel(SshAuth::Agent)));
 
-        let error = connect_error(Engine::Mysql, config).await;
+        let error = connect_error(Engine::Mariadb, config).await;
 
-        assert_eq!(error.to_string(), "MySQL connections are not supported yet");
+        assert_eq!(
+            error.to_string(),
+            "MariaDB connections are not supported yet"
+        );
     }
 
     #[test]
@@ -290,9 +296,12 @@ mod tests {
 
     #[tokio::test]
     async fn names_the_engine_that_has_no_driver_yet() {
-        let error = connect_error(Engine::Mysql, server(None)).await;
+        let error = connect_error(Engine::Mariadb, server(None)).await;
 
-        assert_eq!(error.to_string(), "MySQL connections are not supported yet");
+        assert_eq!(
+            error.to_string(),
+            "MariaDB connections are not supported yet"
+        );
     }
 
     #[tokio::test]

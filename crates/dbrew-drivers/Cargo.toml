@@ -28,7 +28,7 @@ russh = { version = "0.66", default-features = false, features = [
   "key-encryption",
   "hash-sha1",
 ] }
-sqlx = { workspace = true, features = ["postgres", "derive", "tls-rustls-ring-webpki"] }
+sqlx = { workspace = true, features = ["postgres", "mysql", "derive", "tls-rustls-ring-webpki"] }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "rt", "sync", "time"] }
 

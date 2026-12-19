@@ -23,6 +23,7 @@ its own is the update check, which you can turn off.
 
 ## Features
 
+- **Engines:** PostgreSQL and MySQL. MariaDB, SQLite and Redis are coming.
 - **Connections:** grouped by project and environment (dev, test, prod) with icons and colors,
   SSH tunnels, passwords in the OS keychain. Production is always marked in red.
 - **Schema tree:** schemas, tables, views, functions and columns with their types and keys.
@@ -133,7 +134,7 @@ pnpm db:up      # optional: seeded PostgreSQL, MySQL, MariaDB, Redis (Docker) an
 apps/desktop/          Tauri app: React UI (src/) and the Rust shell (src-tauri/)
 crates/dbrew-core/     Engine-agnostic domain logic in Rust, no Tauri dependency
 crates/dbrew-store/    Local SQLite store for app data, keychain, migrations
-crates/dbrew-drivers/  Database drivers behind one trait (PostgreSQL first)
+crates/dbrew-drivers/  Database drivers behind one trait (PostgreSQL, MySQL)
 crates/dbrew-mcp/      The MCP server inside the app
 assets/brand/          Logo, app icon and brand pack
 docker/seed/           Seed data for the test databases in compose.yaml

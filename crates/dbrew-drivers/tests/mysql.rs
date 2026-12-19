@@ -1,0 +1,801 @@
+//! Runs against the seeded MySQL from `pnpm db:up`: `pnpm test:db`.
+
+use std::sync::Arc;
+
+use dbrew_core::{
+    ColumnKey, DataKind, Engine, QueryResult, ReadOnlyReason, RowChange, SchemaNodeKind,
+    TableQuery, TableSort,
+};
+use dbrew_drivers::{DriverError, test};
+
+mod common;
+
+use common::{Server, cells, child, labels, names, password, rows, texts};
+
+const DB: Server = Server {
+    engine: Engine::Mysql,
+    port: 33061,
+};
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn reports_the_server_version_when_the_test_succeeds() {
+    let result = test(Engine::Mysql, &DB.shop(), &password("dbrew"), None)
+        .await
+        .unwrap();
+
+    assert!(result.server.starts_with("MySQL 8.4"), "{result:?}");
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn reports_a_wrong_password_with_the_message_of_the_server() {
+    let error = DB.test_error(&DB.shop(), "wrong").await.to_string();
+
+    assert!(
+        error.starts_with("Access denied for user 'dbrew'@"),
+        "{error}"
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn reports_an_unknown_database() {
+    let error = DB.test_error(&DB.config("dbrew", "missing"), "dbrew").await;
+
+    assert_eq!(
+        error.to_string(),
+        "Access denied for user 'dbrew'@'%' to database 'missing'"
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn reports_a_closed_port_at_once() {
+    let closed = Server { port: 33069, ..DB };
+    let error = closed.test_error(&closed.shop(), "dbrew").await;
+
+    assert!(
+        matches!(&error, DriverError::Unreachable { address, .. } if address == "localhost:33069"),
+        "{error:?}"
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn lists_only_the_database_of_the_connection() {
+    let schema = DB.schema(&DB.shop()).await;
+
+    assert_eq!(labels(&schema), ["shop"]);
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn lists_every_database_the_user_sees_without_one() {
+    let schema = DB.schema(&DB.config("dbrew", "")).await;
+
+    assert_eq!(labels(&schema), ["playground", "reporting", "shop"]);
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn lists_columns_with_their_type_and_keys() {
+    let schema = DB.schema(&DB.shop()).await;
+
+    let orders = child(&child(&schema, "shop").children, "orders");
+    let id = child(&orders.children, "id");
+    let customer = child(&orders.children, "customer_id");
+    let status = child(&orders.children, "status");
+    assert_eq!(
+        (
+            id.kind,
+            customer.kind,
+            customer.id.as_str(),
+            status.detail.as_deref()
+        ),
+        (
+            SchemaNodeKind::Column {
+                data: DataKind::Number,
+                key: Some(ColumnKey::Primary)
+            },
+            SchemaNodeKind::Column {
+                data: DataKind::Number,
+                key: Some(ColumnKey::Foreign)
+            },
+            "`shop`.`orders`.`customer_id`",
+            Some("enum('pending','paid','shipped','cancelled')")
+        )
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn puts_views_in_a_folder() {
+    let schema = DB.schema(&DB.config("dbrew", "reporting")).await;
+
+    let views = child(&child(&schema, "reporting").children, "Views");
+    assert_eq!(
+        labels(&views.children),
+        ["customer_revenue", "monthly_sales"]
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn quotes_awkward_names_in_node_ids() {
+    let schema = DB.schema(&DB.shop()).await;
+
+    let shop = &child(&schema, "shop").children;
+    let weird = child(shop, "Weird Names");
+    assert_eq!(
+        (
+            weird.id.as_str(),
+            child(&weird.children, "back`tick").id.as_str(),
+            child(shop, "order").id.as_str()
+        ),
+        (
+            "`shop`.`Weird Names`",
+            "`shop`.`Weird Names`.`back``tick`",
+            "`shop`.`order`"
+        )
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn lists_the_foreign_keys_with_the_table_they_point_to() {
+    let driver = DB.driver(&DB.shop()).await;
+
+    let keys = driver.foreign_keys().await.unwrap();
+
+    driver.close().await;
+    let key = keys
+        .iter()
+        .find(|key| key.table == "`shop`.`product_tags`")
+        .unwrap();
+    assert_eq!(
+        (
+            key.columns.as_slice(),
+            key.references.as_str(),
+            key.referenced_columns.as_slice()
+        ),
+        (
+            ["product_id".to_owned()].as_slice(),
+            "`shop`.`products`",
+            ["id".to_owned()].as_slice()
+        )
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn loads_the_first_rows_of_a_table_in_key_order() {
+    let page = DB
+        .page(&DB.shop(), "`shop`.`page_views`", &rows(3))
+        .await
+        .unwrap();
+
+    let keys: Vec<_> = page.rows.iter().map(|row| row.key.join(",")).collect();
+    assert_eq!(
+        (
+            keys,
+            page.has_more,
+            page.estimated_rows.is_some(),
+            page.read_only
+        ),
+        (
+            vec!["1".to_owned(), "2".to_owned(), "3".to_owned()],
+            true,
+            true,
+            None
+        )
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn describes_the_columns_of_a_table() {
+    let page = DB
+        .page(&DB.shop(), "`shop`.`customers`", &rows(1))
+        .await
+        .unwrap();
+
+    let id = &page.columns[0];
+    let country = &page.columns[3];
+    let opt_in = &page.columns[4];
+    assert_eq!(
+        (
+            id.name.as_str(),
+            id.primary_key,
+            id.has_default,
+            id.kind,
+            country.data_type.as_str(),
+            country.nullable,
+            opt_in.kind
+        ),
+        (
+            "id",
+            true,
+            true,
+            DataKind::Number,
+            "char(2)",
+            true,
+            DataKind::Bool
+        )
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn treats_generated_columns_as_read_only() {
+    let page = DB
+        .page(&DB.shop(), "`shop`.`all_types`", &rows(1))
+        .await
+        .unwrap();
+
+    let generated: Vec<&str> = page
+        .columns
+        .iter()
+        .filter(|column| column.generated)
+        .map(|column| column.name.as_str())
+        .collect();
+    assert_eq!(generated, ["c_generated_virtual", "c_generated_stored"]);
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn marks_foreign_key_columns() {
+    let page = DB
+        .page(&DB.shop(), "`shop`.`orders`", &rows(1))
+        .await
+        .unwrap();
+
+    let foreign: Vec<&str> = page
+        .columns
+        .iter()
+        .filter(|column| column.foreign_key)
+        .map(|column| column.name.as_str())
+        .collect();
+    assert_eq!(foreign, ["customer_id"]);
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn filters_sorts_and_reads_only_the_asked_columns() {
+    let query = TableQuery {
+        columns: Some(vec!["email".to_owned()]),
+        filter: "id <= 3 AND email LIKE 'customer%'".to_owned(),
+        sort: vec![TableSort {
+            column: "id".to_owned(),
+            descending: true,
+        }],
+        ..rows(2)
+    };
+
+    let page = DB
+        .page(&DB.shop(), "`shop`.`customers`", &query)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        (cells(&page), page.rows[0].key.clone(), page.has_more),
+        (
+            vec![
+                vec![Some("customer3@example.com")],
+                vec![Some("customer2@example.com")]
+            ],
+            vec!["3".to_owned()],
+            true
+        )
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn opens_a_table_with_an_awkward_name() {
+    let page = DB.page(&DB.shop(), "`shop`.`Weird Names`", &rows(5)).await;
+
+    assert!(page.is_ok(), "{page:?}");
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn reports_a_filter_the_server_does_not_understand() {
+    let query = TableQuery {
+        filter: "no_such_column = 1".to_owned(),
+        ..rows(5)
+    };
+
+    let error = DB
+        .page(&DB.shop(), "`shop`.`customers`", &query)
+        .await
+        .unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "Unknown column 'no_such_column' in 'where clause'"
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn refuses_a_filter_with_a_second_statement() {
+    let query = TableQuery {
+        filter: "id = 1; DELETE FROM customers".to_owned(),
+        ..rows(5)
+    };
+
+    let error = DB
+        .page(&DB.shop(), "`shop`.`customers`", &query)
+        .await
+        .unwrap_err();
+
+    assert!(matches!(error, DriverError::InvalidFilter(_)), "{error:?}");
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn reports_a_table_that_does_not_exist() {
+    let missing = [
+        "`shop`.`missing`",
+        "shop.customers",
+        "`shop`.`customers`.`id`",
+    ];
+
+    for table in missing {
+        let error = DB.page(&DB.shop(), table, &rows(5)).await.unwrap_err();
+
+        assert_eq!(error, DriverError::UnknownTable(table.to_owned()));
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn says_why_rows_cannot_be_edited() {
+    let read_only = DB.config("dbrew_readonly", "shop");
+
+    let reasons = [
+        DB.page(&DB.shop(), "`reporting`.`customer_revenue`", &rows(1))
+            .await,
+        DB.page(&DB.shop(), "`shop`.`audit_log`", &rows(1)).await,
+        DB.page(&read_only, "`shop`.`customers`", &rows(1)).await,
+    ]
+    .map(|page| page.unwrap().read_only);
+
+    assert_eq!(
+        reasons,
+        [
+            Some(ReadOnlyReason::View),
+            Some(ReadOnlyReason::NoPrimaryKey),
+            Some(ReadOnlyReason::NoPermission)
+        ]
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn inserts_updates_and_deletes_a_row() {
+    let driver = DB.driver(&DB.shop()).await;
+    let table = "`shop`.`customers`";
+    let mine = |email: &str| TableQuery {
+        columns: Some(vec!["full_name".to_owned(), "country".to_owned()]),
+        filter: format!("email = '{email}'"),
+        ..rows(5)
+    };
+    let email = "driver-test@example.com";
+
+    let insert = RowChange::Insert {
+        values: texts(&[("email", Some(email)), ("full_name", Some("O'Brien"))]),
+    };
+    driver.apply_changes(table, &[insert]).await.unwrap();
+    let inserted = driver.table_page(table, &mine(email)).await.unwrap();
+    let key = inserted.rows[0].key.clone();
+    let update = RowChange::Update {
+        key: key.clone(),
+        values: texts(&[("full_name", Some("Updated")), ("country", Some("HU"))]),
+    };
+    driver
+        .apply_changes(table, std::slice::from_ref(&update))
+        .await
+        .unwrap();
+    let unchanged = driver.apply_changes(table, &[update]).await;
+    let updated = driver.table_page(table, &mine(email)).await.unwrap();
+    let delete = RowChange::Delete { key };
+    driver.apply_changes(table, &[delete]).await.unwrap();
+    let deleted = driver.table_page(table, &mine(email)).await.unwrap();
+    driver.close().await;
+
+    assert_eq!(
+        (
+            cells(&inserted),
+            unchanged,
+            cells(&updated),
+            deleted.rows.len()
+        ),
+        (
+            vec![vec![Some("O'Brien"), None]],
+            Ok(()),
+            vec![vec![Some("Updated"), Some("HU")]],
+            0
+        )
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn saves_nothing_when_one_change_fails() {
+    let driver = DB.driver(&DB.shop()).await;
+    let table = "`shop`.`customers`";
+    let first = TableQuery {
+        columns: Some(vec!["full_name".to_owned()]),
+        filter: "id = 1".to_owned(),
+        ..rows(1)
+    };
+    let before = driver.table_page(table, &first).await.unwrap();
+
+    let changes = [
+        RowChange::Update {
+            key: vec!["1".to_owned()],
+            values: texts(&[("full_name", Some("Should Not Stay"))]),
+        },
+        RowChange::Delete {
+            key: vec!["-1".to_owned()],
+        },
+    ];
+    let error = driver.apply_changes(table, &changes).await.unwrap_err();
+    let after = driver.table_page(table, &first).await.unwrap();
+    driver.close().await;
+
+    assert_eq!(
+        (error, cells(&after)),
+        (DriverError::RowNotFound, cells(&before))
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn reports_a_value_the_column_does_not_take() {
+    let driver = DB.driver(&DB.shop()).await;
+    let change = RowChange::Update {
+        key: vec!["1".to_owned()],
+        values: texts(&[("country", Some("HUN"))]),
+    };
+
+    let error = driver
+        .apply_changes("`shop`.`customers`", &[change])
+        .await
+        .unwrap_err();
+    driver.close().await;
+
+    assert_eq!(
+        error.to_string(),
+        "Data too long for column 'country' at row 1"
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn reads_a_value_of_every_type_as_text() {
+    let query = TableQuery {
+        filter: "label = 'typical'".to_owned(),
+        ..rows(1)
+    };
+
+    let page = DB
+        .page(&DB.shop(), "`shop`.`all_types`", &query)
+        .await
+        .unwrap();
+
+    let value = |name: &str| {
+        let index = page
+            .columns
+            .iter()
+            .position(|column| column.name == name)
+            .unwrap();
+        page.rows[0].values[index].as_deref()
+    };
+    assert_eq!(
+        (
+            page.rows[0].values.iter().all(Option::is_some),
+            value("c_binary"),
+            value("c_bit"),
+            value("c_point"),
+            value("c_latin1"),
+            value("c_boolean")
+        ),
+        (
+            true,
+            Some("0xDEADBEEF"),
+            Some("10101010"),
+            Some("POINT(1.5 2.5)"),
+            Some("Café"),
+            Some("1")
+        )
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn writes_back_every_value_it_reads() {
+    let driver = DB.driver(&DB.shop()).await;
+    let table = "`shop`.`all_types`";
+    let typical = TableQuery {
+        filter: "label = 'typical'".to_owned(),
+        ..rows(1)
+    };
+    let before = driver.table_page(table, &typical).await.unwrap();
+
+    let writable = before
+        .columns
+        .iter()
+        .zip(&before.rows[0].values)
+        .filter(|(column, _)| !column.generated && !column.primary_key)
+        .map(|(column, value)| (column.name.clone(), value.clone()))
+        .collect();
+    let update = RowChange::Update {
+        key: before.rows[0].key.clone(),
+        values: writable,
+    };
+    let saved = driver.apply_changes(table, &[update]).await;
+    let after = driver.table_page(table, &typical).await.unwrap();
+    driver.close().await;
+
+    assert_eq!((saved, cells(&after)), (Ok(()), cells(&before)));
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn runs_a_query_and_returns_its_rows_as_text() {
+    let result = DB
+        .run("SELECT 1 AS one, NULL AS nothing, 'a' || 'b' AS either, 0xCAFE AS bytes")
+        .await
+        .unwrap();
+
+    assert_eq!(
+        (names(&result), &result.rows, result.truncated),
+        (
+            vec!["one", "nothing", "either", "bytes"],
+            &vec![vec![
+                Some("1".to_owned()),
+                None,
+                Some("0".to_owned()),
+                Some("0xCAFE".to_owned())
+            ]],
+            false
+        )
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn names_the_type_of_every_query_column() {
+    let result = DB
+        .run(
+            "SELECT id, status, placed_at, note FROM orders LIMIT 1; \
+         SELECT c_boolean, c_json, c_varbinary, c_case_sensitive FROM all_types LIMIT 1",
+        )
+        .await
+        .unwrap();
+
+    let types: Vec<_> = result
+        .columns
+        .iter()
+        .map(|column| (column.data_type.as_str(), column.kind))
+        .collect();
+    assert_eq!(
+        types,
+        [
+            ("boolean", DataKind::Bool),
+            ("json", DataKind::Json),
+            ("varbinary", DataKind::Other),
+            ("varchar", DataKind::Text),
+        ]
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn keeps_the_columns_of_a_query_without_rows() {
+    let result = DB
+        .run("SELECT id, email FROM customers WHERE false")
+        .await
+        .unwrap();
+
+    assert_eq!(
+        (names(&result), result.rows.len()),
+        (vec!["id", "email"], 0)
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn counts_the_rows_a_statement_changed() {
+    let result = DB
+        .run(
+            "CREATE TEMPORARY TABLE scratch (n int); \
+         INSERT INTO scratch VALUES (1), (2), (3); \
+         DELETE FROM scratch WHERE n > 1",
+        )
+        .await
+        .unwrap();
+
+    assert_eq!((result.columns.len(), result.rows_affected), (0, 5));
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn returns_the_rows_of_the_last_statement_that_has_some() {
+    let result = DB
+        .run("SELECT 1 AS first; SELECT 2 AS second; SET @x = 1")
+        .await
+        .unwrap();
+
+    assert_eq!(
+        (names(&result), &result.rows),
+        (vec!["second"], &vec![vec![Some("2".to_owned())]])
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn leaves_out_the_rows_over_the_limit() {
+    let result = DB
+        .run("SELECT id FROM page_views LIMIT 10001")
+        .await
+        .unwrap();
+
+    assert_eq!(
+        (result.rows.len(), result.truncated),
+        (QueryResult::MAX_ROWS, true)
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn reports_sql_the_server_refuses() {
+    let error = DB.run("SELECT * FROM nowhere").await.unwrap_err();
+
+    assert_eq!(error.to_string(), "Table 'shop.nowhere' doesn't exist");
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn refuses_sql_that_leaves_a_transaction_open() {
+    let driver = DB.driver(&DB.shop()).await;
+    let count = "SELECT count(*) FROM tags";
+    let before = driver.run_query("run", count).await.unwrap();
+
+    let error = driver
+        .run_query("run", "BEGIN; INSERT INTO tags (name) VALUES ('left open')")
+        .await
+        .unwrap_err();
+
+    let after = driver.run_query("run", count).await.unwrap();
+    driver.close().await;
+    assert_eq!(
+        (error, after.rows),
+        (DriverError::OpenTransaction, before.rows)
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn stops_a_running_query() {
+    let driver = DB.driver(&DB.shop()).await;
+    let running = tokio::spawn({
+        let driver = Arc::clone(&driver);
+        async move { driver.run_query("slow", "SELECT SLEEP(30) AS slept").await }
+    });
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+
+    driver.stop_query("slow").await.unwrap();
+
+    let result = tokio::time::timeout(std::time::Duration::from_secs(5), running)
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    driver.close().await;
+    assert_eq!(result.rows, vec![vec![Some("1".to_owned())]]);
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn keeps_a_setting_of_one_run_out_of_the_next() {
+    let driver = DB.driver(&DB.shop()).await;
+    driver
+        .run_query("run", "SET SESSION sql_mode = 'ANSI'")
+        .await
+        .unwrap();
+
+    let mut modes = Vec::new();
+    for _ in 0..5 {
+        let result = driver
+            .run_query("run", "SELECT @@SESSION.sql_mode")
+            .await
+            .unwrap();
+        modes.extend(result.rows.into_iter().flatten().flatten());
+    }
+    driver.close().await;
+
+    assert!(modes.iter().all(|mode| !mode.contains("ANSI")), "{modes:?}");
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn a_read_only_run_returns_rows_as_text() {
+    let result = DB
+        .read_only("SELECT 1 AS one, NULL AS nothing;")
+        .await
+        .unwrap();
+
+    assert_eq!(
+        (names(&result), &result.rows),
+        (
+            vec!["one", "nothing"],
+            &vec![vec![Some("1".to_owned()), None]]
+        )
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn a_read_only_run_refuses_every_kind_of_write() {
+    let writes = [
+        "DELETE FROM categories",
+        "UPDATE categories SET name = name",
+        "INSERT INTO tags (name) VALUES ('nope')",
+        "CREATE TABLE nope (n int)",
+        "TRUNCATE tags",
+    ];
+
+    for sql in writes {
+        let error = DB.read_only(sql).await.unwrap_err().to_string();
+
+        assert!(error.contains("READ ONLY transaction"), "{sql}: {error}");
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn a_read_only_run_cannot_end_its_transaction_and_then_write() {
+    let driver = DB.driver(&DB.shop()).await;
+    let count = "SELECT count(*) FROM categories";
+    let before = driver.run_read_only("run", count).await.unwrap();
+
+    let escapes = [
+        "COMMIT; DELETE FROM categories",
+        "ROLLBACK; DELETE FROM categories",
+        "SET SESSION TRANSACTION READ WRITE; DELETE FROM categories",
+        "SELECT 1; DELETE FROM categories",
+    ];
+    for sql in escapes {
+        let error = driver.run_read_only("run", sql).await.unwrap_err();
+
+        assert_eq!(error, DriverError::SeveralStatements, "{sql}");
+    }
+
+    let after = driver.run_read_only("run", count).await.unwrap();
+    driver.close().await;
+    assert_eq!(after.rows, before.rows);
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn a_read_only_run_leaves_nothing_behind_for_the_next_run() {
+    let driver = DB.driver(&DB.shop()).await;
+    driver
+        .run_read_only("run", "SET SESSION TRANSACTION READ WRITE")
+        .await
+        .unwrap();
+    driver.run_read_only("run", "COMMIT").await.unwrap();
+
+    let error = driver
+        .run_read_only("run", "DELETE FROM categories")
+        .await
+        .unwrap_err()
+        .to_string();
+
+    driver.close().await;
+    assert!(error.contains("READ ONLY transaction"), "{error}");
+}

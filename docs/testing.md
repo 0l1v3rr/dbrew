@@ -14,7 +14,8 @@ does, not how it does it.
 
 `pnpm test` runs Vitest and `cargo test --workspace`. Database tests are `#[ignore]`d there, so
 `pnpm check` needs no Docker; run `pnpm test:db` whenever you touch a driver or the SSH tunnel
-(`tests/ssh.rs` goes through the `bastion` container to the seeded PostgreSQL) or the MCP server.
+(`tests/ssh.rs` goes through the `bastion` container to the seeded PostgreSQL and MySQL) or the
+MCP server.
 `crates/dbrew-mcp/tests/server.rs` starts the real HTTP server on a free port and talks to it
 with the `rmcp` client, as an AI client would: the tests of the token, the `Origin` check and the
 tool list always run, the ones that reach a database are `#[ignore]`d.
@@ -50,8 +51,8 @@ tool list always run, the ones that reach a database are `#[ignore]`d.
   `clipboard-text.ts`), its hook and its bottom bar. The grid itself draws on a canvas, which
   jsdom does not have: check it in the running app.
 - MCP permission checks: a forbidden action must be refused, by the access check (`tools.rs`
-  tests) and by the database (`run_read_only` in `tests/postgres.rs`: every kind of write, and a
-  write after `COMMIT`).
+  tests) and by the database (`run_read_only` in `tests/postgres.rs` and `tests/mysql.rs`: every
+  kind of write, and a write after `COMMIT`).
 - Anything that touches secrets: they must never appear in logs, errors or MCP output.
 
 ## Test Databases

@@ -185,6 +185,17 @@ Takeaways for the form model:
   `offline` feature), a type that is not built in is named `?` (look the oid up in `pg_type`),
   the command tag (`CREATE TABLE`) and the transaction status are not public, and there is no
   row limit or cancel: dropping the stream makes the next use of the connection read the rest.
+- MySQL (2026-12-19): `MySqlConnectOptions::new()` turns on `PIPES_AS_CONCAT` and sets the session
+  time zone to UTC; a client turns both off (`pipes_as_concat(false)`, `timezone(None)`).
+  `found_rows` is on by default, so `rows_affected` of an update counts matched rows.
+  `query()` is always a prepared statement (one statement only), even without binds; `raw_sql()`
+  is the text protocol with several statements. Binary values come back raw: read them with
+  `try_get_unchecked::<Option<&[u8]>>`. A `_bin` collation sets the binary flag, so sqlx names a
+  `utf8mb4_bin` VARCHAR `VARBINARY`; `<str as Type<MySql>>::compatible` tells text from binary.
+  The transaction status is not public (`in_transaction` is `pub(crate)`).
+- MySQL itself: EXPLAIN of a write fails in a read-only transaction even for a user who may
+  write. `information_schema` caches `TABLE_ROWS` for a day (`information_schema_stats_expiry`),
+  and InnoDB statistics of a table filled right after `CREATE` can stay 0 until `ANALYZE TABLE`.
 
 ## russh Notes (2026-12-17)
 

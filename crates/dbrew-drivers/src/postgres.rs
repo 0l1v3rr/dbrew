@@ -1,16 +1,14 @@
-use std::collections::HashMap;
-
 use async_trait::async_trait;
 use dbrew_core::{
     ColumnKey, ConnectionConfig, ConnectionSecrets, DataKind, Endpoint, ForeignKey, QueryResult,
-    RowChange, SchemaNode, SchemaNodeKind, ServerEndpoint, TablePage, TableQuery,
+    RowChange, SchemaNode, SchemaNodeKind, TablePage, TableQuery,
 };
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions, PgSslMode};
 use sqlx::{ConnectOptions, Connection, PgPool};
 
+use crate::sql::{self, Catalog, Dialect, Escapes, connect_error};
 use crate::{CONNECT_TIMEOUT, Driver, DriverError};
 
-mod condition;
 mod query;
 mod table;
 
@@ -135,7 +133,7 @@ struct FunctionRow {
 
 pub(crate) struct Postgres {
     pool: PgPool,
-    runs: query::Runs,
+    runs: sql::Runs<i32>,
 }
 
 pub(crate) async fn connect(
@@ -176,27 +174,8 @@ pub(crate) async fn connect(
         .connect_lazy_with(options);
     Ok(Postgres {
         pool,
-        runs: query::Runs::default(),
+        runs: sql::Runs::default(),
     })
-}
-
-fn connect_error(error: sqlx::Error, server: &ServerEndpoint) -> DriverError {
-    match error {
-        sqlx::Error::Io(source) => DriverError::Unreachable {
-            address: format!("{}:{}", server.host, server.port),
-            reason: source.to_string(),
-        },
-        other => other.into(),
-    }
-}
-
-impl From<sqlx::Error> for DriverError {
-    fn from(error: sqlx::Error) -> Self {
-        match error {
-            sqlx::Error::Database(error) => DriverError::Database(error.message().to_owned()),
-            other => DriverError::Database(other.to_string()),
-        }
-    }
 }
 
 #[async_trait]
@@ -210,11 +189,16 @@ impl Driver for Postgres {
     }
 
     async fn schema(&self) -> Result<Vec<SchemaNode>, DriverError> {
-        let schemas = sqlx::query_as(SCHEMAS).fetch_all(&self.pool).await?;
-        let relations = sqlx::query_as(RELATIONS).fetch_all(&self.pool).await?;
-        let columns = sqlx::query_as(COLUMNS).fetch_all(&self.pool).await?;
-        let functions = sqlx::query_as(FUNCTIONS).fetch_all(&self.pool).await?;
-        Ok(tree(schemas, relations, columns, functions))
+        let schemas: Vec<SchemaRow> = sqlx::query_as(SCHEMAS).fetch_all(&self.pool).await?;
+        let relations: Vec<RelationRow> = sqlx::query_as(RELATIONS).fetch_all(&self.pool).await?;
+        let columns: Vec<ColumnRow> = sqlx::query_as(COLUMNS).fetch_all(&self.pool).await?;
+        let functions: Vec<FunctionRow> = sqlx::query_as(FUNCTIONS).fetch_all(&self.pool).await?;
+        Ok(sql::tree(Catalog {
+            schemas: schemas.into_iter().map(schema).collect(),
+            relations: relations.into_iter().map(relation).collect(),
+            columns: columns.into_iter().map(column).collect(),
+            functions: functions.into_iter().map(function).collect(),
+        }))
     }
 
     async fn foreign_keys(&self) -> Result<Vec<ForeignKey>, DriverError> {
@@ -255,6 +239,14 @@ impl Driver for Postgres {
     }
 }
 
+pub(crate) const DIALECT: Dialect = Dialect {
+    placeholder: |position| format!("${position}"),
+    default_row: "DEFAULT VALUES",
+    quotes: &[('\'', Escapes::AfterE), ('"', Escapes::Never)],
+    dollar_quotes: true,
+    hash_comments: false,
+};
+
 fn data_kind(category: &str, type_name: &str) -> DataKind {
     match (category, type_name) {
         (_, "json" | "jsonb") => DataKind::Json,
@@ -266,7 +258,7 @@ fn data_kind(category: &str, type_name: &str) -> DataKind {
     }
 }
 
-fn column(row: ColumnRow) -> SchemaNode {
+fn column(row: ColumnRow) -> (String, SchemaNode) {
     let key = if row.primary_key {
         Some(ColumnKey::Primary)
     } else if row.foreign_key {
@@ -274,7 +266,7 @@ fn column(row: ColumnRow) -> SchemaNode {
     } else {
         None
     };
-    SchemaNode {
+    let node = SchemaNode {
         id: format!("{}.{}", row.relation_id, row.ident),
         label: row.name,
         kind: SchemaNodeKind::Column {
@@ -283,7 +275,8 @@ fn column(row: ColumnRow) -> SchemaNode {
         },
         detail: Some(row.data_type),
         children: Vec::new(),
-    }
+    };
+    (row.relation_id, node)
 }
 
 fn relation_detail(row: &RelationRow) -> Option<&'static str> {
@@ -296,99 +289,50 @@ fn relation_detail(row: &RelationRow) -> Option<&'static str> {
     }
 }
 
-fn folder(
-    schema_id: &str,
-    slug: &str,
-    label: &str,
-    children: Vec<SchemaNode>,
-) -> Option<SchemaNode> {
-    if children.is_empty() {
-        return None;
-    }
-    Some(SchemaNode {
-        id: format!("{schema_id}/{slug}"),
-        label: label.to_owned(),
-        kind: SchemaNodeKind::Folder,
-        detail: None,
-        children,
-    })
+fn relation(row: RelationRow) -> (String, SchemaNode) {
+    let node = SchemaNode {
+        id: format!("{}.{}", row.schema_id, row.ident),
+        detail: relation_detail(&row).map(str::to_owned),
+        kind: if matches!(row.kind.as_str(), "v" | "m") {
+            SchemaNodeKind::View
+        } else {
+            SchemaNodeKind::Table
+        },
+        label: row.name,
+        children: Vec::new(),
+    };
+    (row.schema_id, node)
 }
 
-/// Schemas hold their tables, then a Views and a Functions folder when there is something in them.
-fn tree(
-    schemas: Vec<SchemaRow>,
-    relations: Vec<RelationRow>,
-    columns: Vec<ColumnRow>,
-    functions: Vec<FunctionRow>,
-) -> Vec<SchemaNode> {
-    let mut columns_of: HashMap<String, Vec<SchemaNode>> = HashMap::new();
-    for row in columns {
-        columns_of
-            .entry(row.relation_id.clone())
-            .or_default()
-            .push(column(row));
-    }
+fn function(row: FunctionRow) -> (String, SchemaNode) {
+    let node = SchemaNode {
+        id: row.id,
+        label: row.name,
+        kind: SchemaNodeKind::Function,
+        detail: row.result,
+        children: Vec::new(),
+    };
+    (row.schema_id, node)
+}
 
-    let mut tables_of: HashMap<String, Vec<SchemaNode>> = HashMap::new();
-    let mut views_of: HashMap<String, Vec<SchemaNode>> = HashMap::new();
-    for row in relations {
-        let id = format!("{}.{}", row.schema_id, row.ident);
-        let view = matches!(row.kind.as_str(), "v" | "m");
-        let node = SchemaNode {
-            children: columns_of.remove(&id).unwrap_or_default(),
-            id,
-            detail: relation_detail(&row).map(str::to_owned),
-            label: row.name,
-            kind: if view {
-                SchemaNodeKind::View
-            } else {
-                SchemaNodeKind::Table
-            },
-        };
-        let group = if view { &mut views_of } else { &mut tables_of };
-        group.entry(row.schema_id).or_default().push(node);
+fn schema(row: SchemaRow) -> SchemaNode {
+    SchemaNode {
+        id: row.id,
+        label: row.name,
+        kind: SchemaNodeKind::Schema,
+        detail: None,
+        children: Vec::new(),
     }
-
-    let mut functions_of: HashMap<String, Vec<SchemaNode>> = HashMap::new();
-    for row in functions {
-        functions_of
-            .entry(row.schema_id)
-            .or_default()
-            .push(SchemaNode {
-                id: row.id,
-                label: row.name,
-                kind: SchemaNodeKind::Function,
-                detail: row.result,
-                children: Vec::new(),
-            });
-    }
-
-    schemas
-        .into_iter()
-        .map(|schema| {
-            let mut children = tables_of.remove(&schema.id).unwrap_or_default();
-            let views = views_of.remove(&schema.id).unwrap_or_default();
-            let functions = functions_of.remove(&schema.id).unwrap_or_default();
-            children.extend(folder(&schema.id, "views", "Views", views));
-            children.extend(folder(&schema.id, "functions", "Functions", functions));
-            SchemaNode {
-                id: schema.id,
-                label: schema.name,
-                kind: SchemaNodeKind::Schema,
-                detail: None,
-                children,
-            }
-        })
-        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sql::filter_cases;
 
-    fn relation(schema: &str, name: &str, kind: &str) -> RelationRow {
+    fn relation_row(name: &str, kind: &str) -> RelationRow {
         RelationRow {
-            schema_id: schema.to_owned(),
+            schema_id: "public".to_owned(),
             ident: name.to_owned(),
             name: name.to_owned(),
             kind: kind.to_owned(),
@@ -396,28 +340,17 @@ mod tests {
         }
     }
 
-    fn column_row(relation: &str, name: &str, primary_key: bool, foreign_key: bool) -> ColumnRow {
+    fn column_row(primary_key: bool, foreign_key: bool) -> ColumnRow {
         ColumnRow {
-            relation_id: relation.to_owned(),
-            ident: name.to_owned(),
-            name: name.to_owned(),
+            relation_id: "public.orders".to_owned(),
+            ident: "\"Id\"".to_owned(),
+            name: "Id".to_owned(),
             data_type: "bigint".to_owned(),
             category: "N".to_owned(),
             type_name: "int8".to_owned(),
             primary_key,
             foreign_key,
         }
-    }
-
-    fn schema(name: &str) -> SchemaRow {
-        SchemaRow {
-            id: name.to_owned(),
-            name: name.to_owned(),
-        }
-    }
-
-    fn labels(nodes: &[SchemaNode]) -> Vec<&str> {
-        nodes.iter().map(|node| node.label.as_str()).collect()
     }
 
     #[test]
@@ -440,99 +373,82 @@ mod tests {
     }
 
     #[test]
-    fn puts_tables_first_then_the_views_and_functions_folders() {
-        let nodes = tree(
-            vec![schema("public")],
-            vec![
-                relation("public", "orders", "r"),
-                relation("public", "revenue", "v"),
-            ],
-            Vec::new(),
-            vec![FunctionRow {
-                schema_id: "public".to_owned(),
-                id: "public.total(uuid)".to_owned(),
-                name: "total".to_owned(),
-                result: Some("numeric".to_owned()),
-            }],
-        );
-
-        assert_eq!(labels(&nodes[0].children), ["orders", "Views", "Functions"]);
-    }
-
-    #[test]
-    fn leaves_out_the_folders_of_a_schema_without_views_or_functions() {
-        let nodes = tree(
-            vec![schema("public"), schema("empty")],
-            vec![relation("public", "orders", "r")],
-            Vec::new(),
-            Vec::new(),
-        );
-
-        assert_eq!(
-            (labels(&nodes[0].children), nodes[1].children.len()),
-            (vec!["orders"], 0)
-        );
-    }
-
-    #[test]
-    fn gives_each_relation_its_own_columns() {
-        let nodes = tree(
-            vec![schema("public"), schema("inventory")],
-            vec![
-                relation("public", "products", "r"),
-                relation("inventory", "products", "r"),
-            ],
-            vec![
-                column_row("public.products", "id", true, false),
-                column_row("inventory.products", "sku", false, false),
-            ],
-            Vec::new(),
-        );
-
-        let columns: Vec<_> = nodes
-            .iter()
-            .map(|schema| schema.children[0].children[0].id.as_str())
-            .collect();
-        assert_eq!(columns, ["public.products.id", "inventory.products.sku"]);
-    }
-
-    #[test]
-    fn marks_primary_and_foreign_key_columns() {
-        let keys: Vec<_> = [(true, true), (false, true), (false, false)]
+    fn gives_a_column_the_id_of_its_relation_and_its_key() {
+        let columns: Vec<_> = [(true, true), (false, true), (false, false)]
             .into_iter()
-            .map(|(primary, foreign)| column(column_row("t", "c", primary, foreign)).kind)
+            .map(|(primary, foreign)| column(column_row(primary, foreign)))
+            .map(|(relation, node)| (relation, node.id, node.kind))
             .collect();
 
-        let kind = |key| SchemaNodeKind::Column {
-            data: DataKind::Number,
-            key,
+        let column = |key| {
+            (
+                "public.orders".to_owned(),
+                "public.orders.\"Id\"".to_owned(),
+                SchemaNodeKind::Column {
+                    data: DataKind::Number,
+                    key,
+                },
+            )
         };
         assert_eq!(
-            keys,
+            columns,
             [
-                kind(Some(ColumnKey::Primary)),
-                kind(Some(ColumnKey::Foreign)),
-                kind(None)
+                column(Some(ColumnKey::Primary)),
+                column(Some(ColumnKey::Foreign)),
+                column(None)
             ]
         );
     }
 
     #[test]
     fn describes_special_relations() {
-        let mut partition = relation("public", "metrics_2026", "r");
+        let mut partition = relation_row("metrics_2026", "r");
         partition.partition = true;
         let cases = [
-            (relation("public", "orders", "r"), None),
+            (relation_row("orders", "r"), None, SchemaNodeKind::Table),
             (
-                relation("public", "monthly_sales", "m"),
+                relation_row("monthly_sales", "m"),
                 Some("materialized"),
+                SchemaNodeKind::View,
             ),
-            (relation("public", "metrics", "p"), Some("partitioned")),
-            (partition, Some("partition")),
+            (
+                relation_row("metrics", "p"),
+                Some("partitioned"),
+                SchemaNodeKind::Table,
+            ),
+            (partition, Some("partition"), SchemaNodeKind::Table),
         ];
 
-        for (row, expected) in cases {
-            assert_eq!(relation_detail(&row), expected, "{}", row.name);
+        for (row, detail, kind) in cases {
+            let name = row.name.clone();
+            let (_, node) = relation(row);
+            assert_eq!(
+                (node.detail.as_deref(), node.kind),
+                (detail, kind),
+                "{name}"
+            );
         }
+    }
+
+    #[test]
+    fn checks_a_filter_with_postgresql_strings() {
+        filter_cases::accepts(
+            &DIALECT,
+            &[
+                "\"Weird; (Name\" IS NOT NULL",
+                "note = E'it\\'s (fine'",
+                "body = $$a ; ) -- b$$",
+                "body = $tag$a $$ ; b$tag$ AND id = 1",
+                "amount$ > 1",
+            ],
+        );
+        filter_cases::refuses(
+            &DIALECT,
+            &[
+                ("\"open = 1", filter_cases::QUOTE),
+                ("body = $$open", filter_cases::QUOTE),
+                ("name = 'it\\'s; x'", filter_cases::SEMICOLON),
+            ],
+        );
     }
 }

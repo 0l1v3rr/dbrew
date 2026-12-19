@@ -1,4 +1,4 @@
-//! Runs against the bastion and the seeded PostgreSQL from `pnpm db:up`: `pnpm test:db`.
+//! Runs against the bastion and the seeded PostgreSQL and MySQL from `pnpm db:up`: `pnpm test:db`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -113,6 +113,31 @@ async fn reaches_the_database_through_a_tunnel_with_a_password() {
     let server = server_of(SshAuth::Password, &[(SSH_PASSWORD, "dbrew")]).await;
 
     assert!(server.starts_with("PostgreSQL 18"), "{server}");
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn reaches_mysql_through_a_tunnel() {
+    let mut config = through_bastion(SshAuth::Password, 3306);
+    if let Endpoint::Server(server) = &mut config.endpoint {
+        server.host = "mysql".to_owned();
+    }
+    let known_host = host_key().await;
+
+    let result = test(
+        Engine::Mysql,
+        &config,
+        &secrets(&[(SSH_PASSWORD, "dbrew")]),
+        Some(&known_host),
+    )
+    .await;
+
+    assert!(
+        result
+            .as_ref()
+            .is_ok_and(|test| test.server.starts_with("MySQL")),
+        "{result:?}"
+    );
 }
 
 #[tokio::test]

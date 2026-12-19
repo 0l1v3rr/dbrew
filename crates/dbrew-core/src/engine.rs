@@ -134,11 +134,12 @@ const MYSQL: EngineSpec = EngineSpec {
         label: "Password",
         fields: &[text("user", "User", "root"), PASSWORD],
     }],
-    coming_soon: true,
+    coming_soon: false,
 };
 
 const MARIADB: EngineSpec = EngineSpec {
     label: "MariaDB",
+    coming_soon: true,
     ..MYSQL
 };
 

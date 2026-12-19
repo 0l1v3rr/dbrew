@@ -1,5 +1,10 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "type": "added",
+      "text": "MySQL connections: test, open, schema tree, table data with filter, sort and editing, query tabs with Stop, SSH tunnels and the MCP server, everything PostgreSQL has. Leave Database empty to see every database on the server. Binary data shows as hex (0xCAFE), bits as binary digits and geometry as WKT, and each can be edited in that form."
+    }
+  ],
   "releases": [
     {
       "version": "0.7.0",

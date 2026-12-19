@@ -20,3 +20,6 @@ SELECT
   (n * 7919) % 60000,
   TIMESTAMP('2025-01-01 00:00:00') + INTERVAL (n * 5) MINUTE
 FROM seq;
+
+-- Statistics of a table filled right after CREATE can stay at 0 rows until analyzed.
+ANALYZE TABLE page_views;

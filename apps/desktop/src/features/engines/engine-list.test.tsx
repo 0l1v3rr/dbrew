@@ -8,7 +8,7 @@ describe("EngineList", () => {
 
     expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
       "PostgreSQL",
-      "MySQLComing Soon",
+      "MySQL",
       "MariaDBComing Soon",
       "SQLiteComing Soon",
       "RedisComing Soon",
