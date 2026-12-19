@@ -20,7 +20,6 @@ import {
   type SchemaNode,
   statusDot,
 } from "@/features/connections/types.ts";
-import { sidebarMenuText } from "@/lib/sidebar-menu.ts";
 import { cn } from "@/lib/utils.ts";
 
 export type ConnectionItemProps = {
@@ -39,6 +38,7 @@ export type ConnectionItemProps = {
   onMove: (groupId: string) => void;
   onOpenNode: (node: SchemaNode) => void;
   onNewQuery: (node?: SchemaNode) => void;
+  onViewDiagram: () => void;
   onEdit: () => void;
   onDelete: () => void;
 };
@@ -67,6 +67,7 @@ export function ConnectionItem({
   onMove,
   onOpenNode,
   onNewQuery,
+  onViewDiagram,
   onEdit,
   onDelete,
 }: ConnectionItemProps): React.JSX.Element {
@@ -90,6 +91,7 @@ export function ConnectionItem({
     groupId,
     otherProjects: projects.filter((project) => project.id !== groupId),
     onNewQuery,
+    onViewDiagram,
     onConnect,
     onDisconnect,
     onRefresh,
@@ -146,7 +148,7 @@ export function ConnectionItem({
             <ConnectionMenuItems {...menu} />
           </RowActionsMenu>
         </ContextMenuTrigger>
-        <ContextMenuContent className={cn("min-w-48", sidebarMenuText)}>
+        <ContextMenuContent className="min-w-48">
           <ConnectionMenuItems {...menu} />
         </ContextMenuContent>
       </ContextMenu>

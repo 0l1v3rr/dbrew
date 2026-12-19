@@ -60,6 +60,48 @@ export function AppShell(): React.JSX.Element {
     setActiveConnectionId(queryConnectionId);
   }
 
+  function openTable(tableConnectionId: string, node: { id: string; label: string }): void {
+    const id = `${tableConnectionId}:${node.id}`;
+    setTabs((current) => ({
+      tabs: current.tabs.some((tab) => tab.id === id)
+        ? current.tabs
+        : [
+            ...current.tabs,
+            {
+              kind: "table",
+              id,
+              title: node.label,
+              connectionId: tableConnectionId,
+              nodeId: node.id,
+            },
+          ],
+      activeId: id,
+    }));
+    setActiveConnectionId(tableConnectionId);
+  }
+
+  function openDiagram(diagramConnectionId: string, name: string): void {
+    const id = `${diagramConnectionId}:diagram`;
+    setTabs((current) => ({
+      tabs: current.tabs.some((tab) => tab.id === id)
+        ? current.tabs
+        : [
+            ...current.tabs,
+            {
+              kind: "diagram",
+              id,
+              title: `${name} Diagram`,
+              connectionId: diagramConnectionId,
+              hiddenTables: [],
+              keysOnly: false,
+              positions: {},
+            },
+          ],
+      activeId: id,
+    }));
+    setActiveConnectionId(diagramConnectionId);
+  }
+
   function toggleSidebar(): void {
     if (sidebar.current?.isCollapsed()) {
       sidebar.current.expand();
@@ -97,23 +139,10 @@ export function AppShell(): React.JSX.Element {
               setActiveConnectionId(next.id);
             }}
             onOpenNode={(next, node) => {
-              const id = `${next.id}:${node.id}`;
-              setTabs((current) => ({
-                tabs: current.tabs.some((tab) => tab.id === id)
-                  ? current.tabs
-                  : [
-                      ...current.tabs,
-                      {
-                        kind: "table",
-                        id,
-                        title: node.label,
-                        connectionId: next.id,
-                        nodeId: node.id,
-                      },
-                    ],
-                activeId: id,
-              }));
-              setActiveConnectionId(next.id);
+              openTable(next.id, node);
+            }}
+            onViewDiagram={(next) => {
+              openDiagram(next.id, connectionName(next));
             }}
             onNewQuery={(next, node) => {
               openQuery(next.id, node?.id ?? null);
@@ -157,6 +186,16 @@ export function AppShell(): React.JSX.Element {
                 ),
               }));
             }}
+            onDiagramChange={(tabId, layout) => {
+              setTabs((current) => ({
+                ...current,
+                tabs: current.tabs.map((tab) =>
+                  tab.kind === "diagram" && tab.id === tabId ? { ...tab, ...layout } : tab,
+                ),
+              }));
+            }}
+            onOpenTable={openTable}
+            onOpenQuery={openQuery}
             onConnect={(id) => void store.connect(id)}
             onRefreshConnection={(id) => void store.refresh(id)}
           />

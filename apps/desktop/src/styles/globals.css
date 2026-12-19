@@ -14,6 +14,7 @@
   --color-warning: var(--warning);
   --color-primary-key: var(--primary-key);
   --color-foreign-key: var(--foreign-key);
+  --color-unique-key: var(--unique-key);
   --color-brand: var(--brand);
   --color-inset: var(--inset);
   --color-syntax-plain: var(--syntax-plain);
@@ -87,6 +88,7 @@
   --warning: oklch(0.666 0.179 58.318);
   --primary-key: oklch(0.68 0.15 85);
   --foreign-key: oklch(0.58 0.12 200);
+  --unique-key: oklch(0.56 0.19 300);
   --brand: oklch(0.707 0.165 254.624);
   --inset: oklch(0.985 0 0);
   --syntax-plain: #383a42;
@@ -138,6 +140,7 @@
   --warning: oklch(0.769 0.188 70.08);
   --primary-key: oklch(0.84 0.15 88);
   --foreign-key: oklch(0.76 0.12 200);
+  --unique-key: oklch(0.75 0.15 300);
   --brand: oklch(0.707 0.165 254.624);
   --inset: oklch(0.175 0.005 285.823);
   --syntax-plain: #abb2bf;
@@ -210,6 +213,15 @@
   ):not([data-variant="destructive"])
   > svg {
   color: var(--muted-foreground);
+}
+
+/* Every menu has the compact text of the sidebar: items 13 px, labels 11 px. Unlayered so it wins over the generated menu components and any size set on one menu. */
+[role^="menuitem"] {
+  font-size: 13px;
+}
+
+:is([data-slot="context-menu-label"], [data-slot="dropdown-menu-label"]) {
+  font-size: 11px;
 }
 
 /* A long path or host name in an error wraps instead of running out of the toast. */

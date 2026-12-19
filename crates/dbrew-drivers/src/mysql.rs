@@ -1,9 +1,9 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use async_trait::async_trait;
 use dbrew_core::{
-    ColumnKey, ConnectionConfig, ConnectionSecrets, DataKind, Endpoint, ForeignKey, QueryResult,
-    RowChange, SchemaNode, SchemaNodeKind, TablePage, TableQuery,
+    ColumnDetails, ColumnKey, ConnectionConfig, ConnectionSecrets, DataKind, Endpoint, ForeignKey,
+    QueryResult, RowChange, SchemaNode, SchemaNodeKind, TableDetails, TablePage, TableQuery,
 };
 use sqlx::mysql::{MySqlConnectOptions, MySqlPoolOptions, MySqlSslMode};
 use sqlx::{ConnectOptions, Connection, Executor, MySqlPool};
@@ -58,14 +58,38 @@ const ROUTINES: &str = concat!(
 );
 
 const FOREIGN_KEYS: &str = concat!(
-    "SELECT TABLE_SCHEMA AS schema_name, TABLE_NAME AS table_name, \
-            CONSTRAINT_NAME AS constraint_name, COLUMN_NAME AS column_name, \
-            REFERENCED_TABLE_SCHEMA AS referenced_schema, REFERENCED_TABLE_NAME AS referenced_table, \
-            REFERENCED_COLUMN_NAME AS referenced_column \
-     FROM information_schema.KEY_COLUMN_USAGE \
-     WHERE REFERENCED_TABLE_NAME IS NOT NULL AND ",
+    "SELECT k.TABLE_SCHEMA AS schema_name, k.TABLE_NAME AS table_name, \
+            k.CONSTRAINT_NAME AS constraint_name, k.COLUMN_NAME AS column_name, \
+            k.REFERENCED_TABLE_SCHEMA AS referenced_schema, \
+            k.REFERENCED_TABLE_NAME AS referenced_table, \
+            k.REFERENCED_COLUMN_NAME AS referenced_column, c.IS_NULLABLE = 'YES' AS nullable \
+     FROM information_schema.KEY_COLUMN_USAGE k \
+     JOIN information_schema.COLUMNS c ON c.TABLE_SCHEMA = k.TABLE_SCHEMA \
+          AND c.TABLE_NAME = k.TABLE_NAME AND c.COLUMN_NAME = k.COLUMN_NAME \
+     WHERE k.REFERENCED_TABLE_NAME IS NOT NULL AND ",
+    user_schemas!("k.TABLE_SCHEMA"),
+    " ORDER BY k.TABLE_SCHEMA, k.TABLE_NAME, k.CONSTRAINT_NAME, k.ORDINAL_POSITION"
+);
+
+// A part of a functional index has no column name.
+const INDEXES: &str = concat!(
+    "SELECT TABLE_SCHEMA AS schema_name, TABLE_NAME AS table_name, INDEX_NAME AS index_name, \
+            COLUMN_NAME AS column_name, NON_UNIQUE = 0 AS is_unique \
+     FROM information_schema.STATISTICS WHERE ",
     user_schemas!("TABLE_SCHEMA"),
-    " ORDER BY TABLE_SCHEMA, TABLE_NAME, CONSTRAINT_NAME, ORDINAL_POSITION"
+    " ORDER BY TABLE_SCHEMA, TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX"
+);
+
+const TABLE_DETAILS: &str = concat!(
+    "SELECT c.TABLE_SCHEMA AS schema_name, c.TABLE_NAME AS table_name, \
+            CAST(t.TABLE_ROWS AS DOUBLE) AS row_estimate, c.COLUMN_NAME AS name, \
+            c.IS_NULLABLE = 'YES' AS nullable \
+     FROM information_schema.COLUMNS c \
+     JOIN information_schema.TABLES t ON t.TABLE_SCHEMA = c.TABLE_SCHEMA \
+          AND t.TABLE_NAME = c.TABLE_NAME \
+     WHERE t.TABLE_TYPE = 'BASE TABLE' AND ",
+    user_schemas!("c.TABLE_SCHEMA"),
+    " ORDER BY c.TABLE_SCHEMA, c.TABLE_NAME, c.ORDINAL_POSITION"
 );
 
 #[derive(sqlx::FromRow)]
@@ -107,6 +131,37 @@ struct ForeignKeyRow {
     referenced_schema: String,
     referenced_table: String,
     referenced_column: String,
+    nullable: bool,
+}
+
+#[derive(sqlx::FromRow)]
+struct IndexRow {
+    schema_name: String,
+    table_name: String,
+    index_name: String,
+    column_name: Option<String>,
+    is_unique: bool,
+}
+
+#[derive(sqlx::FromRow)]
+struct DetailRow {
+    schema_name: String,
+    table_name: String,
+    row_estimate: Option<f64>,
+    name: String,
+    nullable: bool,
+}
+
+/// An index with its columns in order. A part of a functional index has no column name.
+struct Index {
+    unique: bool,
+    columns: Vec<Option<String>>,
+}
+
+impl Index {
+    fn starts_with(&self, column: &str) -> bool {
+        self.columns.first().and_then(Option::as_deref) == Some(column)
+    }
 }
 
 pub(crate) struct Mysql {
@@ -285,26 +340,14 @@ impl Driver for Mysql {
 
     async fn foreign_keys(&self) -> Result<Vec<ForeignKey>, DriverError> {
         let rows: Vec<ForeignKeyRow> = self.rows(FOREIGN_KEYS).await?;
-        let mut keys: Vec<(String, ForeignKey)> = Vec::new();
-        for row in rows {
-            let table = table_id(&row.schema_name, &row.table_name);
-            match keys.last_mut() {
-                Some((name, key)) if *name == row.constraint_name && key.table == table => {
-                    key.columns.push(row.column_name);
-                    key.referenced_columns.push(row.referenced_column);
-                }
-                _ => keys.push((
-                    row.constraint_name,
-                    ForeignKey {
-                        table,
-                        columns: vec![row.column_name],
-                        references: table_id(&row.referenced_schema, &row.referenced_table),
-                        referenced_columns: vec![row.referenced_column],
-                    },
-                )),
-            }
-        }
-        Ok(keys.into_iter().map(|(_, key)| key).collect())
+        let indexes: Vec<IndexRow> = self.rows(INDEXES).await?;
+        Ok(foreign_keys(rows, &indexes_by_table(indexes)))
+    }
+
+    async fn table_details(&self) -> Result<Vec<TableDetails>, DriverError> {
+        let rows: Vec<DetailRow> = self.rows(TABLE_DETAILS).await?;
+        let indexes: Vec<IndexRow> = self.rows(INDEXES).await?;
+        Ok(table_details(rows, &indexes_by_table(indexes)))
     }
 
     async fn table_page(&self, table: &str, query: &TableQuery) -> Result<TablePage, DriverError> {
@@ -343,6 +386,95 @@ pub(crate) const DIALECT: Dialect = Dialect {
     dollar_quotes: false,
     hash_comments: true,
 };
+
+/// The indexes of each table. The rows of an index follow each other, one per column.
+fn indexes_by_table(rows: Vec<IndexRow>) -> HashMap<String, Vec<Index>> {
+    let mut tables: HashMap<String, Vec<(String, Index)>> = HashMap::new();
+    for row in rows {
+        let indexes = tables
+            .entry(table_id(&row.schema_name, &row.table_name))
+            .or_default();
+        match indexes.last_mut() {
+            Some((name, index)) if *name == row.index_name => index.columns.push(row.column_name),
+            _ => indexes.push((
+                row.index_name,
+                Index {
+                    unique: row.is_unique,
+                    columns: vec![row.column_name],
+                },
+            )),
+        }
+    }
+    tables
+        .into_iter()
+        .map(|(table, indexes)| (table, indexes.into_iter().map(|(_, index)| index).collect()))
+        .collect()
+}
+
+fn table_details(rows: Vec<DetailRow>, indexes: &HashMap<String, Vec<Index>>) -> Vec<TableDetails> {
+    sql::table_details(rows.into_iter().map(|row| {
+        let table = table_id(&row.schema_name, &row.table_name);
+        let own = indexes.get(&table).map(Vec::as_slice).unwrap_or_default();
+        let column = ColumnDetails {
+            unique: own.iter().any(|index| {
+                index.unique && index.columns.len() == 1 && index.starts_with(&row.name)
+            }),
+            indexed: own.iter().any(|index| index.starts_with(&row.name)),
+            nullable: row.nullable,
+            name: row.name,
+        };
+        sql::DetailRow {
+            table,
+            rows: row.row_estimate,
+            column,
+        }
+    }))
+}
+
+/// The rows of a key follow each other, one per column. A key is unique when a whole unique
+/// index lies inside its columns.
+fn foreign_keys(
+    rows: Vec<ForeignKeyRow>,
+    indexes: &HashMap<String, Vec<Index>>,
+) -> Vec<ForeignKey> {
+    let mut keys: Vec<(String, ForeignKey)> = Vec::new();
+    for row in rows {
+        let table = table_id(&row.schema_name, &row.table_name);
+        match keys.last_mut() {
+            Some((name, key)) if *name == row.constraint_name && key.table == table => {
+                key.columns.push(row.column_name);
+                key.referenced_columns.push(row.referenced_column);
+                key.nullable |= row.nullable;
+            }
+            _ => keys.push((
+                row.constraint_name,
+                ForeignKey {
+                    table,
+                    columns: vec![row.column_name],
+                    references: table_id(&row.referenced_schema, &row.referenced_table),
+                    referenced_columns: vec![row.referenced_column],
+                    unique: false,
+                    nullable: row.nullable,
+                },
+            )),
+        }
+    }
+    keys.into_iter()
+        .map(|(_, mut key)| {
+            key.unique = indexes.get(&key.table).is_some_and(|indexes| {
+                indexes.iter().any(|index| {
+                    index.unique
+                        && index.columns.iter().all(|column| {
+                            column
+                                .as_ref()
+                                .is_some_and(|name| key.columns.contains(name))
+                        })
+                })
+            });
+            key
+        })
+        .collect()
+}
 
 fn column(row: ColumnRow, foreign: &HashSet<(String, String)>) -> (String, SchemaNode) {
     let table = table_id(&row.schema_name, &row.table_name);
@@ -433,6 +565,129 @@ mod tests {
             is_procedure,
             result: (!is_procedure).then(|| "int".to_owned()),
         }
+    }
+
+    fn key_row(constraint: &str, column: &str, nullable: bool) -> ForeignKeyRow {
+        ForeignKeyRow {
+            schema_name: "shop".to_owned(),
+            table_name: "profiles".to_owned(),
+            constraint_name: constraint.to_owned(),
+            column_name: column.to_owned(),
+            referenced_schema: "shop".to_owned(),
+            referenced_table: "customers".to_owned(),
+            referenced_column: "id".to_owned(),
+            nullable,
+        }
+    }
+
+    fn index_row(index: &str, column: Option<&str>, is_unique: bool) -> IndexRow {
+        IndexRow {
+            schema_name: "shop".to_owned(),
+            table_name: "profiles".to_owned(),
+            index_name: index.to_owned(),
+            column_name: column.map(str::to_owned),
+            is_unique,
+        }
+    }
+
+    fn detail_row(name: &str) -> DetailRow {
+        DetailRow {
+            schema_name: "shop".to_owned(),
+            table_name: "profiles".to_owned(),
+            row_estimate: Some(12.0),
+            name: name.to_owned(),
+            nullable: name == "locale",
+        }
+    }
+
+    #[test]
+    fn joins_the_columns_of_a_foreign_key_and_lets_one_nullable_column_make_it_nullable() {
+        let rows = vec![
+            key_row("profiles_owner_fk", "tenant_id", false),
+            key_row("profiles_owner_fk", "customer_id", true),
+        ];
+
+        let keys = foreign_keys(rows, &HashMap::new());
+
+        assert_eq!(
+            keys,
+            [ForeignKey {
+                table: "`shop`.`profiles`".to_owned(),
+                columns: vec!["tenant_id".to_owned(), "customer_id".to_owned()],
+                references: "`shop`.`customers`".to_owned(),
+                referenced_columns: vec!["id".to_owned(), "id".to_owned()],
+                unique: false,
+                nullable: true,
+            }]
+        );
+    }
+
+    #[test]
+    fn calls_a_foreign_key_unique_only_when_a_whole_unique_index_lies_inside_it() {
+        let cases = [
+            (vec![index_row("PRIMARY", Some("customer_id"), true)], true),
+            (
+                vec![
+                    index_row("pair", Some("customer_id"), true),
+                    index_row("pair", Some("locale"), true),
+                ],
+                false,
+            ),
+            (vec![index_row("PRIMARY", Some("id"), true)], false),
+            (vec![index_row("lowered", None, true)], false),
+            (vec![index_row("plain", Some("customer_id"), false)], false),
+            (Vec::new(), false),
+        ];
+
+        for (rows, expected) in cases {
+            let keys = foreign_keys(
+                vec![key_row("profiles_fk", "customer_id", false)],
+                &indexes_by_table(rows),
+            );
+
+            assert_eq!(keys[0].unique, expected);
+        }
+    }
+
+    #[test]
+    fn marks_columns_that_are_unique_alone_and_columns_that_lead_an_index() {
+        let indexes = indexes_by_table(vec![
+            index_row("PRIMARY", Some("id"), true),
+            index_row("email", Some("email"), true),
+            index_row("pair", Some("tenant_id"), true),
+            index_row("pair", Some("locale"), true),
+            index_row("lowered", None, false),
+        ]);
+        let rows = ["id", "email", "tenant_id", "locale", "bio"].map(detail_row);
+
+        let tables = table_details(rows.into(), &indexes);
+
+        let found: Vec<_> = tables[0]
+            .columns
+            .iter()
+            .map(|column| {
+                (
+                    column.name.as_str(),
+                    column.unique,
+                    column.indexed,
+                    column.nullable,
+                )
+            })
+            .collect();
+        assert_eq!(
+            (tables.len(), tables[0].table.as_str(), tables[0].rows),
+            (1, "`shop`.`profiles`", Some(12.0))
+        );
+        assert_eq!(
+            found,
+            [
+                ("id", true, true, false),
+                ("email", true, true, false),
+                ("tenant_id", false, true, false),
+                ("locale", false, false, true),
+                ("bio", false, false, false),
+            ]
+        );
     }
 
     #[test]

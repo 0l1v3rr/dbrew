@@ -779,6 +779,69 @@ async fn a_read_only_run_leaves_nothing_behind_for_the_next_run() {
 
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
+async fn tells_whether_a_foreign_key_is_unique_and_whether_it_takes_null() {
+    let driver = DB.driver(&DB.shop()).await;
+
+    let keys = driver.foreign_keys().await.unwrap();
+
+    driver.close().await;
+    let found: Vec<_> = ["inventory.products", "public.products", "public.orders"]
+        .into_iter()
+        .map(|table| {
+            let key = keys.iter().find(|key| key.table == table).unwrap();
+            (table, key.unique, key.nullable)
+        })
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("inventory.products", true, false),
+            ("public.products", false, true),
+            ("public.orders", false, false),
+        ]
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn tells_which_columns_take_null_are_unique_or_indexed_and_how_many_rows_a_table_has() {
+    let driver = DB.driver(&DB.shop()).await;
+
+    let tables = driver.table_details().await.unwrap();
+
+    driver.close().await;
+    let table = |id: &str| tables.iter().find(|table| table.table == id).unwrap();
+    let column = |id: &str, name: &str| {
+        let column = table(id)
+            .columns
+            .iter()
+            .find(|column| column.name == name)
+            .unwrap();
+        (column.nullable, column.unique, column.indexed)
+    };
+    assert_eq!(
+        [
+            column("public.customers", "email"),
+            column("public.customers", "country"),
+            column("public.orders", "customer_id"),
+            column("public.orders", "placed_at"),
+            column("public.defaults_and_constraints", "code"),
+            column("public.defaults_and_constraints", "region"),
+        ],
+        [
+            (false, true, true),
+            (true, false, false),
+            (false, false, true),
+            (false, false, false),
+            (false, false, true),
+            (false, false, false),
+        ]
+    );
+    assert_eq!(table("public.page_views").rows, Some(100_000.0));
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
 async fn lists_the_foreign_keys_with_the_table_they_point_to() {
     let driver = DB.driver(&DB.shop()).await;
 

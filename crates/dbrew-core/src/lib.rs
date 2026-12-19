@@ -23,8 +23,10 @@ pub use mcp::{
 };
 pub use project::{ConnectionGroup, EmptyProjectName, Project, project_name};
 pub use query::{QueryColumn, QueryResult};
-pub use schema::{ColumnKey, DataKind, ForeignKey, SchemaNode, SchemaNodeKind};
-pub use settings::{Preferences, SavedTab, SavedTabs, Theme, UnknownTheme};
+pub use schema::{
+    ColumnDetails, ColumnKey, DataKind, ForeignKey, SchemaNode, SchemaNodeKind, TableDetails,
+};
+pub use settings::{DiagramPoint, Preferences, SavedTab, SavedTabs, Theme, UnknownTheme};
 pub use table::{
     ReadOnlyReason, RowChange, TableColumn, TablePage, TableQuery, TableRow, TableSort,
 };

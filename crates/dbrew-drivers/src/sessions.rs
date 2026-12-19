@@ -2,7 +2,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use dbrew_core::{
-    Connection, ConnectionSecrets, QueryResult, RowChange, SchemaNode, TablePage, TableQuery,
+    Connection, ConnectionSecrets, ForeignKey, QueryResult, RowChange, SchemaNode, TableDetails,
+    TablePage, TableQuery,
 };
 use tokio::sync::RwLock;
 
@@ -43,6 +44,14 @@ impl Sessions {
 
     pub async fn schema(&self, id: &str) -> Result<Vec<SchemaNode>, DriverError> {
         self.driver(id).await?.schema().await
+    }
+
+    pub async fn foreign_keys(&self, id: &str) -> Result<Vec<ForeignKey>, DriverError> {
+        self.driver(id).await?.foreign_keys().await
+    }
+
+    pub async fn table_details(&self, id: &str) -> Result<Vec<TableDetails>, DriverError> {
+        self.driver(id).await?.table_details().await
     }
 
     pub async fn table_page(

@@ -229,6 +229,17 @@ release; a Vitest test enforces it.
   `QueryResult`; `stop_query` cancels that run by the id the UI gave it (D-039). Sample statements
   for the table a tab was opened on come from `sample-statements.ts`. The SQL text lives in the saved tab. Every tab view is lazy and has its
   own `Suspense`, so loading one never suspends the others.
+- View Diagram (right-click a connection) opens a diagram tab with
+  `features/diagram/diagram-view.tsx` (D-045). The tables come from the schema tree the sidebar
+  already loaded, the relations from `load_foreign_keys` (`ForeignKey` with `unique` and
+  `nullable`, which decide the line ends) and the badges and row estimates from
+  `load_table_details` (`TableDetails`). Pure modules do the work: `diagram-model.ts` (tables,
+  hidden tables, Keys Only, search), `diagram-layout.ts` (automatic positions), `diagram-scene.ts`
+  (geometry and hit testing), `viewport.ts` (pan, zoom, fit) and `paint-diagram.ts`, which draws
+  a scene on any 2D canvas context: `diagram-canvas.tsx` uses it for the screen and
+  `diagram-image.ts` for the PNG of the whole diagram. Save Image asks for the path with
+  `tauri-plugin-dialog` and writes it with the `save_file` command (`commands/files.rs`); in the
+  browser build it downloads. Table positions, hidden tables and the mode live in the saved tab.
 - New Connection (sidebar menu, a project's menu or `Cmd/Ctrl+Shift+N`) opens a two-step dialog in
   `features/connection-dialog`: pick the engine, then the settings (Main and SSH tabs). Edit
   Connection (right-click a connection) opens the same dialog on the settings step. The form is a

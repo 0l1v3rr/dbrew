@@ -23,6 +23,7 @@ export function toSchemaNodes(nodes: SchemaNode_Serialize[]): SchemaNode[] {
     id: node.id,
     label: node.label,
     kind: kinds[node.kind.type],
+    key: node.kind.type === "column" ? (node.kind.key ?? undefined) : undefined,
     detail: node.detail ?? undefined,
     icon: icon(node.kind),
     children: node.children.length > 0 ? toSchemaNodes(node.children) : undefined,

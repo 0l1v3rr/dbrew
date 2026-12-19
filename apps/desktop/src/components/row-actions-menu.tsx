@@ -5,7 +5,6 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu.tsx";
-import { sidebarMenuText } from "@/lib/sidebar-menu.ts";
 import { cn } from "@/lib/utils.ts";
 
 export type RowActionsMenuProps = {
@@ -42,7 +41,7 @@ export function RowActionsMenu({
       >
         <EllipsisIcon />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className={cn("min-w-48", sidebarMenuText)}>
+      <DropdownMenuContent align="end" className="min-w-48">
         {children}
       </DropdownMenuContent>
     </DropdownMenu>

@@ -48,12 +48,40 @@ pub enum ColumnKey {
 
 /// A foreign key of a table. `table` and `references` are the ids of their schema nodes, the
 /// columns are column names, in the order of the key.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
 pub struct ForeignKey {
     pub table: String,
     pub columns: Vec<String>,
     pub references: String,
     pub referenced_columns: Vec<String>,
+    /// At most one row of `table` points to a referenced row: a primary key or a unique index
+    /// covers the columns.
+    pub unique: bool,
+    /// A row may point to nothing: one of the columns takes NULL.
+    pub nullable: bool,
+}
+
+/// What a diagram shows about a table besides its columns and keys. `table` is the id of its
+/// schema node; the columns are in the table's order.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TableDetails {
+    pub table: String,
+    /// The row count from the database's statistics; none when it has not counted yet.
+    pub rows: Option<f64>,
+    pub columns: Vec<ColumnDetails>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ColumnDetails {
+    pub name: String,
+    pub nullable: bool,
+    /// A unique index on this column alone, the primary key included.
+    pub unique: bool,
+    /// An index starts with this column, so finding rows by it is fast.
+    pub indexed: bool,
 }
 
 #[cfg(test)]
@@ -83,6 +111,32 @@ mod tests {
                 "kind": { "type": "column", "data": "number", "key": "primary" },
                 "detail": "bigint",
                 "children": []
+            })
+        );
+    }
+
+    #[test]
+    fn serializes_a_foreign_key_with_what_its_relation_type_needs() {
+        let key = ForeignKey {
+            table: "public.orders".to_owned(),
+            columns: vec!["customer_id".to_owned()],
+            references: "public.customers".to_owned(),
+            referenced_columns: vec!["id".to_owned()],
+            unique: false,
+            nullable: true,
+        };
+
+        let json = serde_json::to_value(&key).unwrap();
+
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "table": "public.orders",
+                "columns": ["customer_id"],
+                "references": "public.customers",
+                "referencedColumns": ["id"],
+                "unique": false,
+                "nullable": true
             })
         );
     }

@@ -1,5 +1,6 @@
 import type {
   AiAccess,
+  ColumnKey,
   ConnectionConfig,
   ConnectionSecrets,
   Engine,
@@ -16,6 +17,7 @@ export type SchemaNodeKind = "folder" | "table" | "view" | "function" | "column"
 
 export type SchemaNode = Omit<TreeNode, "children"> & {
   kind: SchemaNodeKind;
+  key?: ColumnKey;
   children?: SchemaNode[];
 };
 

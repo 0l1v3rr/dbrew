@@ -8,6 +8,7 @@
     "core:window:allow-start-dragging",
     "opener:default",
     "dialog:allow-open",
+    "dialog:allow-save",
     "log:allow-log",
     "process:allow-restart",
     "updater:default"

@@ -438,6 +438,27 @@ MySQL driver on 2026-12-19. D-035, D-036 and D-039 apply; where MySQL differs:
 - **sqlx defaults that a client must not have** are off: `PIPES_AS_CONCAT` (`||` is OR) and the
   UTC session time zone. `found_rows` stays on, so an update counts the rows it matched.
 
+**D-045: The ER diagram is drawn on one canvas, without a diagram library.** Set with the
+diagram tab on 2026-12-19, after Oliver asked for no additional UI libraries.
+
+- **One renderer.** `paint-diagram.ts` draws a scene on a 2D canvas context. The screen and Save
+  Image use the same code, so the image is the whole diagram at up to 2x, exactly as it looks,
+  and there is no DOM-to-image step. Tooltip, menus and toolbar are normal DOM on top. Layout,
+  geometry, hit testing and viewport math are pure modules with tests; the canvas is checked in
+  the running app, like the data grid.
+- **Relations come from the driver.** `Driver::foreign_keys` now also says whether the key's
+  columns are unique and whether they take NULL. That gives the line ends: crow's foot (many) or
+  one bar (unique) on the child, two bars (exactly one) or bar and circle (zero or one) on the
+  parent. The UI never works this out per engine (D-020). `Driver::table_details` gives the rest
+  the diagram shows: which columns take NULL, are unique on their own (a unique index on that
+  column alone, not a partial one) or lead an index, and the row estimate from the statistics.
+- **The layout belongs to the tab (refines D-037).** A saved tab has a third kind, `diagram`
+  (connection, hidden tables, Keys Only, positions of the tables the user moved). One diagram per
+  connection. Tables that were never moved are laid out automatically (referenced tables left,
+  referencing ones right); Auto Layout forgets the moved positions. The view (pan and zoom) is
+  not saved: a diagram opens fitted to the screen, or at 85% when fitting would make it smaller.
+- **Tables only.** Views have no keys and are left out.
+
 ## Proposed
 
 **D-P06: Frontend state.** TanStack Query for anything loaded through IPC, Zustand only if shared

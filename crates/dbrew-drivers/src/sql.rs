@@ -7,11 +7,13 @@ use dbrew_core::ServerEndpoint;
 
 use crate::DriverError;
 
+mod details;
 mod relation;
 mod results;
 mod scan;
 mod tree;
 
+pub(crate) use details::{DetailRow, table_details};
 pub(crate) use relation::{Bind, Column, Encode, Relation};
 pub(crate) use results::{Results, Runs};
 #[cfg(test)]

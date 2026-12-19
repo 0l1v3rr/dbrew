@@ -35,6 +35,11 @@ Format: `- **Name:** one sentence. (date, who)`
 - **Query tab extras:** Run All, format SQL, open and save `.sql` files, a tab per result of a
   script, export the result, sample statements that put the primary key in `WHERE`. (2026-12-18,
   Oliver and Claude)
+- **Diagram extras:** a minimap, copy the image to the clipboard and export as SVG, remember the
+  layout per connection after the tab is closed, one diagram per schema, views in the diagram,
+  focus on a table and its neighbors,
+  right-angle lines, a legend for the line ends, colors, groups and notes, export as DBML or
+  DDL, click a relation to get the JOIN in a query tab. (2026-12-19, Claude)
 - **One session per query tab:** keep a connection per tab so BEGIN, SET and temporary tables
   last between runs, like psql. Today every run is a session of its own (D-039). (2026-12-18,
   Claude)

@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use dbrew_core::{
     ConnectionConfig, ConnectionSecrets, ConnectionTest, Endpoint, Engine, Field, ForeignKey,
-    QueryResult, RowChange, SSH_PASSPHRASE, SchemaNode, ServerEndpoint, SshAuth, TablePage,
-    TableQuery,
+    QueryResult, RowChange, SSH_PASSPHRASE, SchemaNode, ServerEndpoint, SshAuth, TableDetails,
+    TablePage, TableQuery,
 };
 
 use crate::tunnel::Tunnel;
@@ -65,6 +65,8 @@ pub trait Driver: Send + Sync {
     async fn schema(&self) -> Result<Vec<SchemaNode>, DriverError>;
     /// The foreign keys of every table in `schema`.
     async fn foreign_keys(&self) -> Result<Vec<ForeignKey>, DriverError>;
+    /// Nullable, unique and indexed columns and the row estimate of every table in `schema`.
+    async fn table_details(&self) -> Result<Vec<TableDetails>, DriverError>;
     /// One page of the rows of a table. `table` is the id of its schema node.
     async fn table_page(&self, table: &str, query: &TableQuery) -> Result<TablePage, DriverError>;
     /// Applies all changes or none of them.
@@ -100,6 +102,10 @@ impl Driver for Tunneled {
 
     async fn foreign_keys(&self) -> Result<Vec<ForeignKey>, DriverError> {
         self.driver.foreign_keys().await
+    }
+
+    async fn table_details(&self) -> Result<Vec<TableDetails>, DriverError> {
+        self.driver.table_details().await
     }
 
     async fn table_page(&self, table: &str, query: &TableQuery) -> Result<TablePage, DriverError> {

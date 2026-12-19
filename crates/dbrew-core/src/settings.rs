@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
@@ -82,8 +83,15 @@ impl Default for Preferences {
     }
 }
 
-/// A tab of the main panel, kept so the next start can open it again: a table, or a query with
-/// its text.
+/// Where the user dragged a table of a diagram to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct DiagramPoint {
+    pub x: i32,
+    pub y: i32,
+}
+
+/// A tab of the main panel, kept so the next start can open it again: a table, a query with
+/// its text, or a diagram with what the user arranged in it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(
     tag = "kind",
@@ -104,6 +112,16 @@ pub enum SavedTab {
         /// The table or view the tab was opened on, which its sample statements are for.
         node_id: Option<String>,
         sql: String,
+    },
+    Diagram {
+        id: String,
+        title: String,
+        connection_id: String,
+        /// The ids of the schema nodes of the tables the user hid.
+        hidden_tables: Vec<String>,
+        keys_only: bool,
+        /// By the id of the table's schema node. The other tables are laid out automatically.
+        positions: BTreeMap<String, DiagramPoint>,
     },
 }
 
@@ -127,6 +145,31 @@ mod tests {
             Preferences {
                 row_limit: 1000,
                 ..Preferences::default()
+            }
+        );
+    }
+
+    #[test]
+    fn reads_a_diagram_tab_with_its_layout() {
+        let tab: SavedTab = serde_json::from_str(
+            r#"{"kind":"diagram","id":"c1:diagram","title":"shop Diagram","connectionId":"c1",
+                "hiddenTables":["public.audit_log"],"keysOnly":true,
+                "positions":{"public.orders":{"x":40,"y":-12}}}"#,
+        )
+        .unwrap();
+
+        assert_eq!(
+            tab,
+            SavedTab::Diagram {
+                id: "c1:diagram".to_owned(),
+                title: "shop Diagram".to_owned(),
+                connection_id: "c1".to_owned(),
+                hidden_tables: vec!["public.audit_log".to_owned()],
+                keys_only: true,
+                positions: BTreeMap::from([(
+                    "public.orders".to_owned(),
+                    DiagramPoint { x: 40, y: -12 }
+                )]),
             }
         );
     }

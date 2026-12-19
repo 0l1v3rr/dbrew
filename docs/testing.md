@@ -50,6 +50,13 @@ tool list always run, the ones that reach a database are `#[ignore]`d.
 - The table view through its pure parts (`table-rows.ts`, `table-columns.ts`, `pending-changes.ts`,
   `clipboard-text.ts`), its hook and its bottom bar. The grid itself draws on a canvas, which
   jsdom does not have: check it in the running app.
+- The diagram through its pure parts (`diagram-model.ts`, `diagram-layout.ts`,
+  `diagram-scene.ts`, `viewport.ts`), its hook and its DOM parts (toolbar, Tables picker). The
+  canvas (drawing, pan, zoom, drag, the saved image) is checked in the running app. Whether a
+  foreign key is unique and takes NULL, and which columns take NULL, are unique or indexed, are
+  tested per engine against the test databases.
+  A test that renders a `Command` (cmdk) stubs `ResizeObserver` and `scrollIntoView`, which jsdom
+  lacks, in `beforeEach`: `unstubGlobals` removes a stub made in `beforeAll` before the first test.
 - MCP permission checks: a forbidden action must be refused, by the access check (`tools.rs`
   tests) and by the database (`run_read_only` in `tests/postgres.rs` and `tests/mysql.rs`: every
   kind of write, and a write after `COMMIT`).

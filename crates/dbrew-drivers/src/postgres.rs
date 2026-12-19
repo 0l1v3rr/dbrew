@@ -1,7 +1,7 @@
 use async_trait::async_trait;
 use dbrew_core::{
-    ColumnKey, ConnectionConfig, ConnectionSecrets, DataKind, Endpoint, ForeignKey, QueryResult,
-    RowChange, SchemaNode, SchemaNodeKind, TablePage, TableQuery,
+    ColumnDetails, ColumnKey, ConnectionConfig, ConnectionSecrets, DataKind, Endpoint, ForeignKey,
+    QueryResult, RowChange, SchemaNode, SchemaNodeKind, TableDetails, TablePage, TableQuery,
 };
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions, PgSslMode};
 use sqlx::{ConnectOptions, Connection, PgPool};
@@ -66,7 +66,8 @@ const FUNCTIONS: &str = concat!(
      ORDER BY p.proname, id"
 );
 
-// A partition repeats the keys of its parent: those copies are left out.
+// A partition repeats the keys of its parent: those copies are left out. A key is unique when a
+// whole unique index lies inside its columns.
 const FOREIGN_KEYS: &str = concat!(
     "SELECT quote_ident(n.nspname) || '.' || quote_ident(c.relname) AS table_id, \
             quote_ident(rn.nspname) || '.' || quote_ident(rc.relname) AS references_id, \
@@ -77,7 +78,14 @@ const FOREIGN_KEYS: &str = concat!(
             ARRAY(SELECT a.attname::text \
                   FROM unnest(k.confkey) WITH ORDINALITY AS key(attnum, position) \
                   JOIN pg_attribute a ON a.attrelid = k.confrelid AND a.attnum = key.attnum \
-                  ORDER BY key.position) AS referenced_columns \
+                  ORDER BY key.position) AS referenced_columns, \
+            EXISTS (SELECT 1 FROM pg_index i \
+                    WHERE i.indrelid = k.conrelid AND i.indisunique \
+                      AND i.indpred IS NULL AND i.indexprs IS NULL \
+                      AND (i.indkey::int2[])[0:i.indnkeyatts - 1] <@ k.conkey) AS is_unique, \
+            EXISTS (SELECT 1 FROM pg_attribute a \
+                    WHERE a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey) \
+                      AND NOT a.attnotnull) AS nullable \
      FROM pg_constraint k \
      JOIN pg_class c ON c.oid = k.conrelid \
      JOIN pg_namespace n ON n.oid = c.relnamespace \
@@ -88,12 +96,43 @@ const FOREIGN_KEYS: &str = concat!(
     " ORDER BY table_id, k.conname"
 );
 
+// Partial indexes are left out: they find only some rows.
+const TABLE_DETAILS: &str = concat!(
+    "SELECT quote_ident(n.nspname) || '.' || quote_ident(c.relname) AS table_id, \
+            CASE WHEN c.reltuples >= 0 THEN c.reltuples::float8 END AS row_estimate, \
+            a.attname::text AS name, NOT a.attnotnull AS nullable, \
+            EXISTS (SELECT 1 FROM pg_index i \
+                    WHERE i.indrelid = c.oid AND i.indisunique AND i.indpred IS NULL \
+                      AND i.indnkeyatts = 1 AND i.indkey[0] = a.attnum) AS is_unique, \
+            EXISTS (SELECT 1 FROM pg_index i \
+                    WHERE i.indrelid = c.oid AND i.indpred IS NULL \
+                      AND i.indkey[0] = a.attnum) AS indexed \
+     FROM pg_attribute a \
+     JOIN pg_class c ON c.oid = a.attrelid \
+     JOIN pg_namespace n ON n.oid = c.relnamespace \
+     WHERE a.attnum > 0 AND NOT a.attisdropped AND c.relkind IN ('r', 'p', 'f') AND ",
+    user_schemas!(),
+    " ORDER BY table_id, a.attnum"
+);
+
+#[derive(sqlx::FromRow)]
+struct DetailRow {
+    table_id: String,
+    row_estimate: Option<f64>,
+    name: String,
+    nullable: bool,
+    is_unique: bool,
+    indexed: bool,
+}
+
 #[derive(sqlx::FromRow)]
 struct ForeignKeyRow {
     table_id: String,
     references_id: String,
     columns: Vec<String>,
     referenced_columns: Vec<String>,
+    is_unique: bool,
+    nullable: bool,
 }
 
 #[derive(sqlx::FromRow)]
@@ -210,8 +249,26 @@ impl Driver for Postgres {
                 columns: row.columns,
                 references: row.references_id,
                 referenced_columns: row.referenced_columns,
+                unique: row.is_unique,
+                nullable: row.nullable,
             })
             .collect())
+    }
+
+    async fn table_details(&self) -> Result<Vec<TableDetails>, DriverError> {
+        let rows: Vec<DetailRow> = sqlx::query_as(TABLE_DETAILS).fetch_all(&self.pool).await?;
+        Ok(sql::table_details(rows.into_iter().map(|row| {
+            sql::DetailRow {
+                table: row.table_id,
+                rows: row.row_estimate,
+                column: ColumnDetails {
+                    name: row.name,
+                    nullable: row.nullable,
+                    unique: row.is_unique,
+                    indexed: row.indexed,
+                },
+            }
+        })))
     }
 
     async fn table_page(&self, table: &str, query: &TableQuery) -> Result<TablePage, DriverError> {

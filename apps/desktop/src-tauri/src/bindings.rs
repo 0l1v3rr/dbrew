@@ -27,6 +27,8 @@ pub fn builder() -> Builder<tauri::Wry> {
             commands::sessions::open_connection,
             commands::sessions::close_connection,
             commands::sessions::load_schema,
+            commands::sessions::load_foreign_keys,
+            commands::sessions::load_table_details,
             commands::sessions::load_table,
             commands::sessions::save_table,
             commands::sessions::run_query,
@@ -49,6 +51,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             commands::mcp::list_mcp_approvals,
             commands::mcp::answer_mcp_approval,
             commands::diagnostics::get_diagnostics,
+            commands::files::save_file,
         ])
         .events(collect_events![commands::mcp::McpApprovalsChanged])
 }

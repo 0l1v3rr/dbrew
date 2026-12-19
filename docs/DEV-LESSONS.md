@@ -96,3 +96,6 @@ IDENTITY`, which refuses any value, and we only treated generated columns as rea
   log from the request, so a change could finish unlogged when the client went away. Work that
   outlives its caller must write its own record in the same task; test it by giving up on a slow
   call.
+- 2026-12-19: The diagram's right-click menu came out larger than the sidebar's, because the
+  compact menu text was a class each menu had to add. A look every instance must share belongs
+  in one global rule, not in a helper each caller has to remember.

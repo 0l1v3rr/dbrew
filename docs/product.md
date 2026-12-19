@@ -78,7 +78,24 @@ use AI coding tools such as Claude Code.
 
 ### ERD
 
-- A good-looking, live, auto-laid-out diagram of the schema. Click a relationship to see the join.
+- View Diagram in the right-click menu of a connection opens a diagram tab (D-045): every table
+  with its fields and a line from each foreign key to the key it points to. Badges mark primary
+  (PK), foreign (FK) and unique (UK) keys, indexed fields (IX) and fields that take NULL; the
+  header shows the table's row estimate. The ends of a line show the relation in crow's foot notation (many or one on the child, one
+  or zero-or-one on the parent).
+- A canvas like Figma or Miro: scroll moves, pinch or Cmd/Ctrl+scroll zooms at the pointer, a
+  drag on the background or with the middle button moves, a drag on a table moves the table.
+- Hovering a line, a key or a table header colors its relations and dims the others; a card shows
+  the field, its type and its relations with their type.
+- Toolbar: search (a table that matches by name shows whole, otherwise only its matching fields),
+  All Fields or Keys Only, the Tables picker to hide and show tables, zoom, Fit to Screen, Auto
+  Layout and Save Image (a PNG of the whole diagram, not only the visible part).
+- Double-click a table to open it. Right-click a table for Open, New Query, Copy Name and Hide
+  Table; right-click the background for the canvas actions.
+- A diagram opens fitted to the screen, or at 85% from its top left corner when fitting would make
+  it smaller. Keys Only keeps primary, foreign and unique keys.
+- Table positions, hidden tables and the mode are kept with the tab. Views are not shown.
+- Ideas for later are in [ideas.md](ideas.md) (Diagram extras).
 
 ### MCP Server
 

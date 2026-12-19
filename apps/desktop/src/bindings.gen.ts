@@ -27,6 +27,8 @@ export const commands = {
 	openConnection: (id: string, secrets: ConnectionSecrets | null, trustedHostKey: string | null, options?: InvokeOptions) => __TAURI_INVOKE<OpenOutcome_Serialize>("open_connection", { id, secrets, trustedHostKey }, options),
 	closeConnection: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("close_connection", { id }, options),
 	loadSchema: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<SchemaNode_Serialize[]>("load_schema", { id }, options),
+	loadForeignKeys: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ForeignKey[]>("load_foreign_keys", { id }, options),
+	loadTableDetails: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<TableDetails_Serialize[]>("load_table_details", { id }, options),
 	loadTable: (id: string, table: string, query: TableQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TablePage_Serialize>("load_table", { id, table, query }, options),
 	saveTable: (id: string, table: string, changes: RowChange[], options?: InvokeOptions) => __TAURI_INVOKE<null>("save_table", { id, table, changes }, options),
 	runQuery: (id: string, runId: string, sql: string, options?: InvokeOptions) => __TAURI_INVOKE<QueryResult>("run_query", { id, runId, sql }, options),
@@ -50,6 +52,8 @@ export const commands = {
 	listMcpApprovals: (options?: InvokeOptions) => __TAURI_INVOKE<McpApproval_Serialize[]>("list_mcp_approvals", undefined, options),
 	answerMcpApproval: (id: number, approved: boolean, options?: InvokeOptions) => __TAURI_INVOKE<void>("answer_mcp_approval", { id, approved }, options),
 	getDiagnostics: (options?: InvokeOptions) => __TAURI_INVOKE<Diagnostics>("get_diagnostics", undefined, options),
+	/** Writes a file the UI made (an exported image) to the path the user picked in the save dialog. */
+	saveFile: (path: string, contents: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("save_file", { path, contents }, options),
 };
 
 /** Events */
@@ -117,6 +121,15 @@ export type AuthMethod_Serialize = {
 export type ChoiceOption = {
 	value: string,
 	label: string,
+};
+
+export type ColumnDetails = {
+	name: string,
+	nullable: boolean,
+	/**  A unique index on this column alone, the primary key included. */
+	unique: boolean,
+	/**  An index starts with this column, so finding rows by it is fast. */
+	indexed: boolean,
 };
 
 export type ColumnKey = "primary" | "foreign";
@@ -214,6 +227,12 @@ export type Diagnostics = {
 	log: string,
 };
 
+/**  Where the user dragged a table of a diagram to. */
+export type DiagramPoint = {
+	x: number,
+	y: number,
+};
+
 export type Endpoint = Endpoint_Serialize | Endpoint_Deserialize;
 
 export type EndpointSpec = { kind: "server"; defaultPort: number } | { kind: "file" };
@@ -292,6 +311,24 @@ export type Field_Serialize = {
 
 export type FileEndpoint = {
 	path: string,
+};
+
+/**
+ *  A foreign key of a table. `table` and `references` are the ids of their schema nodes, the
+ *  columns are column names, in the order of the key.
+ */
+export type ForeignKey = {
+	table: string,
+	columns: string[],
+	references: string,
+	referencedColumns: string[],
+	/**
+	 *  At most one row of `table` points to a referenced row: a primary key or a unique index
+	 *  covers the columns.
+	 */
+	unique: boolean,
+	/**  A row may point to nothing: one of the columns takes NULL. */
+	nullable: boolean,
 };
 
 /**
@@ -494,26 +531,34 @@ export type ReadOnlyReason = "view" | "noPrimaryKey" | "noPermission";
 export type RowChange = { kind: "insert"; values: { [key in string]: string | null } } | { kind: "update"; key: string[]; values: { [key in string]: string | null } } | { kind: "delete"; key: string[] };
 
 /**
- *  A tab of the main panel, kept so the next start can open it again: a table, or a query with
- *  its text.
+ *  A tab of the main panel, kept so the next start can open it again: a table, a query with
+ *  its text, or a diagram with what the user arranged in it.
  */
 export type SavedTab = SavedTab_Serialize | SavedTab_Deserialize;
 
 /**
- *  A tab of the main panel, kept so the next start can open it again: a table, or a query with
- *  its text.
+ *  A tab of the main panel, kept so the next start can open it again: a table, a query with
+ *  its text, or a diagram with what the user arranged in it.
  */
 export type SavedTab_Deserialize = { kind: "table"; id: string; title: string; connectionId: string; nodeId: string } | { kind: "query"; id: string; title: string; connectionId: string; 
 /**  The table or view the tab was opened on, which its sample statements are for. */
-nodeId?: string | null; sql: string };
+nodeId?: string | null; sql: string } | { kind: "diagram"; id: string; title: string; connectionId: string; 
+/**  The ids of the schema nodes of the tables the user hid. */
+hiddenTables: string[]; keysOnly: boolean; 
+/**  By the id of the table's schema node. The other tables are laid out automatically. */
+positions: { [key in string]: DiagramPoint } };
 
 /**
- *  A tab of the main panel, kept so the next start can open it again: a table, or a query with
- *  its text.
+ *  A tab of the main panel, kept so the next start can open it again: a table, a query with
+ *  its text, or a diagram with what the user arranged in it.
  */
 export type SavedTab_Serialize = { kind: "table"; id: string; title: string; connectionId: string; nodeId: string } | { kind: "query"; id: string; title: string; connectionId: string; 
 /**  The table or view the tab was opened on, which its sample statements are for. */
-nodeId: string | null; sql: string };
+nodeId: string | null; sql: string } | { kind: "diagram"; id: string; title: string; connectionId: string; 
+/**  The ids of the schema nodes of the tables the user hid. */
+hiddenTables: string[]; keysOnly: boolean; 
+/**  By the id of the table's schema node. The other tables are laid out automatically. */
+positions: { [key in string]: DiagramPoint } };
 
 export type SavedTabs = SavedTabs_Serialize | SavedTabs_Deserialize;
 
@@ -597,6 +642,34 @@ export type TableColumn = {
 	 *  `GENERATED ALWAYS`), so it cannot be written.
 	 */
 	generated: boolean,
+};
+
+/**
+ *  What a diagram shows about a table besides its columns and keys. `table` is the id of its
+ *  schema node; the columns are in the table's order.
+ */
+export type TableDetails = TableDetails_Serialize | TableDetails_Deserialize;
+
+/**
+ *  What a diagram shows about a table besides its columns and keys. `table` is the id of its
+ *  schema node; the columns are in the table's order.
+ */
+export type TableDetails_Deserialize = {
+	table: string,
+	/**  The row count from the database's statistics; none when it has not counted yet. */
+	rows?: number | null,
+	columns: ColumnDetails[],
+};
+
+/**
+ *  What a diagram shows about a table besides its columns and keys. `table` is the id of its
+ *  schema node; the columns are in the table's order.
+ */
+export type TableDetails_Serialize = {
+	table: string,
+	/**  The row count from the database's statistics; none when it has not counted yet. */
+	rows: number | null,
+	columns: ColumnDetails[],
 };
 
 /**  `columns` are all columns of the table; the values of a row follow the columns of the query. */

@@ -2,6 +2,14 @@
   "unreleased": [
     {
       "type": "added",
+      "text": "Diagram: View Diagram in the right-click menu of a connection opens its tables as an ER diagram in a tab. Badges mark primary, foreign and unique keys, indexed fields and fields that take NULL, and each table shows its row estimate. Lines join the keys and show the relation at their ends (crow's foot), and a line, a key or a table lights up its relations on hover. Scroll to move, pinch or Cmd/Ctrl+scroll to zoom, drag a table to move it. Search, hide tables, switch between All Fields and Keys Only, Fit to Screen, Auto Layout and Save Image (a PNG of the whole diagram). Double-click a table to open it. A large diagram opens at 85% instead of shrinking to fit. The layout is kept with the tab."
+    },
+    {
+      "type": "changed",
+      "text": "Every right-click and dropdown menu uses the smaller text of the sidebar menus."
+    },
+    {
+      "type": "added",
       "text": "MySQL connections: test, open, schema tree, table data with filter, sort and editing, query tabs with Stop, SSH tunnels and the MCP server, everything PostgreSQL has. Leave Database empty to see every database on the server. Binary data shows as hex (0xCAFE), bits as binary digits and geometry as WKT, and each can be edited in that form."
     },
     {

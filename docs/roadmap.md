@@ -47,7 +47,7 @@ Rough order, not dates. Each milestone should end with a usable app.
 - SQL editor with history and snippets. Done for PostgreSQL: query tabs that run any SQL and
   show the rows or the rows affected, with Stop and sample statements (D-039). Next: history,
   snippets.
-- ERD view.
+- ERD view. Done: the diagram tab (D-045). Extras are in [ideas.md](ideas.md).
 
 ## 0.7: MVP Release (done)
 

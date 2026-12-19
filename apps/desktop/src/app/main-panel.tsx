@@ -1,4 +1,4 @@
-import { FileCodeIcon, PanelLeftOpenIcon, TableIcon } from "lucide-react";
+import { FileCodeIcon, PanelLeftOpenIcon, TableIcon, WorkflowIcon } from "lucide-react";
 import { lazy, Suspense } from "react";
 import { HomePage } from "@/app/home-page.tsx";
 import type { SavedTab } from "@/features/settings/api.ts";
@@ -15,6 +15,7 @@ import {
   type Project,
   statusDot,
 } from "@/features/connections/types.ts";
+import type { DiagramLayout } from "@/features/diagram/diagram-model.ts";
 import { cn } from "@/lib/utils.ts";
 
 const TableView = lazy(async () => ({
@@ -24,6 +25,12 @@ const TableView = lazy(async () => ({
 const QueryView = lazy(async () => ({
   default: (await import("@/features/query/query-view.tsx")).QueryView,
 }));
+
+const DiagramView = lazy(async () => ({
+  default: (await import("@/features/diagram/diagram-view.tsx")).DiagramView,
+}));
+
+const tabIcons = { table: TableIcon, query: FileCodeIcon, diagram: WorkflowIcon };
 
 export type MainPanelProps = {
   tabs: TabsState<SavedTab>;
@@ -35,6 +42,9 @@ export type MainPanelProps = {
   onTabsChange: (tabs: TabsState<SavedTab>) => void;
   onNewQuery?: () => void;
   onQueryChange: (tabId: string, sql: string) => void;
+  onDiagramChange: (tabId: string, layout: DiagramLayout) => void;
+  onOpenTable: (connectionId: string, table: { id: string; label: string }) => void;
+  onOpenQuery: (connectionId: string, tableId: string) => void;
   onConnect: (connectionId: string) => void;
   onRefreshConnection: (connectionId: string) => void;
 };
@@ -49,6 +59,9 @@ export function MainPanel({
   onTabsChange,
   onNewQuery,
   onQueryChange,
+  onDiagramChange,
+  onOpenTable,
+  onOpenQuery,
   onConnect,
   onRefreshConnection,
 }: MainPanelProps): React.JSX.Element {
@@ -92,7 +105,7 @@ export function MainPanel({
           tabs={tabs.tabs.map((tab) => ({
             id: tab.id,
             title: tab.title,
-            icon: tab.kind === "query" ? FileCodeIcon : TableIcon,
+            icon: tabIcons[tab.kind],
           }))}
           activeId={tabs.activeId}
           onActivate={(id) => {
@@ -129,6 +142,23 @@ export function MainPanel({
                       }}
                       onRefreshConnection={() => {
                         onRefreshConnection(tab.connectionId);
+                      }}
+                    />
+                  ) : tab.kind === "diagram" ? (
+                    <DiagramView
+                      connection={tabConnection}
+                      layout={tab}
+                      onLayoutChange={(layout) => {
+                        onDiagramChange(tab.id, layout);
+                      }}
+                      onOpenTable={(table) => {
+                        onOpenTable(tab.connectionId, { id: table.id, label: table.name });
+                      }}
+                      onNewQuery={(table) => {
+                        onOpenQuery(tab.connectionId, table.id);
+                      }}
+                      onConnect={() => {
+                        onConnect(tab.connectionId);
                       }}
                     />
                   ) : (

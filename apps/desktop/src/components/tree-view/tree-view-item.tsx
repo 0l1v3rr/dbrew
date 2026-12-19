@@ -2,7 +2,6 @@ import { ChevronRightIcon } from "lucide-react";
 import type { VisibleTreeNode } from "@/components/tree-view/flatten-tree.ts";
 import { OptionalContextMenu } from "@/components/optional-context-menu.tsx";
 import { RowActionsMenu } from "@/components/row-actions-menu.tsx";
-import { sidebarMenuText } from "@/lib/sidebar-menu.ts";
 import { cn } from "@/lib/utils.ts";
 
 export type TreeViewItemProps = {
@@ -97,5 +96,5 @@ export function TreeViewItem({
     </li>
   );
 
-  return <OptionalContextMenu trigger={row} menu={contextMenu} className={sidebarMenuText} />;
+  return <OptionalContextMenu trigger={row} menu={contextMenu} />;
 }

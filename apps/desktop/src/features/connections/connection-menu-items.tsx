@@ -8,6 +8,7 @@ import {
   RefreshCwIcon,
   Trash2Icon,
   UnplugIcon,
+  WorkflowIcon,
 } from "lucide-react";
 import {
   ContextMenuGroup,
@@ -20,8 +21,6 @@ import {
 import { ProjectIcon } from "@/features/connections/project-icon.tsx";
 import { type ConnectionStatus, type Project, UNGROUPED } from "@/features/connections/types.ts";
 import { copyText } from "@/lib/copy-text.ts";
-import { sidebarMenuText } from "@/lib/sidebar-menu.ts";
-import { cn } from "@/lib/utils.ts";
 
 export type ConnectionMenuItemsProps = {
   status: ConnectionStatus;
@@ -29,6 +28,7 @@ export type ConnectionMenuItemsProps = {
   groupId: string;
   otherProjects: Project[];
   onNewQuery: () => void;
+  onViewDiagram: () => void;
   onConnect: () => void;
   onDisconnect: () => void;
   onRefresh: () => void;
@@ -43,6 +43,7 @@ export function ConnectionMenuItems({
   groupId,
   otherProjects,
   onNewQuery,
+  onViewDiagram,
   onConnect,
   onDisconnect,
   onRefresh,
@@ -60,6 +61,10 @@ export function ConnectionMenuItems({
         >
           <FileCodeIcon />
           New Query
+        </ContextMenuItem>
+        <ContextMenuItem onClick={onViewDiagram}>
+          <WorkflowIcon />
+          View Diagram
         </ContextMenuItem>
         {status === "connected" ? (
           <>
@@ -104,7 +109,7 @@ export function ConnectionMenuItems({
                   <FolderInputIcon />
                   Move to Project
                 </ContextMenuSubTrigger>
-                <ContextMenuSubContent className={cn("min-w-40", sidebarMenuText)}>
+                <ContextMenuSubContent className="min-w-40">
                   <ContextMenuGroup>
                     {otherProjects.map((project) => (
                       <ContextMenuItem

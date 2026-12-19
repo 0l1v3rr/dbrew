@@ -10,6 +10,7 @@ type SidebarHandlers = {
   onOpenProjectSettings?: () => void;
   onOpenNode?: () => void;
   onNewQuery?: () => void;
+  onViewDiagram?: () => void;
   onNewConnection?: () => void;
 };
 
@@ -18,6 +19,7 @@ function Sidebar({
   onOpenProjectSettings = vi.fn(),
   onOpenNode = vi.fn(),
   onNewQuery = vi.fn(),
+  onViewDiagram = vi.fn(),
   onNewConnection = vi.fn(),
 }: SidebarHandlers): React.JSX.Element {
   const store = useConnectionStore();
@@ -28,6 +30,7 @@ function Sidebar({
       onActivateConnection={vi.fn()}
       onOpenNode={onOpenNode}
       onNewQuery={onNewQuery}
+      onViewDiagram={onViewDiagram}
       onOpenSettings={vi.fn()}
       onOpenProjectSettings={onOpenProjectSettings}
       onNewConnection={onNewConnection}
@@ -129,6 +132,16 @@ describe("ConnectionSidebar", () => {
       expect.objectContaining({ id: "local-postgres" }),
       null,
     );
+  });
+
+  it("opens the diagram of a connection from its context menu", async () => {
+    const onViewDiagram = vi.fn();
+    await renderSidebar({ onViewDiagram });
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: /Local Postgres/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "View Diagram" }));
+
+    expect(onViewDiagram).toHaveBeenCalledWith(expect.objectContaining({ id: "local-postgres" }));
   });
 
   it("asks for a new connection in a project from its actions menu", async () => {

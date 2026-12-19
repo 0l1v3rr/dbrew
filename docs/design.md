@@ -164,8 +164,19 @@ regardless of theme.
   `Alert` strip with the database message and no stale rows; a stopped one is titled "Query
   Stopped". The `StatusBar` has the Production
   chip on the left and the time and the row count on the right ("First 10,000 rows" when cut).
+- **Diagram view:** a `h-9` toolbar (search, All Fields or Keys Only as a `ToggleGroup`, the
+  Tables picker | zoom out, the zoom percent, zoom in, Fit to Screen, Auto Layout, Save Image),
+  the canvas on a dot grid, and the `StatusBar` with the Production chip and the table and
+  relation counts. A table is a card with a `primary` top border, the name in the header and one
+  row per field: key badges (PK, FK, UK, IX) in the key colors, the name, the type in mono on the
+  right and a dim NULL badge after it for a column that takes NULL. The header shows the schema
+  (when there are several) and the row estimate (`~48K rows`). A diagram opens fitted, or at 85%
+  from its top left corner when fitting would make it smaller; Fit to Screen always fits. Lines are muted curves from key to key with crow's foot ends; the hovered relations are
+  `primary` and drawn on top, the others dim. Colors come from the theme tokens
+  (`paint-diagram.ts`), never raw values, so the saved image follows the theme too.
 - **Tabs:** a table tab has the table icon, a query tab the file-code icon and the title
-  "Query N". The plus next to the tabs opens a query on the connection in the header.
+  "Query N", a diagram tab the workflow icon and the title "<Connection> Diagram". The plus next
+  to the tabs opens a query on the connection in the header.
 - **Grid selection:** the row number column shows a checkbox on hover and when selected; a
   selected row or column is tinted with `primary`. Grid text follows Settings > Font Size.
 - **Empty and loading:** `Empty` with one next action; `Skeleton` shaped like the content.
@@ -191,7 +202,11 @@ regardless of theme.
   chevron or a double-click.
 - **Keys:** a primary key is `text-primary-key` (gold `KeyRoundIcon`), a foreign key
   `text-foreign-key` (teal `LinkIcon`), everywhere: tree, grid header, Columns menu, inspector.
-  Use `PrimaryKeyIcon` and `ForeignKeyIcon`, never color a key icon by hand.
+  Use `PrimaryKeyIcon` and `ForeignKeyIcon`, never color a key icon by hand. A unique key is
+  `unique-key` (violet), an index muted (both only in the diagram so far).
+- **Menu text:** every context and dropdown menu has items at 13 px and labels at 11 px, the size
+  of the sidebar. One unlayered rule in `globals.css` sets it; never set a text size on a menu or
+  its items.
 - **Menu icons:** every menu item has an icon (checkbox and radio items have their mark instead);
   `src/test/menu-icons.test.ts` fails on an item without one. They are muted; only a destructive item has a red icon. One unlayered rule in
   `globals.css` does this for context and dropdown menus; do not color menu icons by hand.
@@ -221,8 +236,8 @@ regardless of theme.
   cards (engine logo, name, environment badge, host in mono). Projects, connections and tree rows
   without a detail (not columns) show a `RowActionsMenu` on hover with the right-click items. Sidebar
   text is 1 px under the usual sizes: rows 13 px, counts and notes 11 px, mono hosts and column
-  types 10 px (`ConnectionSummary size="sm"`). Sidebar menus (right-click and three dots) add
-  `sidebarMenuText` from `lib/sidebar-menu.ts`: items 13 px, labels 11 px. Both open and close with the chevron row and can be
+  types 10 px (`ConnectionSummary size="sm"`). Sidebar menus (right-click and three dots) have
+  the menu text of every menu (see Menu text). Both open and close with the chevron row and can be
   dragged.
 - **Selection:** the sidebar highlights only the table of the active tab. Clicks do not leave
   other rows highlighted. Only tables open a tab; columns and folders are information. Schema nodes

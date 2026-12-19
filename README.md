@@ -31,6 +31,9 @@ its own is the update check, which you can turn off.
   large tables. Edit, add, duplicate and delete rows, saved in one transaction.
 - **SQL editor:** query tabs with completion, run the statement under the cursor or the selection,
   stop a running query, sample statements for a table.
+- **ER diagram:** the tables of a connection on a canvas you can pan and zoom, with the relations
+  drawn between the keys, badges for keys, indexes and nullable fields and row counts. Move
+  tables, hide some, search, save the whole diagram as an image.
 - **MCP server:** let Claude Code, Cursor or any MCP client list connections, read schemas and run
   queries, with AI access set per connection and your approval before any change on production.
 - **Comfort:** light and dark themes, tabs that come back at the next start, automatic updates.

@@ -181,6 +181,8 @@ mod tests {
             columns: vec!["category_id".to_owned()],
             references: "public.categories".to_owned(),
             referenced_columns: vec!["id".to_owned()],
+            unique: false,
+            nullable: true,
         }]
     }
 

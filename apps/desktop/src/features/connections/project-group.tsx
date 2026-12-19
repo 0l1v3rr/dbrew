@@ -13,7 +13,6 @@ import {
   type ProjectMenuItemsProps,
 } from "@/features/connections/project-menu-items.tsx";
 import type { Project } from "@/features/connections/types.ts";
-import { sidebarMenuText } from "@/lib/sidebar-menu.ts";
 import { cn } from "@/lib/utils.ts";
 
 export type ProjectGroupProps = ProjectMenuItemsProps & {
@@ -85,7 +84,7 @@ export function ProjectGroup({
             <ProjectMenuItems {...menu} />
           </RowActionsMenu>
         </ContextMenuTrigger>
-        <ContextMenuContent className={cn("min-w-48", sidebarMenuText)}>
+        <ContextMenuContent className="min-w-48">
           <ProjectMenuItems {...menu} />
         </ContextMenuContent>
       </ContextMenu>

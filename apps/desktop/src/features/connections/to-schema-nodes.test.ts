@@ -28,7 +28,12 @@ describe("toSchemaNodes", () => {
       { ...node("id", { type: "column", data: "number", key: "primary" }), detail: "bigint" },
     ]);
 
-    expect(column).toMatchObject({ kind: "column", icon: PrimaryKeyIcon, detail: "bigint" });
+    expect(column).toMatchObject({
+      kind: "column",
+      key: "primary",
+      icon: PrimaryKeyIcon,
+      detail: "bigint",
+    });
   });
 
   it("leaves a node without children as a leaf", () => {
