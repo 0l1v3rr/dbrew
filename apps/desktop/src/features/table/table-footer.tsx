@@ -1,14 +1,3 @@
-import {
-  CheckIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  CopyPlusIcon,
-  LockIcon,
-  PlusIcon,
-  RotateCwIcon,
-  Trash2Icon,
-  Undo2Icon,
-} from "lucide-react";
 import type { ReadOnlyReason } from "@/bindings.gen.ts";
 import type { SelectionStats } from "@/components/data-grid/selection-stats.ts";
 import { OptionSelect } from "@/components/option-select.tsx";
@@ -20,6 +9,17 @@ import { Separator } from "@/components/ui/separator.tsx";
 import { Spinner } from "@/components/ui/spinner.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx";
 import { rowLimits } from "@/features/settings/preferences-store.ts";
+import {
+  CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CopyPlusIcon,
+  LockIcon,
+  PlusIcon,
+  RotateCwIcon,
+  Trash2Icon,
+  Undo2Icon,
+} from "lucide-react";
 
 export type TableFooterProps = {
   loading: boolean;
@@ -56,7 +56,7 @@ const readOnlyReasons: Record<ReadOnlyReason, string> = {
 const refreshOptions = [
   { label: "Refresh Off", value: "0" },
   ...[5, 10, 30, 60].map((seconds) => ({
-    label: `Every ${String(seconds)} s`,
+    label: `Every ${String(seconds)}s`,
     value: String(seconds),
   })),
 ];
