@@ -126,6 +126,22 @@ describe("McpSettings", () => {
     expect(screen.queryByText(/secret-token/)).not.toBeInTheDocument();
   });
 
+  it("shows the Codex setup with the token once it is shown", async () => {
+    renderSettings({ get_mcp_token: () => "secret-token" });
+
+    fireEvent.click(await screen.findByRole("tab", { name: "Codex" }));
+
+    expect(
+      await screen.findByText(/http_headers = \{ Authorization = "Bearer \*{8}" \}/),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show Token" }));
+
+    expect(
+      await screen.findByText(/http_headers = \{ Authorization = "Bearer secret-token" \}/),
+    ).toBeInTheDocument();
+  });
+
   it("creates a new token only after the user confirmed", async () => {
     const newToken = vi.fn(() => "fresh-token");
     renderSettings({ new_mcp_token: newToken });
