@@ -1,11 +1,25 @@
 import { FileCodeIcon, PanelLeftOpenIcon, TableIcon, WorkflowIcon } from "lucide-react";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import { HomePage } from "@/app/home-page.tsx";
 import type { SavedTab } from "@/features/settings/api.ts";
 import { ConnectionSummary } from "@/components/connection-summary.tsx";
 import { TooltipIconButton } from "@/components/tooltip-icon-button.tsx";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog.tsx";
 import { WindowHeader } from "@/components/window-header.tsx";
-import { closeTabs, type TabsState } from "@/components/workspace-tabs/tab-actions.ts";
+import {
+  closeTabs,
+  discardedChanges,
+  type TabsState,
+} from "@/components/workspace-tabs/tab-actions.ts";
 import { WorkspaceTabMenu } from "@/components/workspace-tabs/workspace-tab-menu.tsx";
 import { WorkspaceTabs } from "@/components/workspace-tabs/workspace-tabs.tsx";
 import { ProjectIcon } from "@/features/connections/project-icon.tsx";
@@ -66,6 +80,32 @@ export function MainPanel({
   onRefreshConnection,
 }: MainPanelProps): React.JSX.Element {
   const activeIndex = tabs.tabs.findIndex((tab) => tab.id === tabs.activeId);
+  const [pending, setPending] = useState<ReadonlyMap<string, number>>(new Map());
+  const [closing, setClosing] = useState({ open: false, next: tabs, count: 0 });
+
+  const changeTabs = (next: TabsState<SavedTab>): void => {
+    const count = discardedChanges(tabs, next, pending);
+    if (count === 0) {
+      onTabsChange(next);
+    } else {
+      setClosing({ open: true, next, count });
+    }
+  };
+
+  const setPendingCount = (tabId: string, count: number): void => {
+    setPending((current) => {
+      if ((current.get(tabId) ?? 0) === count) {
+        return current;
+      }
+      const next = new Map(current);
+      if (count === 0) {
+        next.delete(tabId);
+      } else {
+        next.set(tabId, count);
+      }
+      return next;
+    });
+  };
 
   return (
     <main className="flex h-full min-w-0 flex-col bg-background">
@@ -106,18 +146,19 @@ export function MainPanel({
             id: tab.id,
             title: tab.title,
             icon: tabIcons[tab.kind],
+            dirty: pending.has(tab.id),
           }))}
           activeId={tabs.activeId}
           onActivate={(id) => {
             onTabsChange({ ...tabs, activeId: id });
           }}
           onClose={(id) => {
-            onTabsChange(closeTabs(tabs, (tab) => tab.id !== id));
+            changeTabs(closeTabs(tabs, (tab) => tab.id !== id));
           }}
           onNew={onNewQuery}
           contextMenu={(data) => {
             const tab = tabs.tabs.find((entry) => entry.id === data.id);
-            return tab && <WorkspaceTabMenu tab={tab} state={tabs} onChange={onTabsChange} />;
+            return tab && <WorkspaceTabMenu tab={tab} state={tabs} onChange={changeTabs} />;
           }}
         />
       )}
@@ -173,6 +214,9 @@ export function MainPanel({
                       onRefreshConnection={() => {
                         onRefreshConnection(tab.connectionId);
                       }}
+                      onPendingCountChange={(count) => {
+                        setPendingCount(tab.id, count);
+                      }}
                     />
                   )}
                 </Suspense>
@@ -181,6 +225,36 @@ export function MainPanel({
           );
         })}
       </div>
+      <AlertDialog
+        open={closing.open}
+        onOpenChange={(open) => {
+          setClosing((current) => ({ ...current, open }));
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Discard {closing.count.toLocaleString()} Unsaved{" "}
+              {closing.count === 1 ? "Change" : "Changes"}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Closing throws away the edits that were not saved.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                setClosing((current) => ({ ...current, open: false }));
+                onTabsChange(closing.next);
+              }}
+            >
+              Discard
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </main>
   );
 }

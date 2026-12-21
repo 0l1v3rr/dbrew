@@ -25,4 +25,10 @@ describe("WorkspaceTabs", () => {
 
     expect(onClose).toHaveBeenCalledWith("a");
   });
+
+  it("shows a dot on a tab with unsaved changes only", () => {
+    render(<WorkspaceTabs tabs={tabs} activeId="a" onActivate={vi.fn()} onClose={vi.fn()} />);
+
+    expect(screen.getAllByRole("img", { name: "Unsaved Changes" })).toHaveLength(1);
+  });
 });

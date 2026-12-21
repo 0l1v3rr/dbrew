@@ -25,10 +25,12 @@ its own is the update check, which you can turn off.
 
 - **Engines:** PostgreSQL, MySQL, MariaDB and SQLite. Redis and more are coming.
 - **Connections:** grouped by project and environment (dev, test, prod) with icons and colors,
-  SSH tunnels, passwords in the OS keychain. Production is always marked in red.
+  SSH tunnels, passwords in the OS keychain, Duplicate for a second connection to the same server.
+  Production is always marked in red.
 - **Schema tree:** schemas, tables, views, functions and columns with their types and keys.
 - **Data grid:** filter with a SQL `WHERE`, sort by several columns, pick columns, page through
-  large tables. Edit, add, duplicate and delete rows, saved in one transaction.
+  large tables. Edit, add, duplicate and delete rows, saved in one transaction; a tab with unsaved
+  edits shows a dot and asks before it closes.
 - **SQL editor:** query tabs with completion, run the statement under the cursor or the selection,
   stop a running query, sample statements for a table.
 - **ER diagram:** the tables of a connection on a canvas you can pan and zoom, with the relations
