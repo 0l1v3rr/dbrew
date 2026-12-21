@@ -1,5 +1,6 @@
 import {
   CopyIcon,
+  CopyPlusIcon,
   FileCodeIcon,
   FolderInputIcon,
   FolderMinusIcon,
@@ -34,6 +35,7 @@ export type ConnectionMenuItemsProps = {
   onRefresh: () => void;
   onMove: (groupId: string) => void;
   onEdit: () => void;
+  onDuplicate: () => void;
   onDelete: () => void;
 };
 
@@ -49,6 +51,7 @@ export function ConnectionMenuItems({
   onRefresh,
   onMove,
   onEdit,
+  onDuplicate,
   onDelete,
 }: ConnectionMenuItemsProps): React.JSX.Element {
   return (
@@ -89,6 +92,10 @@ export function ConnectionMenuItems({
         <ContextMenuItem onClick={onEdit}>
           <PencilIcon />
           Edit Connection
+        </ContextMenuItem>
+        <ContextMenuItem onClick={onDuplicate}>
+          <CopyPlusIcon />
+          Duplicate
         </ContextMenuItem>
         <ContextMenuItem
           onClick={() => {
