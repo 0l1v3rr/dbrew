@@ -23,6 +23,12 @@ describe("clientSetups", () => {
     });
   });
 
+  it("builds the TOML that Codex reads", () => {
+    expect(codeOf("codex")).toBe(
+      '[mcp_servers.dbrew-dev]\nurl = "http://127.0.0.1:7481/mcp"\nhttp_headers = { Authorization = "Bearer secret" }',
+    );
+  });
+
   it("gives other clients the URL and the header", () => {
     expect(codeOf("other")).toBe("http://127.0.0.1:7481/mcp\nAuthorization: Bearer secret");
   });

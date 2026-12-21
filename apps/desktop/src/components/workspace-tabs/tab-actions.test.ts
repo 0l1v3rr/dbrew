@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   closeTabs,
+  discardedChanges,
   duplicateTab,
   type TabsState,
 } from "@/components/workspace-tabs/tab-actions.ts";
@@ -54,5 +55,24 @@ describe("duplicateTab", () => {
 
     expect(next.tabs.at(-1)).toEqual({ id: "a2", title: "orders (copy)" });
     expect(next.activeId).toBe("a2");
+  });
+});
+
+describe("discardedChanges", () => {
+  const pending = new Map([
+    ["a", 2],
+    ["c", 1],
+  ]);
+
+  it("counts the pending changes of the tabs that close", () => {
+    const next = closeTabs(state("a"), (tab) => tab.id === "b");
+
+    expect(discardedChanges(state("a"), next, pending)).toBe(3);
+  });
+
+  it("is zero when only clean tabs close", () => {
+    const next = closeTabs(state("a"), (tab) => tab.id !== "b");
+
+    expect(discardedChanges(state("a"), next, pending)).toBe(0);
   });
 });
