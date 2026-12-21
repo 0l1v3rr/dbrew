@@ -73,7 +73,8 @@ use AI coding tools such as Claude Code.
 - Any SQL the database user may run is allowed. Rows show in the grid, a change shows the rows it
   affected. The text is kept with the tab. Stop cancels a running statement.
 - A tab opened on a table has sample buttons (SELECT \*, SELECT, INSERT, UPDATE, DELETE) that
-  add a statement for that table to the editor.
+  add a statement for that table to the editor. UPDATE and DELETE filter on the primary key with a
+  placeholder value, so they change nothing until you fill it in.
 - Planned: history and snippets per project, Stop, saved `.sql` files.
 
 ### ERD

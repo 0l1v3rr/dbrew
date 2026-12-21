@@ -36,8 +36,7 @@ Format: `- **Name:** one sentence. (date, who)`
   for several databases behind one server. Until then each connection has its own settings
   (D-033). (2026-12-17, Oliver)
 - **Query tab extras:** Run All, format SQL, open and save `.sql` files, a tab per result of a
-  script, export the result, sample statements that put the primary key in `WHERE`. (2026-12-18,
-  Oliver and Claude)
+  script, export the result. (2026-12-18, Oliver and Claude)
 - **Diagram extras:** a minimap, copy the image to the clipboard and export as SVG, remember the
   layout per connection after the tab is closed, one diagram per schema, views in the diagram,
   focus on a table and its neighbors,

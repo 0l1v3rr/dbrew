@@ -1,6 +1,10 @@
 {
   "unreleased": [
     {
+      "type": "changed",
+      "text": "The UPDATE and DELETE sample statements of a table with a primary key end in WHERE id = '[id]' (every key column, joined with AND) instead of WHERE false. Replace the placeholder to pick the row."
+    },
+    {
       "type": "added",
       "text": "MariaDB connections: everything MySQL has, on the same driver. System-versioned tables open and edit like any table, sequences are left out of the tree, and UUID and INET6 values show and edit as text."
     },

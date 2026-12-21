@@ -20,10 +20,11 @@ export function findSchemaNode(nodes: readonly SchemaNode[], id: string): Schema
 export function sampleStatements(table: SchemaNode, limit: number): SampleStatement[] {
   const columns = (table.children ?? [])
     .filter((child) => child.kind === "column")
-    .map((child) => ({
-      name: child.id.slice(table.id.length + 1),
-      value: `'[${child.label}]'`,
-    }));
+    .map((child) => {
+      const name = child.id.slice(table.id.length + 1);
+      const value = `'[${child.label}]'`;
+      return { name, value, assignment: `${name} = ${value}`, primary: child.key === "primary" };
+    });
 
   if (columns.length === 0) {
     return [];
@@ -31,13 +32,15 @@ export function sampleStatements(table: SchemaNode, limit: number): SampleStatem
 
   const names = columns.map((column) => column.name).join(", ");
   const values = columns.map((column) => column.value).join(", ");
-  const assignments = columns.map((column) => `${column.name} = ${column.value}`).join(",\n    ");
+  const assignments = columns.map((column) => column.assignment).join(",\n    ");
+  const keys = columns.filter((column) => column.primary).map((column) => column.assignment);
+  const where = keys.length === 0 ? "false" : keys.join(" AND ");
 
   return [
     { label: "SELECT *", sql: defaultQuery(table.id, limit).trimEnd() },
     { label: "SELECT", sql: `SELECT ${names}\nFROM ${table.id}\nLIMIT ${String(limit)};` },
     { label: "INSERT", sql: `INSERT INTO ${table.id} (${names})\nVALUES (${values});` },
-    { label: "UPDATE", sql: `UPDATE ${table.id}\nSET ${assignments}\nWHERE false;` },
-    { label: "DELETE", sql: `DELETE FROM ${table.id}\nWHERE false;` },
+    { label: "UPDATE", sql: `UPDATE ${table.id}\nSET ${assignments}\nWHERE ${where};` },
+    { label: "DELETE", sql: `DELETE FROM ${table.id}\nWHERE ${where};` },
   ];
 }
