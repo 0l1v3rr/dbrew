@@ -8,7 +8,7 @@ use crate::sql::{self, Bind, Column, Encode, Relation};
 const TABLE_ACCESS_DENIED: u16 = 1142;
 const COLUMN_ACCESS_DENIED: u16 = 1143;
 
-const RELATION: &str = "SELECT TABLE_TYPE <> 'BASE TABLE' AS is_view, \
+const RELATION: &str = "SELECT TABLE_TYPE IN ('VIEW', 'SYSTEM VIEW') AS is_view, \
             CAST(TABLE_ROWS AS DOUBLE) AS estimate, @@read_only AS server_read_only \
      FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?";
 

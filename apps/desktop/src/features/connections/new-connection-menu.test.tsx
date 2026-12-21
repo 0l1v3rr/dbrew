@@ -8,12 +8,12 @@ describe("NewConnectionMenu", () => {
     render(<NewConnectionMenu onSelect={onSelect} />);
 
     fireEvent.click(screen.getByRole("button", { name: "New Connection" }));
-    const mariadb = await screen.findByRole("menuitem", { name: /MariaDB/ });
-    fireEvent.click(mariadb);
+    const redis = await screen.findByRole("menuitem", { name: /Redis/ });
+    fireEvent.click(redis);
     fireEvent.click(screen.getByRole("menuitem", { name: /^PostgreSQL/ }));
 
-    expect(mariadb).toHaveAttribute("aria-disabled", "true");
-    expect(mariadb).toHaveTextContent("Coming Soon");
+    expect(redis).toHaveAttribute("aria-disabled", "true");
+    expect(redis).toHaveTextContent("Coming Soon");
     expect(onSelect).toHaveBeenCalledExactlyOnceWith("postgres");
   });
 });

@@ -139,7 +139,6 @@ const MYSQL: EngineSpec = EngineSpec {
 
 const MARIADB: EngineSpec = EngineSpec {
     label: "MariaDB",
-    coming_soon: true,
     ..MYSQL
 };
 

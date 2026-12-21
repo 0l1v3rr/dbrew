@@ -71,7 +71,7 @@ update it when the spec or the stored config changes.
   `apply_changes`, `run_query`, `run_read_only`, `foreign_keys`, `close`. The
   factory `dbrew_drivers::connect(engine, config, secrets)` is the one place that maps an `Engine`
   to its driver; commands and the MCP server only use the trait. A driver reads `values` into its
-  own settings. PostgreSQL and MySQL have one (D-044); the others are `coming_soon` in their spec, so the
+  own settings. PostgreSQL and MySQL have one (D-044), MariaDB shares MySQL's (D-046); the others are `coming_soon` in their spec, so the
   UI lists them disabled with a Coming Soon badge and `connect` answers "not supported yet" (D-034).
 - Engines that speak SQL through sqlx share `sql/`: `Relation` builds the page query and the row
   changes of D-035 from the columns an engine read from its catalog (each with the SQL that reads
@@ -182,7 +182,8 @@ release; a Vitest test enforces it.
   `RowChange`), `QueryResult` (`query.rs`) and `favicon.rs`, which fetches a project's website icon on request (D-027).
   `dbrew-drivers` has the `Driver` trait, `Sessions` and the PostgreSQL driver
   (connect, test, schema tree, SSH tunnels, table pages and row changes, D-035, and `run_query`
-  for query tabs, D-039), and the MySQL driver with the same parts (`mysql.rs`, D-044).
+  for query tabs, D-039), and the MySQL driver with the same parts (`mysql.rs`, D-044), which
+  also serves MariaDB (D-046).
 - `dbrew-store` opens `dbrew.sqlite` in the OS app data folder on startup and runs its migrations
   (`crates/dbrew-store/migrations`). It holds `settings` (the theme, `reconnect`, `preferences`
   and the open `tabs`, D-037), `projects` and

@@ -201,10 +201,13 @@ async fn direct(
 ) -> Result<Arc<dyn Driver>, DriverError> {
     match engine {
         Engine::Postgres => Ok(Arc::new(postgres::connect(config, secrets).await?)),
-        Engine::Mysql => Ok(Arc::new(mysql::connect(config, secrets).await?)),
-        Engine::Mariadb | Engine::Sqlite | Engine::Redis => {
-            Err(DriverError::UnsupportedEngine(engine.spec().label))
-        }
+        Engine::Mysql => Ok(Arc::new(
+            mysql::connect(config, secrets, mysql::Flavor::Mysql).await?,
+        )),
+        Engine::Mariadb => Ok(Arc::new(
+            mysql::connect(config, secrets, mysql::Flavor::Mariadb).await?,
+        )),
+        Engine::Sqlite | Engine::Redis => Err(DriverError::UnsupportedEngine(engine.spec().label)),
     }
 }
 
@@ -278,12 +281,9 @@ mod tests {
     async fn opens_no_tunnel_for_an_engine_that_has_no_driver_yet() {
         let config = server(Some(tunnel(SshAuth::Agent)));
 
-        let error = connect_error(Engine::Mariadb, config).await;
+        let error = connect_error(Engine::Redis, config).await;
 
-        assert_eq!(
-            error.to_string(),
-            "MariaDB connections are not supported yet"
-        );
+        assert_eq!(error.to_string(), "Redis connections are not supported yet");
     }
 
     #[test]
@@ -302,12 +302,9 @@ mod tests {
 
     #[tokio::test]
     async fn names_the_engine_that_has_no_driver_yet() {
-        let error = connect_error(Engine::Mariadb, server(None)).await;
+        let error = connect_error(Engine::Redis, server(None)).await;
 
-        assert_eq!(
-            error.to_string(),
-            "MariaDB connections are not supported yet"
-        );
+        assert_eq!(error.to_string(), "Redis connections are not supported yet");
     }
 
     #[tokio::test]

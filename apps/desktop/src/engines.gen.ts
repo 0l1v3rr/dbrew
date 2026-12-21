@@ -153,7 +153,7 @@ export const engines: EngineInfo[] = [
         ]
       }
     ],
-    "comingSoon": true
+    "comingSoon": false
   },
   {
     "id": "sqlite",

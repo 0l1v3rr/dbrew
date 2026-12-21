@@ -244,8 +244,8 @@ connection always connects it. Set on 2026-12-17.
 engine the UI shows but does not let you pick: a disabled card in the engine picker and a disabled
 item in the New Connection menu, each with a Coming Soon badge, so users see what is planned.
 `dbrew_drivers::connect` refuses such an engine before it opens a tunnel. Saved connections of
-such an engine can still be edited. PostgreSQL and MySQL (D-044) are selectable today; MariaDB is listed as its
-own engine (same fields as MySQL, port 3306). Oliver asked for this on 2026-12-17.
+such an engine can still be edited. PostgreSQL, MySQL (D-044) and MariaDB (D-046) are selectable today;
+MariaDB is listed as its own engine (same fields as MySQL, port 3306). Oliver asked for this on 2026-12-17.
 
 **D-035: Table data is text end to end.** Set with the table view on 2026-12-17.
 
@@ -458,6 +458,19 @@ diagram tab on 2026-12-19, after Oliver asked for no additional UI libraries.
   referencing ones right); Auto Layout forgets the moved positions. The view (pan and zoom) is
   not saved: a diagram opens fitted to the screen, or at 85% when fitting would make it smaller.
 - **Tables only.** Views have no keys and are left out.
+
+**D-046: MariaDB uses the MySQL driver.** Set with MariaDB connections on 2026-12-21. MariaDB
+speaks the MySQL protocol and has the same catalog, so `mysql.rs` serves both engines and D-044
+applies. A `Flavor` (MySQL or MariaDB), chosen in the driver factory, holds what differs: the
+name in the server version and the error messages, and `information_schema_stats_expiry`, which
+only MySQL has (MariaDB does not cache `TABLE_ROWS`). Catalog queries that differ are written to
+work on both:
+
+- A `SYSTEM VERSIONED` table is a table; a `SEQUENCE` is left out of the tree, as PostgreSQL
+  leaves out its sequences. Only `VIEW` and `SYSTEM VIEW` are views.
+- MariaDB's `JSON` is an alias of `LONGTEXT`, so a JSON column is text (no JSON check in the
+  editor). `UUID` and `INET6` are read and written as their text, like any other type.
+- A stopped `SLEEP` fails with "Query execution was interrupted" on MariaDB; MySQL returns 1.
 
 ## Proposed
 

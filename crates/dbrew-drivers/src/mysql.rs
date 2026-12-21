@@ -35,8 +35,9 @@ const SCHEMAS: &str = concat!(
 );
 
 const RELATIONS: &str = concat!(
-    "SELECT TABLE_SCHEMA AS schema_name, TABLE_NAME AS name, TABLE_TYPE <> 'BASE TABLE' AS is_view \
-     FROM information_schema.TABLES WHERE ",
+    "SELECT TABLE_SCHEMA AS schema_name, TABLE_NAME AS name, \
+            TABLE_TYPE IN ('VIEW', 'SYSTEM VIEW') AS is_view \
+     FROM information_schema.TABLES WHERE TABLE_TYPE <> 'SEQUENCE' AND ",
     user_schemas!("TABLE_SCHEMA"),
     " ORDER BY TABLE_NAME"
 );
@@ -87,7 +88,7 @@ const TABLE_DETAILS: &str = concat!(
      FROM information_schema.COLUMNS c \
      JOIN information_schema.TABLES t ON t.TABLE_SCHEMA = c.TABLE_SCHEMA \
           AND t.TABLE_NAME = c.TABLE_NAME \
-     WHERE t.TABLE_TYPE = 'BASE TABLE' AND ",
+     WHERE t.TABLE_TYPE IN ('BASE TABLE', 'SYSTEM VERSIONED') AND ",
     user_schemas!("c.TABLE_SCHEMA"),
     " ORDER BY c.TABLE_SCHEMA, c.TABLE_NAME, c.ORDINAL_POSITION"
 );
@@ -164,7 +165,24 @@ impl Index {
     }
 }
 
+/// MySQL and MariaDB share this driver; this is what tells them apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Flavor {
+    Mysql,
+    Mariadb,
+}
+
+impl Flavor {
+    const fn label(self) -> &'static str {
+        match self {
+            Flavor::Mysql => "MySQL",
+            Flavor::Mariadb => "MariaDB",
+        }
+    }
+}
+
 pub(crate) struct Mysql {
+    flavor: Flavor,
     pool: MySqlPool,
     database: Option<String>,
     runs: sql::Runs<u64>,
@@ -173,11 +191,13 @@ pub(crate) struct Mysql {
 pub(crate) async fn connect(
     config: &ConnectionConfig,
     secrets: &ConnectionSecrets,
+    flavor: Flavor,
 ) -> Result<Mysql, DriverError> {
     let Endpoint::Server(server) = &config.endpoint else {
-        return Err(DriverError::InvalidSettings(
-            "MySQL needs a host and a port",
-        ));
+        return Err(DriverError::InvalidSettings(match flavor {
+            Flavor::Mysql => "MySQL needs a host and a port",
+            Flavor::Mariadb => "MariaDB needs a host and a port",
+        }));
     };
     // sqlx turns `||` into concatenation and the session time zone into UTC by default; a client
     // shows what the server would show anyone else.
@@ -206,22 +226,24 @@ pub(crate) async fn connect(
         .map_err(|error| connect_error(error, server))?;
     let _ = probe.close().await;
 
-    // MySQL caches row estimates for a day by default, so a table that grew still shows its old
-    // size.
-    let pool = MySqlPoolOptions::new()
+    let mut pool = MySqlPoolOptions::new()
         .max_connections(4)
-        .acquire_timeout(CONNECT_TIMEOUT)
-        .after_connect(|connection, _| {
+        .acquire_timeout(CONNECT_TIMEOUT);
+    // MySQL caches row estimates for a day by default, so a table that grew still shows its old
+    // size. MariaDB has no such cache and no such setting.
+    if flavor == Flavor::Mysql {
+        pool = pool.after_connect(|connection, _| {
             Box::pin(async move {
                 connection
                     .execute("SET SESSION information_schema_stats_expiry = 0")
                     .await
                     .map(|_| ())
             })
-        })
-        .connect_lazy_with(options);
+        });
+    }
     Ok(Mysql {
-        pool,
+        flavor,
+        pool: pool.connect_lazy_with(options),
         database,
         runs: sql::Runs::default(),
     })
@@ -314,7 +336,7 @@ impl Driver for Mysql {
             .fetch_one(&self.pool)
             .await?;
         let number = version.split('-').next().unwrap_or(&version);
-        Ok(format!("MySQL {number}"))
+        Ok(format!("{} {number}", self.flavor.label()))
     }
 
     async fn schema(&self) -> Result<Vec<SchemaNode>, DriverError> {

@@ -70,12 +70,12 @@ describe("ConnectionDialog", () => {
   it("shows engines that are coming soon without letting you choose them", async () => {
     renderDialog({ kind: "new" });
 
-    const mariadb = await screen.findByRole("radio", { name: "MariaDB" });
-    fireEvent.click(mariadb);
+    const redis = await screen.findByRole("radio", { name: "Redis" });
+    fireEvent.click(redis);
 
-    expect(mariadb).toHaveAttribute("aria-disabled", "true");
-    expect(mariadb).toHaveTextContent("Coming Soon");
-    expect(mariadb).not.toBeChecked();
+    expect(redis).toHaveAttribute("aria-disabled", "true");
+    expect(redis).toHaveTextContent("Coming Soon");
+    expect(redis).not.toBeChecked();
     expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
   });
 

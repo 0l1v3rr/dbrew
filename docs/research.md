@@ -196,6 +196,11 @@ Takeaways for the form model:
 - MySQL itself: EXPLAIN of a write fails in a read-only transaction even for a user who may
   write. `information_schema` caches `TABLE_ROWS` for a day (`information_schema_stats_expiry`),
   and InnoDB statistics of a table filled right after `CREATE` can stay 0 until `ANALYZE TABLE`.
+- MariaDB 11.8 (2026-12-21) works with sqlx's MySQL driver unchanged. Differences from MySQL:
+  no `information_schema_stats_expiry` (setting it fails), `TABLE_TYPE` can also be
+  `SYSTEM VERSIONED` or `SEQUENCE`, `JSON` is `LONGTEXT` (`DATA_TYPE` and the query column type),
+  `VERSION()` reads `11.8.10-MariaDB-ubu2404`, a killed `SLEEP` raises an error instead of
+  returning 1, and error texts differ ("in 'WHERE'" instead of "in 'where clause'").
 
 ## russh Notes (2026-12-17)
 
