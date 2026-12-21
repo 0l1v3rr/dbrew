@@ -8,6 +8,7 @@ function renderFooter(overrides: Partial<TableFooterProps> = {}): TableFooterPro
     saving: false,
     pendingCount: 0,
     selectedCount: 0,
+    stats: null,
     readOnly: null,
     production: false,
     rows: "1-500 of ~1,234",
@@ -76,6 +77,28 @@ describe("TableFooter", () => {
     renderFooter({ production: true });
 
     expect(screen.getByText("Production")).toBeInTheDocument();
+  });
+
+  it("shows Count, Sum and Average of the selected cells", () => {
+    renderFooter({ stats: { count: 3, sum: "0.3", average: "0.15" } });
+
+    expect(screen.getByText("Count")).toBeInTheDocument();
+    expect(screen.getByText("0.3")).toBeInTheDocument();
+    expect(screen.getByText("0.15")).toBeInTheDocument();
+  });
+
+  it("shows only Count without numbers", () => {
+    renderFooter({ stats: { count: 2, sum: null, average: null } });
+
+    expect(screen.getByText("Count")).toBeInTheDocument();
+    expect(screen.queryByText("Sum")).not.toBeInTheDocument();
+    expect(screen.queryByText("Average")).not.toBeInTheDocument();
+  });
+
+  it("shows no stats without a selection", () => {
+    renderFooter();
+
+    expect(screen.queryByText("Count")).not.toBeInTheDocument();
   });
 
   it("pages only where there are rows", () => {

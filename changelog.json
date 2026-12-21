@@ -2,6 +2,10 @@
   "unreleased": [
     {
       "type": "added",
+      "text": "Select more than one cell in a table and the bottom bar shows Count, and Sum and Average of the number cells. Sums are exact, so 0.1 + 0.2 is 0.3. Text and NULL cells count but are left out of Sum and Average."
+    },
+    {
+      "type": "added",
       "text": "Settings > MCP has a ready setup for Codex: copy the lines for ~/.codex/config.toml, with the server URL and your token."
     },
     {

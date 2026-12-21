@@ -59,6 +59,9 @@ use AI coding tools such as Claude Code.
 
 - Spreadsheet-like, as good as AG Grid: in-place editing, multi-row editing, range selection,
   copy and paste (also to and from spreadsheets).
+- With more than one cell selected, the bottom bar shows Count, and Sum and Average of the number
+  cells, summed exactly as decimals. Text and NULL cells count but are left out of Sum and Average.
+  A narrow bar shows only Sum and Avg; hovering shows all three.
 - Create, update, duplicate and delete rows. Values are edited as text (D-035).
 - Edits stay pending until Save. A tab with pending changes shows a dot, and closing it asks
   before the changes are thrown away.
