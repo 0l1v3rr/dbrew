@@ -58,6 +58,8 @@ use AI coding tools such as Claude Code.
 - Spreadsheet-like, as good as AG Grid: in-place editing, multi-row editing, range selection,
   copy and paste (also to and from spreadsheets).
 - Create, update, duplicate and delete rows. Values are edited as text (D-035).
+- Edits stay pending until Save. A tab with pending changes shows a dot, and closing it asks
+  before the changes are thrown away.
 - A view, a table without a primary key or a read-only database user is shown read-only.
 
 ### Safe Changes
