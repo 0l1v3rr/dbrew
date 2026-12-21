@@ -1,6 +1,10 @@
 {
   "unreleased": [
     {
+      "type": "changed",
+      "text": "The UPDATE and DELETE sample statements of a table with a primary key end in WHERE id = '[id]' (every key column, joined with AND) instead of WHERE false. Replace the placeholder to pick the row."
+    },
+    {
       "type": "added",
       "text": "Select more than one cell in a table and the bottom bar shows Count, and Sum and Average of the number cells. Sums are exact, so 0.1 + 0.2 is 0.3. Text and NULL cells count but are left out of Sum and Average."
     },

@@ -27,7 +27,7 @@ describe("findSchemaNode", () => {
 });
 
 describe("sampleStatements", () => {
-  it("writes one statement of every kind with the names the engine quoted", () => {
+  it("writes one statement of every kind with the names the engine quoted, WHERE false without a key", () => {
     expect(sampleStatements(orders, 500)).toEqual([
       { label: "SELECT *", sql: 'SELECT * FROM public."Order Lines" LIMIT 500;' },
       {
@@ -44,6 +44,61 @@ describe("sampleStatements", () => {
       },
       { label: "DELETE", sql: 'DELETE FROM public."Order Lines"\nWHERE false;' },
     ]);
+  });
+
+  it("updates and deletes by a single-column primary key", () => {
+    const samples = sampleStatements(
+      {
+        ...orders,
+        children: [
+          { id: 'public."Order Lines".id', label: "id", kind: "column", key: "primary" },
+          {
+            id: 'public."Order Lines".order_id',
+            label: "order_id",
+            kind: "column",
+            key: "foreign",
+          },
+        ],
+      },
+      500,
+    );
+
+    expect(samples.slice(3)).toEqual([
+      {
+        label: "UPDATE",
+        sql: `UPDATE public."Order Lines"\nSET id = '[id]',\n    order_id = '[order_id]'\nWHERE id = '[id]';`,
+      },
+      { label: "DELETE", sql: `DELETE FROM public."Order Lines"\nWHERE id = '[id]';` },
+    ]);
+  });
+
+  it("joins every column of a composite primary key with AND", () => {
+    const samples = sampleStatements(
+      {
+        ...orders,
+        children: [
+          {
+            id: 'public."Order Lines".order_id',
+            label: "order_id",
+            kind: "column",
+            key: "primary",
+          },
+          { id: 'public."Order Lines"."Unit Price"', label: "Unit Price", kind: "column" },
+          {
+            id: 'public."Order Lines"."Line No"',
+            label: "Line No",
+            kind: "column",
+            key: "primary",
+          },
+        ],
+      },
+      500,
+    );
+
+    expect(samples.at(-1)).toEqual({
+      label: "DELETE",
+      sql: `DELETE FROM public."Order Lines"\nWHERE order_id = '[order_id]' AND "Line No" = '[Line No]';`,
+    });
   });
 
   it("has no samples for a table without columns", () => {
