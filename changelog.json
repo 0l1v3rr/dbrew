@@ -2,6 +2,10 @@
   "unreleased": [
     {
       "type": "added",
+      "text": "Select more than one cell in a table and the bottom bar shows Count, and Sum and Average of the number cells. Sums are exact, so 0.1 + 0.2 is 0.3. Text and NULL cells count but are left out of Sum and Average."
+    },
+    {
+      "type": "added",
       "text": "MariaDB connections: everything MySQL has, on the same driver. System-versioned tables open and edit like any table, sequences are left out of the tree, and UUID and INET6 values show and edit as text."
     },
     {

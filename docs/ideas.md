@@ -60,9 +60,8 @@ Format: `- **Name:** one sentence. (date, who)`
   (2026-12-17, Claude)
 - **Export and copy as:** the current rows or selection as CSV, JSON or INSERT statements.
   (2026-12-17, Claude)
-- **Table view extras:** column statistics for a selection (sum, average, distinct) in the bottom
-  bar, auto refresh every N seconds, remember columns and sort per table, a Structure tab next to
-  Data. (2026-12-17, Claude)
+- **Table view extras:** distinct count of a selection in the bottom bar, auto refresh every N
+  seconds, remember columns and sort per table, a Structure tab next to Data. (2026-12-17, Claude)
 - **SSH extras:** read `~/.ssh/known_hosts` and `~/.ssh/config`, jump hosts, the SSH agent on
   Windows, one SSH session shared by the connections of a bastion, a list of trusted servers to
   review and forget. (2026-12-17, Claude)

@@ -2,6 +2,7 @@ import { PlusIcon, UnplugIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { TableColumn, TableSort } from "@/bindings.gen.ts";
 import { DataGrid } from "@/components/data-grid/data-grid.tsx";
+import type { SelectionStats } from "@/components/data-grid/selection-stats.ts";
 import type { DataGridCell, SortState } from "@/components/data-grid/types.ts";
 import { usePendingChanges } from "@/components/data-grid/use-pending-changes.ts";
 import { Button } from "@/components/ui/button.tsx";
@@ -73,6 +74,7 @@ export function TableView({
   const [settings, setSettings] = useState<ColumnSetting[] | null>(null);
   const [draft, setDraft] = useState("");
   const [selectedKeys, setSelectedKeys] = useState<readonly string[]>(noKeys);
+  const [stats, setStats] = useState<SelectionStats | null>(null);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [deleting, setDeleting] = useState({ open: false, rowKeys: noKeys });
@@ -337,6 +339,7 @@ export function TableView({
         }}
         onSelectionChange={(selection) => {
           setSelectedKeys(selection.rowKeys);
+          setStats(selection.stats);
         }}
       />
       <TableFooter
@@ -344,6 +347,7 @@ export function TableView({
         saving={saving}
         pendingCount={pending.count}
         selectedCount={selectedKeys.length}
+        stats={stats}
         readOnly={page?.readOnly ?? null}
         production={connection.environment === "production"}
         rows={

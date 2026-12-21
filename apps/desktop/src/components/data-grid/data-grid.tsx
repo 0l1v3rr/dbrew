@@ -30,6 +30,7 @@ import {
 } from "@/components/data-grid/pending-changes.ts";
 import { PixelSnap } from "@/components/data-grid/pixel-snap.tsx";
 import { RowMenu } from "@/components/data-grid/row-menu.tsx";
+import { selectionStats, type StatsCell } from "@/components/data-grid/selection-stats.ts";
 import type {
   CellEdit,
   CellValue,
@@ -325,25 +326,31 @@ export function DataGrid({
     }
   }, [range, applyEdits]);
 
-  const copyText = useCallback((): string | null => {
+  const selectedCells = useMemo((): StatsCell[][] | null => {
     const block = selectedBlock(selection, columns.length, displayRows.length);
     if (!block) {
       return null;
     }
-    return toClipboardText(
-      block.rows.flatMap((rowIndex) => {
-        const row = displayRows[rowIndex];
-        return row
-          ? [
-              block.columns.flatMap((col) => {
-                const column = columns[col];
-                return column ? [resolveCellValue(pendingChanges, row, column.id)] : [];
-              }),
-            ]
-          : [];
-      }),
-    );
+    return block.rows.flatMap((rowIndex) => {
+      const row = displayRows[rowIndex];
+      return row
+        ? [
+            block.columns.flatMap((col) => {
+              const column = columns[col];
+              return column
+                ? [{ type: column.type, value: resolveCellValue(pendingChanges, row, column.id) }]
+                : [];
+            }),
+          ]
+        : [];
+    });
   }, [selection, columns, displayRows, pendingChanges]);
+
+  const copyText = useCallback(
+    (): string | null =>
+      selectedCells && toClipboardText(selectedCells.map((row) => row.map((cell) => cell.value))),
+    [selectedCells],
+  );
 
   const paste = useCallback(
     (text: string) => {
@@ -452,6 +459,11 @@ export function DataGrid({
     onSelectionChange?.(next);
   });
 
+  const stats = useMemo(() => {
+    const cells = selectedCells?.flat() ?? [];
+    return cells.length > 1 ? selectionStats(cells) : null;
+  }, [selectedCells]);
+
   useEffect(() => {
     emitSelection({
       cell: activeCell,
@@ -459,8 +471,9 @@ export function DataGrid({
         ? range.width * range.height
         : selection.rows.length * columns.length + selection.columns.length * displayRows.length,
       rowKeys: selectedRowKeys,
+      stats,
     });
-  }, [activeCell, range, selection, selectedRowKeys, columns.length, displayRows.length]);
+  }, [activeCell, range, selection, selectedRowKeys, columns.length, displayRows.length, stats]);
 
   useEffect(ensureOverlayPortal, []);
 
