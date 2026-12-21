@@ -147,7 +147,7 @@ const SQLITE: EngineSpec = EngineSpec {
     endpoint: EndpointSpec::File,
     fields: &[],
     auth_methods: &[],
-    coming_soon: true,
+    coming_soon: false,
 };
 
 const REDIS: EngineSpec = EngineSpec {

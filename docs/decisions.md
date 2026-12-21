@@ -244,7 +244,7 @@ connection always connects it. Set on 2026-12-17.
 engine the UI shows but does not let you pick: a disabled card in the engine picker and a disabled
 item in the New Connection menu, each with a Coming Soon badge, so users see what is planned.
 `dbrew_drivers::connect` refuses such an engine before it opens a tunnel. Saved connections of
-such an engine can still be edited. PostgreSQL, MySQL (D-044) and MariaDB (D-046) are selectable today;
+such an engine can still be edited. PostgreSQL, MySQL (D-044), MariaDB (D-046) and SQLite (D-047) are selectable today;
 MariaDB is listed as its own engine (same fields as MySQL, port 3306). Oliver asked for this on 2026-12-17.
 
 **D-035: Table data is text end to end.** Set with the table view on 2026-12-17.
@@ -471,6 +471,37 @@ work on both:
 - MariaDB's `JSON` is an alias of `LONGTEXT`, so a JSON column is text (no JSON check in the
   editor). `UUID` and `INET6` are read and written as their text, like any other type.
 - A stopped `SLEEP` fails with "Query execution was interrupted" on MariaDB; MySQL returns 1.
+
+**D-047: The SQLite driver follows the PostgreSQL one, with SQLite's own rules.** Set with SQLite
+connections on 2026-12-21. D-035, D-036 and D-039 apply; where SQLite differs:
+
+- **The file must exist.** A missing file is reported and never created, so a typo cannot make an
+  empty database. A file that is not a database fails when connecting, not at the first query.
+  `~/` is the home folder, as for SSH key files.
+- **One schema.** The tree shows `main` with the tables (virtual tables too) and a Views folder.
+  SQLite's own tables (`sqlite_sequence`) and the shadow tables of a virtual table are left out,
+  and so are the hidden columns of a virtual table. Attached databases belong to the run that
+  attaches them. Node ids quote with double quotes (`"main"."orders"`). The catalog comes from
+  the `pragma_*` table functions; the rowid (`INTEGER PRIMARY KEY`) counts as a unique index, and
+  a primary key column of an ordinary table takes NULL unless it is the rowid, as in SQLite.
+- **Text end to end (D-035).** Every value has its own storage class whatever the column
+  declares, so values are turned into text in Rust, not with `CAST`: integers and text as they
+  are, real numbers in the shortest form that reads back the same (SQLite's own text keeps 15
+  digits), binary data and text that is not UTF-8 as hex. A column declared as BLOB is written
+  back through `unhex`; any other column takes the text, and its type affinity turns it into a
+  number. Known limits: binary data in a column not declared BLOB is written back as text, text
+  in a BLOB column must be edited as hex, and `Inf` is written back as text.
+- **Foreign keys are enforced** (sqlx's default, unlike the `sqlite3` shell), so an edit cannot
+  break them. Changes run in `BEGIN IMMEDIATE`, which takes the write lock at once. A file the OS
+  does not let us write fails on save with SQLite's message.
+- **No row estimate.** SQLite keeps no row count and counting scans the table, so pages and the
+  diagram show none.
+- **Runs (D-039).** Every run gets its own connection, closed afterwards, which also drops what it
+  attached or set with `PRAGMA`. SQL that leaves a transaction open is refused (a second `BEGIN`
+  fails). Stop sets a flag that a progress handler checks every 1,000 steps of SQLite's virtual
+  machine; the run then fails with "interrupted". A read-only run (MCP) opens the file read-only
+  with `query_only` on: that also stops `ATTACH` from creating a file and `VACUUM INTO` from
+  writing a copy (it may leave an empty file behind).
 
 ## Proposed
 

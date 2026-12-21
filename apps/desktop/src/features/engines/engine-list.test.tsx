@@ -10,7 +10,7 @@ describe("EngineList", () => {
       "PostgreSQL",
       "MySQL",
       "MariaDB",
-      "SQLiteComing Soon",
+      "SQLite",
       "RedisComing Soon",
     ]);
   });

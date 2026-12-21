@@ -3,17 +3,23 @@
 //! only says how its SQL differs (`Dialect`) and reads its own catalog. Engines that do not speak
 //! SQL implement `Driver` without any of this.
 
+use std::fmt::Write;
+
 use dbrew_core::ServerEndpoint;
 
 use crate::DriverError;
 
 mod details;
+mod names;
 mod relation;
 mod results;
 mod scan;
 mod tree;
 
-pub(crate) use details::{DetailRow, table_details};
+pub(crate) use details::{
+    DetailRow, ForeignKeyPart, IndexPart, Indexes, foreign_keys, table_details,
+};
+pub(crate) use names::{quote, split_table_id};
 pub(crate) use relation::{Bind, Column, Encode, Relation};
 pub(crate) use results::{Results, Runs};
 #[cfg(test)]
@@ -50,6 +56,30 @@ impl From<sqlx::Error> for DriverError {
             sqlx::Error::Database(error) => DriverError::Database(error.message().to_owned()),
             other => DriverError::Database(other.to_string()),
         }
+    }
+}
+
+/// Binary data as the grid shows it: hex digits after `0x`.
+pub(crate) fn hex(bytes: &[u8]) -> String {
+    let mut text = String::from("0x");
+    for byte in bytes {
+        let _ = write!(text, "{byte:02X}");
+    }
+    text
+}
+
+/// The hex digits of binary data written as `0xCAFE` or `CAFE`, for the engine to unhex.
+pub(crate) fn binary(text: &str) -> Result<&str, DriverError> {
+    let digits = text
+        .strip_prefix("0x")
+        .or_else(|| text.strip_prefix("0X"))
+        .unwrap_or(text);
+    if digits.len().is_multiple_of(2) && digits.chars().all(|digit| digit.is_ascii_hexdigit()) {
+        Ok(digits)
+    } else {
+        Err(DriverError::InvalidChange(
+            "binary data is written in hex, for example 0xCAFE",
+        ))
     }
 }
 

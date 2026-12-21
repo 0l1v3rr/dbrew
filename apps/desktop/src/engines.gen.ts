@@ -163,7 +163,7 @@ export const engines: EngineInfo[] = [
     },
     "fields": [],
     "authMethods": [],
-    "comingSoon": true
+    "comingSoon": false
   },
   {
     "id": "redis",

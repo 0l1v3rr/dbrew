@@ -25,6 +25,9 @@ Format: `- **Name:** one sentence. (date, who)`
   Settings tab to manage them. Worth it only for a driver that is very large or needs a vendor
   client we may not ship (Oracle, DuckDB); it needs a download source, which D-013 does not allow
   today. (2026-12-15 and 2026-12-17, Oliver)
+- **SQLite extras:** edit tables without a primary key by their rowid, an exact row count on
+  request, a New Database button that creates a file, attached databases in the tree. (2026-12-21,
+  Claude)
 - **Engine requests:** an issue template for "Support a new database" for the link in the New
   Connection dialog, and a guide on how to add an engine. (2026-12-16, Oliver)
 - **Engine picker groups:** group the engines (SQL, key-value, files) and add a search once there

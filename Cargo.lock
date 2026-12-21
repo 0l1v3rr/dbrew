@@ -1024,6 +1024,7 @@ dependencies = [
  "futures-util",
  "russh",
  "sqlx",
+ "tempfile",
  "thiserror 2.0.21",
  "tokio",
 ]

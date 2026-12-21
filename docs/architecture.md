@@ -71,13 +71,15 @@ update it when the spec or the stored config changes.
   `apply_changes`, `run_query`, `run_read_only`, `foreign_keys`, `close`. The
   factory `dbrew_drivers::connect(engine, config, secrets)` is the one place that maps an `Engine`
   to its driver; commands and the MCP server only use the trait. A driver reads `values` into its
-  own settings. PostgreSQL and MySQL have one (D-044), MariaDB shares MySQL's (D-046); the others are `coming_soon` in their spec, so the
+  own settings. PostgreSQL, MySQL (D-044) and SQLite (D-047) have one, MariaDB shares MySQL's (D-046); the others are `coming_soon` in their spec, so the
   UI lists them disabled with a Coming Soon badge and `connect` answers "not supported yet" (D-034).
 - Engines that speak SQL through sqlx share `sql/`: `Relation` builds the page query and the row
   changes of D-035 from the columns an engine read from its catalog (each with the SQL that reads
   it as text, writes it and finds a row by it), `scan.rs` checks a filter (D-036) and cuts out one
-  statement, `Results` collects a run (D-039), `Runs` keeps what `stop_query` cancels and `tree`
-  builds the schema tree from the engine's catalog rows. An engine says how its SQL differs in
+  statement, `Results` collects a run (D-039), `Runs` keeps what `stop_query` cancels, `tree`
+  builds the schema tree from the engine's catalog rows, `details` works out from an engine's
+  index and key rows which keys and columns are unique or indexed (D-045) and `names` quotes and
+  splits names. An engine says how its SQL differs in
   one `Dialect` (placeholders, the row of defaults, quotes and comments) and keeps only its
   catalog queries, connect options and value conversions in `<engine>.rs`, `<engine>/table.rs`
   and `<engine>/query.rs`. An engine that does not speak SQL (Redis, document stores) implements

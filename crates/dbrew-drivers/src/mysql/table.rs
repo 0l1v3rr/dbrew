@@ -46,20 +46,6 @@ struct ColumnRow {
     foreign_key: bool,
 }
 
-fn binary(text: &str) -> Result<&str, DriverError> {
-    let hex = text
-        .strip_prefix("0x")
-        .or_else(|| text.strip_prefix("0X"))
-        .unwrap_or(text);
-    if hex.len().is_multiple_of(2) && hex.chars().all(|digit| digit.is_ascii_hexdigit()) {
-        Ok(hex)
-    } else {
-        Err(DriverError::InvalidChange(
-            "binary data is written in hex, for example 0xCAFE",
-        ))
-    }
-}
-
 fn bits(text: &str) -> Result<&str, DriverError> {
     if text.chars().all(|digit| matches!(digit, '0' | '1')) {
         Ok(text)
@@ -80,7 +66,7 @@ fn column(row: ColumnRow) -> Column {
         "binary" | "varbinary" | "tinyblob" | "blob" | "mediumblob" | "longblob" => (
             format!("CONCAT('0x', HEX({ident}))"),
             Bind::new("UNHEX(", ")"),
-            binary,
+            sql::binary,
         ),
         "bit" => (
             format!("BIN({ident})"),

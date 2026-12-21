@@ -14,6 +14,7 @@ mod mysql;
 mod postgres;
 mod sessions;
 mod sql;
+mod sqlite;
 mod tunnel;
 
 pub use sessions::Sessions;
@@ -26,6 +27,8 @@ pub enum DriverError {
     UnsupportedEngine(&'static str),
     #[error("{0}")]
     InvalidSettings(&'static str),
+    #[error("there is no file at {0}")]
+    MissingFile(String),
     #[error("no answer from the server after {} seconds", CONNECT_TIMEOUT.as_secs())]
     Timeout,
     #[error("could not reach {address}: {reason}")]
@@ -207,7 +210,8 @@ async fn direct(
         Engine::Mariadb => Ok(Arc::new(
             mysql::connect(config, secrets, mysql::Flavor::Mariadb).await?,
         )),
-        Engine::Sqlite | Engine::Redis => Err(DriverError::UnsupportedEngine(engine.spec().label)),
+        Engine::Sqlite => Ok(Arc::new(sqlite::connect(config).await?)),
+        Engine::Redis => Err(DriverError::UnsupportedEngine(engine.spec().label)),
     }
 }
 

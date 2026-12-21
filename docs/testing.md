@@ -58,8 +58,9 @@ tool list always run, the ones that reach a database are `#[ignore]`d.
   A test that renders a `Command` (cmdk) stubs `ResizeObserver` and `scrollIntoView`, which jsdom
   lacks, in `beforeEach`: `unstubGlobals` removes a stub made in `beforeAll` before the first test.
 - MCP permission checks: a forbidden action must be refused, by the access check (`tools.rs`
-  tests) and by the database (`run_read_only` in `tests/postgres.rs` and `tests/mysql.rs`: every
-  kind of write, and a write after `COMMIT`).
+  tests) and by the database (`run_read_only` in `tests/postgres.rs`, `tests/mysql.rs` and
+  `tests/sqlite.rs`: every kind of write, and a write after `COMMIT`). SQLite tests that write
+  work on a copy of the seeded file.
 - Anything that touches secrets: they must never appear in logs, errors or MCP output.
 
 ## Test Databases

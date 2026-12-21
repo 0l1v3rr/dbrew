@@ -3,6 +3,10 @@
     {
       "type": "added",
       "text": "MariaDB connections: everything MySQL has, on the same driver. System-versioned tables open and edit like any table, sequences are left out of the tree, and UUID and INET6 values show and edit as text."
+    },
+    {
+      "type": "added",
+      "text": "SQLite connections: pick a database file and get the schema tree, table data with filter, sort and editing, query tabs with Stop, the ER diagram and the MCP server. A missing file is reported, never created. Binary data shows as hex (0xCAFE) and is edited in that form, and real numbers keep every digit. Foreign keys are enforced while you edit."
     }
   ],
   "releases": [

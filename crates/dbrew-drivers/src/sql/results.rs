@@ -14,7 +14,7 @@ impl<Session> Default for Runs<Session> {
     }
 }
 
-impl<Session: Copy> Runs<Session> {
+impl<Session: Clone> Runs<Session> {
     pub(crate) async fn start(&self, run_id: &str, session: Session) {
         self.0.lock().await.insert(run_id.to_owned(), session);
     }
@@ -24,7 +24,7 @@ impl<Session: Copy> Runs<Session> {
     }
 
     pub(crate) async fn session(&self, run_id: &str) -> Option<Session> {
-        self.0.lock().await.get(run_id).copied()
+        self.0.lock().await.get(run_id).cloned()
     }
 }
 
@@ -51,7 +51,7 @@ impl<Column> Default for Results<Column> {
     }
 }
 
-impl<Column: Clone> Results<Column> {
+impl<Column> Results<Column> {
     /// A statement ended. One that returned rows affected none.
     pub(crate) fn done(&mut self, rows_affected: u64) {
         if !self.returning_rows {
@@ -60,16 +60,17 @@ impl<Column: Clone> Results<Column> {
         self.returning_rows = false;
     }
 
-    /// A row of a statement. The rows over the limit are still read by the caller: stopping
-    /// would cancel the statement and undo what it changed.
+    /// A row of a statement, with its columns, which are asked for at the first row only. The
+    /// rows over the limit are still read by the caller: stopping would cancel the statement and
+    /// undo what it changed.
     pub(crate) fn row(
         &mut self,
-        columns: &[Column],
+        columns: impl FnOnce() -> Vec<Column>,
         values: impl FnOnce() -> Result<Vec<Option<String>>, DriverError>,
     ) -> Result<(), DriverError> {
         if !self.returning_rows {
             self.returning_rows = true;
-            self.columns = columns.to_vec();
+            self.columns = columns();
             self.rows.clear();
             self.truncated = false;
         }
@@ -121,9 +122,9 @@ mod tests {
     #[test]
     fn keeps_the_rows_of_the_last_statement_that_returned_rows() {
         let mut results = Results::default();
-        results.row(&["first"], || value("1")).unwrap();
+        results.row(|| vec!["first"], || value("1")).unwrap();
         results.done(1);
-        results.row(&["second"], || value("2")).unwrap();
+        results.row(|| vec!["second"], || value("2")).unwrap();
         results.done(1);
         results.done(3);
 
@@ -144,7 +145,7 @@ mod tests {
     fn counts_the_rows_over_the_limit_as_cut_off() {
         let mut results = Results::default();
         for _ in 0..=QueryResult::MAX_ROWS {
-            results.row(&["n"], || value("1")).unwrap();
+            results.row(|| vec!["n"], || value("1")).unwrap();
         }
 
         let result = results.into_result(Vec::new());

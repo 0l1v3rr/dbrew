@@ -1,14 +1,16 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use async_trait::async_trait;
 use dbrew_core::{
-    ColumnDetails, ColumnKey, ConnectionConfig, ConnectionSecrets, DataKind, Endpoint, ForeignKey,
-    QueryResult, RowChange, SchemaNode, SchemaNodeKind, TableDetails, TablePage, TableQuery,
+    ColumnKey, ConnectionConfig, ConnectionSecrets, DataKind, Endpoint, ForeignKey, QueryResult,
+    RowChange, SchemaNode, SchemaNodeKind, TableDetails, TablePage, TableQuery,
 };
 use sqlx::mysql::{MySqlConnectOptions, MySqlPoolOptions, MySqlSslMode};
 use sqlx::{ConnectOptions, Connection, Executor, MySqlPool};
 
-use crate::sql::{self, Catalog, Dialect, Escapes, connect_error};
+use crate::sql::{
+    self, Catalog, Dialect, Escapes, ForeignKeyPart, IndexPart, Indexes, connect_error,
+};
 use crate::{CONNECT_TIMEOUT, Driver, DriverError};
 
 mod query;
@@ -153,18 +155,6 @@ struct DetailRow {
     nullable: bool,
 }
 
-/// An index with its columns in order. A part of a functional index has no column name.
-struct Index {
-    unique: bool,
-    columns: Vec<Option<String>>,
-}
-
-impl Index {
-    fn starts_with(&self, column: &str) -> bool {
-        self.columns.first().and_then(Option::as_deref) == Some(column)
-    }
-}
-
 /// MySQL and MariaDB share this driver; this is what tells them apart.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Flavor {
@@ -259,36 +249,15 @@ fn error_number(error: &sqlx::Error) -> Option<u16> {
 
 /// A name as MySQL reads it whatever it contains.
 pub(crate) fn quote(name: &str) -> String {
-    format!("`{}`", name.replace('`', "``"))
+    sql::quote(name, '`')
 }
 
 fn table_id(schema: &str, table: &str) -> String {
     format!("{}.{}", quote(schema), quote(table))
 }
 
-/// The schema and the name of a table from the id of its node: two quoted names with a dot
-/// between them.
 fn split_table_id(id: &str) -> Option<(String, String)> {
-    let (schema, rest) = unquote(id)?;
-    let (table, rest) = unquote(rest.strip_prefix('.')?)?;
-    rest.is_empty().then_some((schema, table))
-}
-
-fn unquote(text: &str) -> Option<(String, &str)> {
-    let mut rest = text.strip_prefix('`')?;
-    let mut name = String::new();
-    loop {
-        let end = rest.find('`')?;
-        name.push_str(&rest[..end]);
-        rest = &rest[end + 1..];
-        match rest.strip_prefix('`') {
-            Some(after) => {
-                name.push('`');
-                rest = after;
-            }
-            None => return Some((name, rest)),
-        }
-    }
+    sql::split_table_id(id, '`')
 }
 
 /// The family of a type, by its name as `information_schema.COLUMNS.DATA_TYPE` gives it. A
@@ -409,93 +378,36 @@ pub(crate) const DIALECT: Dialect = Dialect {
     hash_comments: true,
 };
 
-/// The indexes of each table. The rows of an index follow each other, one per column.
-fn indexes_by_table(rows: Vec<IndexRow>) -> HashMap<String, Vec<Index>> {
-    let mut tables: HashMap<String, Vec<(String, Index)>> = HashMap::new();
-    for row in rows {
-        let indexes = tables
-            .entry(table_id(&row.schema_name, &row.table_name))
-            .or_default();
-        match indexes.last_mut() {
-            Some((name, index)) if *name == row.index_name => index.columns.push(row.column_name),
-            _ => indexes.push((
-                row.index_name,
-                Index {
-                    unique: row.is_unique,
-                    columns: vec![row.column_name],
-                },
-            )),
-        }
-    }
-    tables
-        .into_iter()
-        .map(|(table, indexes)| (table, indexes.into_iter().map(|(_, index)| index).collect()))
-        .collect()
+fn indexes_by_table(rows: Vec<IndexRow>) -> Indexes {
+    Indexes::new(rows.into_iter().map(|row| IndexPart {
+        table: table_id(&row.schema_name, &row.table_name),
+        index: row.index_name,
+        unique: row.is_unique,
+        column: row.column_name,
+    }))
 }
 
-fn table_details(rows: Vec<DetailRow>, indexes: &HashMap<String, Vec<Index>>) -> Vec<TableDetails> {
+fn table_details(rows: Vec<DetailRow>, indexes: &Indexes) -> Vec<TableDetails> {
     sql::table_details(rows.into_iter().map(|row| {
         let table = table_id(&row.schema_name, &row.table_name);
-        let own = indexes.get(&table).map(Vec::as_slice).unwrap_or_default();
-        let column = ColumnDetails {
-            unique: own.iter().any(|index| {
-                index.unique && index.columns.len() == 1 && index.starts_with(&row.name)
-            }),
-            indexed: own.iter().any(|index| index.starts_with(&row.name)),
-            nullable: row.nullable,
-            name: row.name,
-        };
         sql::DetailRow {
+            column: indexes.column(&table, row.name, row.nullable),
             table,
             rows: row.row_estimate,
-            column,
         }
     }))
 }
 
-/// The rows of a key follow each other, one per column. A key is unique when a whole unique
-/// index lies inside its columns.
-fn foreign_keys(
-    rows: Vec<ForeignKeyRow>,
-    indexes: &HashMap<String, Vec<Index>>,
-) -> Vec<ForeignKey> {
-    let mut keys: Vec<(String, ForeignKey)> = Vec::new();
-    for row in rows {
-        let table = table_id(&row.schema_name, &row.table_name);
-        match keys.last_mut() {
-            Some((name, key)) if *name == row.constraint_name && key.table == table => {
-                key.columns.push(row.column_name);
-                key.referenced_columns.push(row.referenced_column);
-                key.nullable |= row.nullable;
-            }
-            _ => keys.push((
-                row.constraint_name,
-                ForeignKey {
-                    table,
-                    columns: vec![row.column_name],
-                    references: table_id(&row.referenced_schema, &row.referenced_table),
-                    referenced_columns: vec![row.referenced_column],
-                    unique: false,
-                    nullable: row.nullable,
-                },
-            )),
-        }
-    }
-    keys.into_iter()
-        .map(|(_, mut key)| {
-            key.unique = indexes.get(&key.table).is_some_and(|indexes| {
-                indexes.iter().any(|index| {
-                    index.unique
-                        && index.columns.iter().all(|column| {
-                            column
-                                .as_ref()
-                                .is_some_and(|name| key.columns.contains(name))
-                        })
-                })
-            });
-            key
-        })
-        .collect()
+fn foreign_keys(rows: Vec<ForeignKeyRow>, indexes: &Indexes) -> Vec<ForeignKey> {
+    let parts = rows.into_iter().map(|row| ForeignKeyPart {
+        table: table_id(&row.schema_name, &row.table_name),
+        constraint: row.constraint_name,
+        column: row.column_name,
+        references: table_id(&row.referenced_schema, &row.referenced_table),
+        referenced_column: row.referenced_column,
+        nullable: row.nullable,
+    });
+    sql::foreign_keys(parts, indexes)
 }
 
 fn column(row: ColumnRow, foreign: &HashSet<(String, String)>) -> (String, SchemaNode) {
@@ -629,7 +541,7 @@ mod tests {
             key_row("profiles_owner_fk", "customer_id", true),
         ];
 
-        let keys = foreign_keys(rows, &HashMap::new());
+        let keys = foreign_keys(rows, &indexes_by_table(Vec::new()));
 
         assert_eq!(
             keys,

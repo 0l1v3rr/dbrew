@@ -127,7 +127,7 @@ async fn run_on(connection: &mut PgConnection, sql: &str) -> Result<QueryResult,
     while let Some(item) = stream.try_next().await? {
         match item {
             Either::Left(done) => results.done(done.rows_affected()),
-            Either::Right(row) => results.row(row.columns(), || texts(&row))?,
+            Either::Right(row) => results.row(|| row.columns().to_vec(), || texts(&row))?,
         }
     }
     drop(stream);

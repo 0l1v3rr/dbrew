@@ -188,6 +188,13 @@ Takeaways for the form model:
 - MySQL (2026-12-19): `MySqlConnectOptions::new()` turns on `PIPES_AS_CONCAT` and sets the session
   time zone to UTC; a client turns both off (`pipes_as_concat(false)`, `timezone(None)`).
   `found_rows` is on by default, so `rows_affected` of an update counts matched rows.
+- SQLite (2026-12-21, sqlx 0.9.1, bundled SQLite 3.54): `SqliteConnectOptions::new()` sets only
+  `foreign_keys = ON`, never the journal mode, and does not create a missing file. A value's
+  `type_info()` is its storage class; a column's is its declared type, or `NULL` for an
+  expression until a row arrives. `CAST(real AS TEXT)` keeps 15 digits. Stop works through
+  `lock_handle().set_progress_handler`, before the run. `raw_sql` runs several statements. A
+  read-only file (`read_only(true)`) still lets `VACUUM INTO` write a full copy elsewhere;
+  `query_only` stops it.
   `query()` is always a prepared statement (one statement only), even without binds; `raw_sql()`
   is the text protocol with several statements. Binary values come back raw: read them with
   `try_get_unchecked::<Option<&[u8]>>`. A `_bin` collation sets the binary flag, so sqlx names a

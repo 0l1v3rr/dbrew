@@ -1,8 +1,6 @@
-use std::fmt::Write;
-
 use super::{DIALECT, data_kind, error_number};
 use crate::DriverError;
-use crate::sql::{self, Results, Runs};
+use crate::sql::{self, Results, Runs, hex};
 use dbrew_core::{QueryColumn, QueryResult};
 use futures_util::TryStreamExt;
 use sqlx::mysql::{MySqlColumn, MySqlRow, MySqlTypeInfo};
@@ -128,7 +126,7 @@ async fn run_on(connection: &mut MySqlConnection, sql: &str) -> Result<QueryResu
     while let Some(item) = stream.try_next().await? {
         match item {
             Either::Left(done) => results.done(done.rows_affected()),
-            Either::Right(row) => results.row(row.columns(), || texts(&row))?,
+            Either::Right(row) => results.row(|| row.columns().to_vec(), || texts(&row))?,
         }
     }
     drop(stream);
@@ -160,14 +158,6 @@ fn shape(info: &MySqlTypeInfo) -> Shape {
         _ if <[u8] as Type<MySql>>::compatible(info) => Shape::Bytes,
         _ => Shape::Text,
     }
-}
-
-fn hex(bytes: &[u8]) -> String {
-    let mut text = String::from("0x");
-    for byte in bytes {
-        let _ = write!(text, "{byte:02X}");
-    }
-    text
 }
 
 /// Binary data as hex, bits as binary digits, everything else as the text the server sent.
