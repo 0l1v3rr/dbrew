@@ -42,6 +42,8 @@ use AI coding tools such as Claude Code.
   favicon on request, D-027), and **environments** inside it, for example "XYZ" with dev, test and
   prod connections. A project is optional: connections can also sit outside any project.
 - Connections and projects are reordered and moved between projects with drag and drop (D-026).
+- Duplicate (right-click a connection) adds a closed copy right below it, named `<name> copy` (or
+  `copy 2`, `copy 3`), with every setting but no saved password or passphrase.
 - A connection shows its name (default: the database name), engine logo, environment badge and
   host. Opening it shows its schema tree right in the sidebar.
 - Production connections get a red accent everywhere.

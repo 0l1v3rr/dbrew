@@ -253,6 +253,10 @@ release; a Vitest test enforces it.
   server version and the time it took, or the database message. When editing, an empty secret
   falls back to the saved one. Rust decides what to ask first (unsaved secrets, an unknown SSH
   server key), the same way as for opening a connection.
+- Duplicate (right-click a connection) is `duplicateConnection` in `use-connection-store.ts`: it
+  creates the copy with `create_connection`, no secrets and an empty `savedSecrets`, so opening it
+  asks for them, then saves the order with the copy right below the original. `copy-name.ts`
+  picks the name.
 - `Cmd/Ctrl+,` opens the settings dialog (General, Appearance, MCP, About, one page per project).
   Every control in it is saved and works; a setting that does nothing yet is not shown.
 - `#/components` opens the component gallery (dev builds only, linked from Settings > About): every shadcn/ui component, the shared app components,

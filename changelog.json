@@ -2,6 +2,10 @@
   "unreleased": [
     {
       "type": "added",
+      "text": "Duplicate in the right-click menu of a connection: a copy right below it, named \"<name> copy\" (or copy 2, copy 3), with the same engine, environment, AI access and settings, SSH included. Saved passwords and passphrases are not copied: the copy asks for them the first time it opens."
+    },
+    {
+      "type": "added",
       "text": "MariaDB connections: everything MySQL has, on the same driver. System-versioned tables open and edit like any table, sequences are left out of the tree, and UUID and INET6 values show and edit as text."
     },
     {

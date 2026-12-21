@@ -134,6 +134,44 @@ describe("useConnectionStore", () => {
     expect(result.current.layout.shop).toEqual(["c1", "c2"]);
   });
 
+  it("duplicates a connection right below it without its secrets", async () => {
+    const copy = {
+      ...input,
+      name: "shop copy",
+      config: { ...input.config, savedSecrets: [] },
+    };
+    const createConnection = vi.fn(() => ({ ...copy, id: "c3" }));
+    const arrangeConnections = vi.fn(() => null);
+    mockStore({
+      list_connections: () => [
+        { ...input, id: "c1" },
+        { ...input, id: "c2", name: "Other" },
+      ],
+      create_connection: createConnection,
+      arrange_connections: arrangeConnections,
+    });
+    const result = await renderStore();
+
+    await act(async () => {
+      await result.current.duplicateConnection("c1");
+    });
+
+    expect(createConnection).toHaveBeenCalledWith({ connection: copy, secrets: {} });
+    expect(result.current.layout.shop).toEqual(["c1", "c3", "c2"]);
+    expect(result.current.connections.get("c3")).toMatchObject({
+      name: "shop copy",
+      status: "disconnected",
+    });
+    await waitFor(() => {
+      expect(arrangeConnections).toHaveBeenCalledWith({
+        groups: [
+          { projectId: null, connectionIds: [] },
+          { projectId: "shop", connectionIds: ["c1", "c3", "c2"] },
+        ],
+      });
+    });
+  });
+
   it("saves the new order after a connection moves", async () => {
     const arrangeConnections = vi.fn(() => null);
     mockStore({ arrange_connections: arrangeConnections });

@@ -40,6 +40,7 @@ export type ConnectionItemProps = {
   onNewQuery: (node?: SchemaNode) => void;
   onViewDiagram: () => void;
   onEdit: () => void;
+  onDuplicate: () => void;
   onDelete: () => void;
 };
 
@@ -69,6 +70,7 @@ export function ConnectionItem({
   onNewQuery,
   onViewDiagram,
   onEdit,
+  onDuplicate,
   onDelete,
 }: ConnectionItemProps): React.JSX.Element {
   const { ref, handleRef, isDragging } = useSortable({
@@ -97,6 +99,7 @@ export function ConnectionItem({
     onRefresh,
     onMove,
     onEdit,
+    onDuplicate,
     onDelete,
   };
 
