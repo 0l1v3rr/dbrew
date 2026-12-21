@@ -52,6 +52,8 @@ use AI coding tools such as Claude Code.
 - Table structure view.
 - Data view with sorting, filtering and paging: a raw SQL filter (what comes after WHERE), sort
   by several columns, hide, reorder and pin columns, a row limit per tab.
+- Auto refresh per tab (Off, 5, 10, 30 or 60 s, not saved): the next reload starts that long after
+  the last one finished, and it pauses while there are pending changes.
 
 ### Data Grid
 

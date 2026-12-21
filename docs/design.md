@@ -149,11 +149,12 @@ regardless of theme.
 - **Table view:** three rows around the grid. Top, `h-9`: a muted filter icon and a mono `WHERE`
   label, the filter input, an "Enter to apply" hint while the text differs from the applied filter, then icon buttons
   (Clear Filter, Columns, Sort; a button with something set shows its count). A failed query
-  shows an `Alert` strip under the bar and keeps the last rows. Bottom, `h-9`: Reload | Save,
-  Cancel, "N pending" in `warning` | Add Row, Duplicate, Delete, then the chips: Read-Only (lock in
-  `warning`) and Production (red) | on the right the query time,
-  paging, the row range with the estimate (`1-500 of ~1,234`) and the tab's limit. Sections are
-  split by short vertical separators. Save is the one `default` button, only while there are
+  shows an `Alert` strip under the bar and keeps the last rows. Bottom, `h-9`: Reload
+  (`secondary` while auto refresh is on) and the auto refresh select | Save, Cancel, "N pending"
+  in `warning` | Add Row, Duplicate, Delete, then the chips: Read-Only (lock in `warning`) and
+  Production (red) | on the right the query time, paging, the row range with the estimate
+  (`1-500 of ~1,234`) and the tab's limit. Both selects are borderless `OptionSelect`s. Sections
+  are split by short vertical separators. Save is the one `default` button, only while there are
   pending changes. Labels collapse to icons when the panel is narrow (container queries).
 - **Query view:** the editor on top, the result below, split by a `PanelHandle` (40 to 60 at
   first). Above the editor a `h-10` toolbar with Run, the one `default` button (a spinner while it

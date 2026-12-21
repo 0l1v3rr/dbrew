@@ -2,6 +2,10 @@
   "unreleased": [
     {
       "type": "added",
+      "text": "Auto refresh for table tabs: next to Reload, pick Off, 5, 10, 30 or 60 s. The tab reloads that long after the last load finished and pauses while there are pending changes. The setting is per tab and is not saved."
+    },
+    {
+      "type": "added",
       "text": "MariaDB connections: everything MySQL has, on the same driver. System-versioned tables open and edit like any table, sequences are left out of the tree, and UUID and INET6 values show and edit as text."
     },
     {
