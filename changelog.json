@@ -2,6 +2,10 @@
   "unreleased": [
     {
       "type": "added",
+      "text": "Settings > MCP has a ready setup for Codex: copy the lines for ~/.codex/config.toml, with the server URL and your token."
+    },
+    {
+      "type": "added",
       "text": "A table tab with unsaved changes shows a dot, from the first edit until Save or Cancel. Closing it, also with Close Others or Close All, asks before the changes are thrown away."
     },
     {

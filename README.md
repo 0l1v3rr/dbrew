@@ -36,7 +36,7 @@ its own is the update check, which you can turn off.
 - **ER diagram:** the tables of a connection on a canvas you can pan and zoom, with the relations
   drawn between the keys, badges for keys, indexes and nullable fields and row counts. Move
   tables, hide some, search, save the whole diagram as an image.
-- **MCP server:** let Claude Code, Cursor or any MCP client list connections, read schemas and run
+- **MCP server:** let Claude Code, Cursor, Codex or any MCP client list connections, read schemas and run
   queries, with AI access set per connection and your approval before any change on production.
 - **Comfort:** light and dark themes, tabs that come back at the next start, automatic updates.
 
@@ -74,10 +74,19 @@ update changes it. Turn the check off in Settings > General.
 ## Connect Your AI
 
 DBrew serves MCP on `127.0.0.1` while the app is open. In DBrew, open **Settings > MCP > Connect a
-Client** and copy the setup for your client. For Claude Code it looks like this:
+Client** and copy the setup for your client: Claude Code, Cursor, Codex or any other client that
+speaks MCP over HTTP. For Claude Code it looks like this:
 
 ```bash
 claude mcp add --transport http dbrew http://127.0.0.1:7480/mcp --header "Authorization: Bearer <token>"
+```
+
+For Codex, add this to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.dbrew]
+url = "http://127.0.0.1:7480/mcp"
+http_headers = { Authorization = "Bearer <token>" }
 ```
 
 Each connection has an **AI access** level: No Access, Schema Only, Read (the default) or Read and Write.

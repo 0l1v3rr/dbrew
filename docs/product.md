@@ -105,7 +105,7 @@ use AI coding tools such as Claude Code.
 
 - While DBrew is open it runs an MCP server on this machine only (`http://127.0.0.1:7480/mcp`,
   D-041). Settings > MCP has the switch, the port, the token and a ready setup for Claude Code,
-  Cursor and any other client that speaks MCP over HTTP.
+  Cursor, Codex and any other client that speaks MCP over HTTP.
 - Tools: list the connections, describe a schema (columns, types, primary and foreign keys), run
   a read-only query, run a change. So "take product 1234 from Shop Production and create it in my
   local database" is one prompt: a query on one connection, an insert on the other.
