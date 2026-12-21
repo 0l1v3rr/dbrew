@@ -1,39 +1,45 @@
 {
-  "unreleased": [
-    {
-      "type": "changed",
-      "text": "The UPDATE and DELETE sample statements of a table with a primary key end in WHERE id = '[id]' (every key column, joined with AND) instead of WHERE false. Replace the placeholder to pick the row."
-    },
-    {
-      "type": "added",
-      "text": "Select more than one cell in a table and the bottom bar shows Count, and Sum and Average of the number cells. Sums are exact, so 0.1 + 0.2 is 0.3. Text and NULL cells count but are left out of Sum and Average."
-    },
-    {
-      "type": "added",
-      "text": "Settings > MCP has a ready setup for Codex: copy the lines for ~/.codex/config.toml, with the server URL and your token."
-    },
-    {
-      "type": "added",
-      "text": "A table tab with unsaved changes shows a dot, from the first edit until Save or Cancel. Closing it, also with Close Others or Close All, asks before the changes are thrown away."
-    },
-    {
-      "type": "added",
-      "text": "Duplicate in the right-click menu of a connection: a copy right below it, named \"<name> copy\" (or copy 2, copy 3), with the same engine, environment, AI access and settings, SSH included. Saved passwords and passphrases are not copied: the copy asks for them the first time it opens."
-    },
-    {
-      "type": "added",
-      "text": "Auto refresh for table tabs: next to Reload, pick Off, 5, 10, 30 or 60 s. The tab reloads that long after the last load finished and pauses while there are pending changes. The setting is per tab and is not saved."
-    },
-    {
-      "type": "added",
-      "text": "MariaDB connections: everything MySQL has, on the same driver. System-versioned tables open and edit like any table, sequences are left out of the tree, and UUID and INET6 values show and edit as text."
-    },
-    {
-      "type": "added",
-      "text": "SQLite connections: pick a database file and get the schema tree, table data with filter, sort and editing, query tabs with Stop, the ER diagram and the MCP server. A missing file is reported, never created. Binary data shows as hex (0xCAFE) and is edited in that form, and real numbers keep every digit. Foreign keys are enforced while you edit."
-    }
-  ],
+  "unreleased": [],
   "releases": [
+    {
+      "version": "0.9.0",
+      "date": "2026-12-21",
+      "title": "MariaDB and SQLite",
+      "changes": [
+        {
+          "type": "changed",
+          "text": "The UPDATE and DELETE sample statements of a table with a primary key end in WHERE id = '[id]' (every key column, joined with AND) instead of WHERE false. Replace the placeholder to pick the row."
+        },
+        {
+          "type": "added",
+          "text": "Select more than one cell in a table and the bottom bar shows Count, and Sum and Average of the number cells. Sums are exact, so 0.1 + 0.2 is 0.3. Text and NULL cells count but are left out of Sum and Average."
+        },
+        {
+          "type": "added",
+          "text": "Settings > MCP has a ready setup for Codex: copy the lines for ~/.codex/config.toml, with the server URL and your token."
+        },
+        {
+          "type": "added",
+          "text": "A table tab with unsaved changes shows a dot, from the first edit until Save or Cancel. Closing it, also with Close Others or Close All, asks before the changes are thrown away."
+        },
+        {
+          "type": "added",
+          "text": "Duplicate in the right-click menu of a connection: a copy right below it, named \"<name> copy\" (or copy 2, copy 3), with the same engine, environment, AI access and settings, SSH included. Saved passwords and passphrases are not copied: the copy asks for them the first time it opens."
+        },
+        {
+          "type": "added",
+          "text": "Auto refresh for table tabs: next to Reload, pick Off, 5, 10, 30 or 60 s. The tab reloads that long after the last load finished and pauses while there are pending changes. The setting is per tab and is not saved."
+        },
+        {
+          "type": "added",
+          "text": "MariaDB connections: everything MySQL has, on the same driver. System-versioned tables open and edit like any table, sequences are left out of the tree, and UUID and INET6 values show and edit as text."
+        },
+        {
+          "type": "added",
+          "text": "SQLite connections: pick a database file and get the schema tree, table data with filter, sort and editing, query tabs with Stop, the ER diagram and the MCP server. A missing file is reported, never created. Binary data shows as hex (0xCAFE) and is edited in that form, and real numbers keep every digit. Foreign keys are enforced while you edit."
+        }
+      ]
+    },
     {
       "version": "0.8.0",
       "date": "2026-12-19",

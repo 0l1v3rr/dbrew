@@ -116,7 +116,7 @@ describe("TableFooter", () => {
     const props = renderFooter();
 
     fireEvent.click(screen.getByRole("combobox", { name: "Auto-refresh" }));
-    fireEvent.keyDown(screen.getByRole("option", { name: "Every 10 s" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("option", { name: "Every 10s" }), { key: "Enter" });
 
     expect(props.onRefreshSecondsChange).toHaveBeenCalledWith(10);
   });
@@ -124,6 +124,6 @@ describe("TableFooter", () => {
   it("shows the interval while auto-refresh is on", () => {
     renderFooter({ refreshSeconds: 30 });
 
-    expect(screen.getByRole("combobox", { name: "Auto-refresh" })).toHaveTextContent("Every 30 s");
+    expect(screen.getByRole("combobox", { name: "Auto-refresh" })).toHaveTextContent("Every 30s");
   });
 });
