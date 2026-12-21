@@ -14,6 +14,7 @@ function renderFooter(overrides: Partial<TableFooterProps> = {}): TableFooterPro
     rows: "1-500 of ~1,234",
     milliseconds: 12,
     limit: 500,
+    refreshSeconds: 0,
     hasPrevious: false,
     hasNext: true,
     onReload: vi.fn(),
@@ -22,6 +23,7 @@ function renderFooter(overrides: Partial<TableFooterProps> = {}): TableFooterPro
     onAddRow: vi.fn(),
     onDuplicate: vi.fn(),
     onDelete: vi.fn(),
+    onRefreshSecondsChange: vi.fn(),
     onLimitChange: vi.fn(),
     onPrevious: vi.fn(),
     onNext: vi.fn(),
@@ -108,5 +110,20 @@ describe("TableFooter", () => {
 
     expect(screen.getByRole("button", { name: "Previous Rows" })).toBeDisabled();
     expect(props.onNext).toHaveBeenCalledOnce();
+  });
+
+  it("sets the auto-refresh interval of the tab", () => {
+    const props = renderFooter();
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Auto-refresh" }));
+    fireEvent.keyDown(screen.getByRole("option", { name: "Every 10 s" }), { key: "Enter" });
+
+    expect(props.onRefreshSecondsChange).toHaveBeenCalledWith(10);
+  });
+
+  it("shows the interval while auto-refresh is on", () => {
+    renderFooter({ refreshSeconds: 30 });
+
+    expect(screen.getByRole("combobox", { name: "Auto-refresh" })).toHaveTextContent("Every 30 s");
   });
 });

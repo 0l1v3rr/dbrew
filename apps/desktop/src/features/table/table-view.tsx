@@ -43,6 +43,7 @@ import {
   valueCondition,
 } from "@/features/table/table-rows.ts";
 import { TableSortMenu } from "@/features/table/table-sort-menu.tsx";
+import { useAutoRefresh } from "@/features/table/use-auto-refresh.ts";
 import { useTableData } from "@/features/table/use-table-data.ts";
 import { useHotkey } from "@/hooks/use-hotkey.ts";
 import { errorMessage } from "@/lib/error-message.ts";
@@ -81,11 +82,18 @@ export function TableView({
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [deleting, setDeleting] = useState({ open: false, rowKeys: noKeys });
+  const [refreshSeconds, setRefreshSeconds] = useState(0);
 
   const { page, request, rows } = data;
   const tableColumns = page?.columns ?? noColumns;
   const editable = page !== null && page.readOnly === null;
   const loading = data.loading || status === "connecting";
+
+  useAutoRefresh(
+    refreshSeconds,
+    status === "connected" && !loading && !saving && pending.count === 0,
+    data.reload,
+  );
 
   const columnSettings = useMemo(
     () => reconcileColumnSettings(settings, tableColumns),
@@ -376,6 +384,7 @@ export function TableView({
         }
         milliseconds={data.milliseconds}
         limit={request.limit}
+        refreshSeconds={refreshSeconds}
         hasPrevious={request.offset > 0}
         hasNext={page?.hasMore === true}
         onReload={reload}
@@ -388,6 +397,7 @@ export function TableView({
         onDelete={() => {
           requestDelete(selectedKeys);
         }}
+        onRefreshSecondsChange={setRefreshSeconds}
         onLimitChange={(limit) => {
           data.run({ limit, offset: 0 });
         }}

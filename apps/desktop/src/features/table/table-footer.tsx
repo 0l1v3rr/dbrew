@@ -32,6 +32,7 @@ export type TableFooterProps = {
   rows: string;
   milliseconds: number | null;
   limit: number;
+  refreshSeconds: number;
   hasPrevious: boolean;
   hasNext: boolean;
   onReload: () => void;
@@ -40,6 +41,7 @@ export type TableFooterProps = {
   onAddRow: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  onRefreshSecondsChange: (seconds: number) => void;
   onLimitChange: (limit: number) => void;
   onPrevious: () => void;
   onNext: () => void;
@@ -50,6 +52,17 @@ const readOnlyReasons: Record<ReadOnlyReason, string> = {
   noPrimaryKey: "This table has no primary key, so its rows cannot be told apart.",
   noPermission: "This database user may only read this table.",
 };
+
+const refreshOptions = [
+  { label: "Refresh Off", value: "0" },
+  ...[5, 10, 30, 60].map((seconds) => ({
+    label: `Every ${String(seconds)} s`,
+    value: String(seconds),
+  })),
+];
+
+const selectClassName =
+  "min-w-0 gap-1 border-transparent px-1.5 text-xs shadow-none data-[size=sm]:h-6 dark:bg-transparent";
 
 function describeStats({ count, sum, average }: SelectionStats): string {
   const total = sum === null ? "" : `, Sum ${sum}`;
@@ -72,6 +85,7 @@ export function TableFooter({
   rows,
   milliseconds,
   limit,
+  refreshSeconds,
   hasPrevious,
   hasNext,
   onReload,
@@ -80,6 +94,7 @@ export function TableFooter({
   onAddRow,
   onDuplicate,
   onDelete,
+  onRefreshSecondsChange,
   onLimitChange,
   onPrevious,
   onNext,
@@ -95,11 +110,21 @@ export function TableFooter({
         label="Reload"
         shortcut={["mod", "r"]}
         size="icon-xs"
+        variant={refreshSeconds > 0 ? "secondary" : "ghost"}
         disabled={loading}
         onClick={onReload}
       >
         {loading ? <Spinner /> : <RotateCwIcon />}
       </TooltipIconButton>
+      <OptionSelect
+        label="Auto-refresh"
+        className={selectClassName}
+        options={refreshOptions}
+        value={String(refreshSeconds)}
+        onValueChange={(value) => {
+          onRefreshSecondsChange(Number(value));
+        }}
+      />
       {divider}
       <TooltipIconButton
         label="Save Changes"
@@ -203,7 +228,7 @@ export function TableFooter({
         {divider}
         <OptionSelect
           label="Row limit"
-          className="min-w-0 gap-1 border-transparent px-1.5 text-xs shadow-none data-[size=sm]:h-6 dark:bg-transparent"
+          className={selectClassName}
           options={limits.map((value) => ({
             label: `Limit ${value.toLocaleString()}`,
             value: String(value),
