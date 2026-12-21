@@ -1,7 +1,8 @@
 import { PlusIcon, UnplugIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import type { TableColumn, TableSort } from "@/bindings.gen.ts";
 import { DataGrid } from "@/components/data-grid/data-grid.tsx";
+import type { SelectionStats } from "@/components/data-grid/selection-stats.ts";
 import type { DataGridCell, SortState } from "@/components/data-grid/types.ts";
 import { usePendingChanges } from "@/components/data-grid/use-pending-changes.ts";
 import { Button } from "@/components/ui/button.tsx";
@@ -54,6 +55,7 @@ export type TableViewProps = {
   active: boolean;
   onConnect: () => void;
   onRefreshConnection: () => void;
+  onPendingCountChange: (count: number) => void;
 };
 
 const noColumns: readonly TableColumn[] = [];
@@ -66,14 +68,17 @@ export function TableView({
   active,
   onConnect,
   onRefreshConnection,
+  onPendingCountChange,
 }: TableViewProps): React.JSX.Element {
   const { rowLimit, fontSize } = usePreferences();
   const { status } = connection;
   const data = useTableData(connection.id, table, rowLimit, status === "connected");
   const pending = usePendingChanges();
+  const reportPendingCount = useEffectEvent(onPendingCountChange);
   const [settings, setSettings] = useState<ColumnSetting[] | null>(null);
   const [draft, setDraft] = useState("");
   const [selectedKeys, setSelectedKeys] = useState<readonly string[]>(noKeys);
+  const [stats, setStats] = useState<SelectionStats | null>(null);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [deleting, setDeleting] = useState({ open: false, rowKeys: noKeys });
@@ -204,6 +209,16 @@ export function TableView({
       applyFilter(filter);
     }
   };
+
+  useEffect(() => {
+    reportPendingCount(pending.count);
+  }, [pending.count]);
+  useEffect(
+    () => () => {
+      reportPendingCount(0);
+    },
+    [],
+  );
 
   useHotkey({ key: "s", mod: true }, () => {
     if (active && editable) {
@@ -345,6 +360,7 @@ export function TableView({
         }}
         onSelectionChange={(selection) => {
           setSelectedKeys(selection.rowKeys);
+          setStats(selection.stats);
         }}
       />
       <TableFooter
@@ -352,6 +368,7 @@ export function TableView({
         saving={saving}
         pendingCount={pending.count}
         selectedCount={selectedKeys.length}
+        stats={stats}
         readOnly={page?.readOnly ?? null}
         production={connection.environment === "production"}
         rows={

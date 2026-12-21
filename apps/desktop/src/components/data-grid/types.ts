@@ -1,3 +1,5 @@
+import type { SelectionStats } from "@/components/data-grid/selection-stats.ts";
+
 export type ColumnType = "text" | "number" | "boolean" | "json" | "datetime" | "uuid";
 
 export type CellValue = string | null;
@@ -46,4 +48,5 @@ export type DataGridSelection = {
   cell: DataGridCell | null;
   cellCount: number;
   rowKeys: readonly string[];
+  stats: SelectionStats | null;
 };

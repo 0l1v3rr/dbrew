@@ -244,6 +244,9 @@ Takeaways for the form model:
 - Claude Code expands `${VAR}` in the `url` and `headers` of `.mcp.json`, but reads its own and
   other known credential variables (`ANTHROPIC_API_KEY`, `NPM_TOKEN`, ...) as empty there: use a
   name of our own.
+- Codex reads HTTP MCP servers from `[mcp_servers.<name>]` in `~/.codex/config.toml` (or a
+  trusted project's `.codex/config.toml`): `url` plus `http_headers` for static headers.
+  `bearer_token_env_var` would read the token from an environment variable instead.
 
 ## reqwest and rustls Notes (2026-12-17)
 

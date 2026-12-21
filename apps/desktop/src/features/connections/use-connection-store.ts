@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AiAccess } from "@/bindings.gen.ts";
 import { toast } from "@/components/ui/toast.tsx";
 import * as api from "@/features/connections/api.ts";
+import { copyName } from "@/features/connections/copy-name.ts";
 import {
   type Connection,
   type ConnectionLayout,
@@ -29,6 +30,7 @@ export type ConnectionStore = {
     connection: api.ConnectionInput,
     secrets: api.ConnectionSecrets,
   ) => Promise<Connection>;
+  duplicateConnection: (id: string) => Promise<void>;
   updateConnection: (
     id: string,
     connection: api.ConnectionInput,
@@ -208,6 +210,33 @@ export function useConnectionStore(): ConnectionStore {
         [groupId]: [...(current[groupId] ?? []), connection.id],
       }));
       return connection;
+    },
+    duplicateConnection: async (id) => {
+      const original = connections.get(id);
+      if (!original) {
+        return;
+      }
+      const groupId = Object.keys(layout).find((key) => layout[key]?.includes(id)) ?? UNGROUPED;
+      const copy = await api.createConnection(
+        {
+          projectId: groupId === UNGROUPED ? null : groupId,
+          name: copyName(original, connections.values()),
+          engine: original.engine,
+          environment: original.environment ?? null,
+          aiAccess: original.aiAccess,
+          config: { ...original.config, savedSecrets: [] },
+        },
+        {},
+      );
+      const ids = layout[groupId] ?? [];
+      const after = ids.indexOf(id) + 1;
+      const next = {
+        ...layout,
+        [groupId]: [...ids.slice(0, after), copy.id, ...ids.slice(after)],
+      };
+      setConnections((current) => new Map(current).set(copy.id, copy));
+      setLayout(next);
+      saveLayout(next);
     },
     updateConnection: async (id, input, secrets) => {
       const saved = queue.current.then(() => api.updateConnection(id, input, secrets));

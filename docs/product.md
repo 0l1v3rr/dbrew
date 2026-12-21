@@ -42,6 +42,8 @@ use AI coding tools such as Claude Code.
   favicon on request, D-027), and **environments** inside it, for example "XYZ" with dev, test and
   prod connections. A project is optional: connections can also sit outside any project.
 - Connections and projects are reordered and moved between projects with drag and drop (D-026).
+- Duplicate (right-click a connection) adds a closed copy right below it, named `<name> copy` (or
+  `copy 2`, `copy 3`), with every setting but no saved password or passphrase.
 - A connection shows its name (default: the database name), engine logo, environment badge and
   host. Opening it shows its schema tree right in the sidebar.
 - Production connections get a red accent everywhere.
@@ -59,7 +61,12 @@ use AI coding tools such as Claude Code.
 
 - Spreadsheet-like, as good as AG Grid: in-place editing, multi-row editing, range selection,
   copy and paste (also to and from spreadsheets).
+- With more than one cell selected, the bottom bar shows Count, and Sum and Average of the number
+  cells, summed exactly as decimals. Text and NULL cells count but are left out of Sum and Average.
+  A narrow bar shows only Sum and Avg; hovering shows all three.
 - Create, update, duplicate and delete rows. Values are edited as text (D-035).
+- Edits stay pending until Save. A tab with pending changes shows a dot, and closing it asks
+  before the changes are thrown away.
 - A view, a table without a primary key or a read-only database user is shown read-only.
 
 ### Safe Changes
@@ -75,7 +82,8 @@ use AI coding tools such as Claude Code.
 - Any SQL the database user may run is allowed. Rows show in the grid, a change shows the rows it
   affected. The text is kept with the tab. Stop cancels a running statement.
 - A tab opened on a table has sample buttons (SELECT \*, SELECT, INSERT, UPDATE, DELETE) that
-  add a statement for that table to the editor.
+  add a statement for that table to the editor. UPDATE and DELETE filter on the primary key with a
+  placeholder value, so they change nothing until you fill it in.
 - Planned: history and snippets per project, Stop, saved `.sql` files.
 
 ### ERD
@@ -103,7 +111,7 @@ use AI coding tools such as Claude Code.
 
 - While DBrew is open it runs an MCP server on this machine only (`http://127.0.0.1:7480/mcp`,
   D-041). Settings > MCP has the switch, the port, the token and a ready setup for Claude Code,
-  Cursor and any other client that speaks MCP over HTTP.
+  Cursor, Codex and any other client that speaks MCP over HTTP.
 - Tools: list the connections, describe a schema (columns, types, primary and foreign keys), run
   a read-only query, run a change. So "take product 1234 from Shop Production and create it in my
   local database" is one prompt: a query on one connection, an insert on the other.

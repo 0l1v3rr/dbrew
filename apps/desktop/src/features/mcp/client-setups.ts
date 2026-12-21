@@ -32,6 +32,12 @@ export function clientSetups(name: string, port: number, token: string): ClientS
       code: JSON.stringify(config, null, 2),
     },
     {
+      id: "codex",
+      label: "Codex",
+      hint: "Add this to ~/.codex/config.toml, or to .codex/config.toml in a trusted project.",
+      code: `[mcp_servers.${name}]\nurl = "${url}"\nhttp_headers = { Authorization = "Bearer ${token}" }`,
+    },
+    {
       id: "other",
       label: "Other",
       hint: "Any client that speaks MCP over HTTP: give it this URL and this header.",

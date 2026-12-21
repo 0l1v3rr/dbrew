@@ -57,7 +57,11 @@ export function WorkspaceTab({
         className="group/close mr-1.5 flex size-5 items-center justify-center rounded-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50"
       >
         {tab.dirty && (
-          <span className="size-2 rounded-full bg-foreground/60 group-hover/close:hidden" />
+          <span
+            role="img"
+            aria-label="Unsaved Changes"
+            className="size-2 rounded-full bg-foreground/60 group-hover/close:hidden"
+          />
         )}
         <XIcon
           className={cn(

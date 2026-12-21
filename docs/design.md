@@ -112,7 +112,7 @@ regardless of theme.
   pointer cursor. One unlayered rule in `globals.css` does this; do not add `cursor-pointer` by hand.
 - **Right-click:** every item you can act on has a context menu with the same actions as its
   dropdown or toolbar (`ContextMenu`). `TreeView` and `WorkspaceTabs` take a `contextMenu` prop; the
-  data grid has three of its own (cell, column header, row number, D-038). Workspace tabs use `WorkspaceTabMenu`. Right-click activates a tab; a tree row is only highlighted while its menu is open, never selected, opened or expanded.
+  data grid has three of its own (cell, column header, row number, D-038). Workspace tabs use `WorkspaceTabMenu`. A tab with unsaved changes shows a dot in place of its close button (the X on hover); closing it, also with Close Others or Close All, asks first in an `AlertDialog`: Cancel and the red Discard. Right-click activates a tab; a tree row is only highlighted while its menu is open, never selected, opened or expanded.
 - **Engine logos:** `EngineIcon` shows the full-color brand logo, no tile. A logo that is too dark
   on the dark theme gets a lighter `-dark.svg` variant (today MySQL and MariaDB). Logos are the only place
   raw brand colors are allowed.

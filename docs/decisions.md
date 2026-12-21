@@ -336,7 +336,8 @@ tab on 2026-12-18.
   SELECT \*, SELECT, INSERT, UPDATE and DELETE for it, built in the UI from the schema node ids
   (the names as the engine quotes them). A click appends the statement and puts the cursor on
   it; phpMyAdmin replaces the whole text, we keep what the user wrote. UPDATE and DELETE end in
-  `WHERE false`, so a sample run as it is changes nothing.
+  the primary key (`WHERE id = '[id]'`, every key column joined with `AND`), or in `WHERE false`
+  for a table without one, so a sample run as it is changes nothing.
 - **The editor** uses Monaco's generic `sql` language like the filter (D-036) and completes the
   tables and columns of the connection's schema tree, so the UI knows no engine. Settings > Line
   Numbers and Font Size apply to it.

@@ -36,8 +36,7 @@ Format: `- **Name:** one sentence. (date, who)`
   for several databases behind one server. Until then each connection has its own settings
   (D-033). (2026-12-17, Oliver)
 - **Query tab extras:** Run All, format SQL, open and save `.sql` files, a tab per result of a
-  script, export the result, sample statements that put the primary key in `WHERE`. (2026-12-18,
-  Oliver and Claude)
+  script, export the result. (2026-12-18, Oliver and Claude)
 - **Diagram extras:** a minimap, copy the image to the clipboard and export as SVG, remember the
   layout per connection after the tab is closed, one diagram per schema, views in the diagram,
   focus on a table and its neighbors,
@@ -60,8 +59,8 @@ Format: `- **Name:** one sentence. (date, who)`
   (2026-12-17, Claude)
 - **Export and copy as:** the current rows or selection as CSV, JSON or INSERT statements.
   (2026-12-17, Claude)
-- **Table view extras:** column statistics for a selection (sum, average, distinct) in the bottom
-  bar, remember columns and sort per table, a Structure tab next to Data. (2026-12-17, Claude)
+- **Table view extras:** distinct count of a selection in the bottom bar, remember columns and sort
+  per table, a Structure tab next to Data. (2026-12-17, Claude)
 - **SSH extras:** read `~/.ssh/known_hosts` and `~/.ssh/config`, jump hosts, the SSH agent on
   Windows, one SSH session shared by the connections of a bastion, a list of trusted servers to
   review and forget. (2026-12-17, Claude)

@@ -75,6 +75,7 @@ export function OrdersTable(): React.JSX.Element {
     cell: null,
     cellCount: 0,
     rowKeys: [],
+    stats: null,
   });
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const [reviewOpen, setReviewOpen] = useState(false);

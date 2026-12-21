@@ -3,6 +3,7 @@ import { move } from "@dnd-kit/helpers";
 import { DragDropProvider } from "@dnd-kit/react";
 import { useMemo, useRef, useState } from "react";
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog.tsx";
+import { toast } from "@/components/ui/toast.tsx";
 import { ConnectionItem } from "@/features/connections/connection-item.tsx";
 import { DeleteProjectDialog } from "@/features/connections/delete-project-dialog.tsx";
 import { filterConnections } from "@/features/connections/filter-connections.ts";
@@ -18,6 +19,7 @@ import {
 } from "@/features/connections/types.ts";
 import { UngroupedConnections } from "@/features/connections/ungrouped-connections.tsx";
 import type { ConnectionStore } from "@/features/connections/use-connection-store.ts";
+import { errorMessage } from "@/lib/error-message.ts";
 
 const sensors = [
   PointerSensor.configure({
@@ -134,6 +136,15 @@ export function ConnectionTree({
             }}
             onEdit={() => {
               onEditConnection(connection, groupId === UNGROUPED ? null : groupId);
+            }}
+            onDuplicate={() => {
+              store.duplicateConnection(id).catch((error: unknown) => {
+                toast.add({
+                  title: "Could not duplicate the connection",
+                  description: errorMessage(error),
+                  type: "error",
+                });
+              });
             }}
             onDelete={() => {
               setDeletingConnection(connection);
