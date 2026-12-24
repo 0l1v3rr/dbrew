@@ -32,7 +32,7 @@ export const commands = {
 	loadSchemaStructure: (id: string, schema: string, options?: InvokeOptions) => __TAURI_INVOKE<SchemaStructure_Serialize>("load_schema_structure", { id, schema }, options),
 	loadTableStructure: (id: string, table: string, options?: InvokeOptions) => __TAURI_INVOKE<TableStructure_Serialize>("load_table_structure", { id, table }, options),
 	/** The SQL of a change to the structure, for the user to read. `run_query` runs it. */
-	structureChangeSql: (id: string, change: StructureChange, options?: InvokeOptions) => __TAURI_INVOKE<string>("structure_change_sql", { id, change }, options),
+	structureChangeSql: (id: string, change: StructureChange_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("structure_change_sql", { id, change }, options),
 	loadTable: (id: string, table: string, query: TableQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TablePage_Serialize>("load_table", { id, table, query }, options),
 	saveTable: (id: string, table: string, changes: RowChange[], options?: InvokeOptions) => __TAURI_INVOKE<null>("save_table", { id, table, changes }, options),
 	runQuery: (id: string, runId: string, sql: string, options?: InvokeOptions) => __TAURI_INVOKE<QueryResult>("run_query", { id, runId, sql }, options),
@@ -143,6 +143,31 @@ export type ColumnDetails = {
 	indexed: boolean,
 };
 
+/**  A column as the user fills it in. `data_type` and `default` are SQL, written as they are. */
+export type ColumnInput = ColumnInput_Serialize | ColumnInput_Deserialize;
+
+/**  A column as the user fills it in. `data_type` and `default` are SQL, written as they are. */
+export type ColumnInput_Deserialize = {
+	name: string,
+	dataType: string,
+	nullable: boolean,
+	default?: string | null,
+	/**  The database numbers the rows. Counts only for a new column. */
+	autoIncrement: boolean,
+	comment?: string | null,
+};
+
+/**  A column as the user fills it in. `data_type` and `default` are SQL, written as they are. */
+export type ColumnInput_Serialize = {
+	name: string,
+	dataType: string,
+	nullable: boolean,
+	default: string | null,
+	/**  The database numbers the rows. Counts only for a new column. */
+	autoIncrement: boolean,
+	comment: string | null,
+};
+
 export type ColumnKey = "primary" | "foreign";
 
 export type ColumnStructure = ColumnStructure_Serialize | ColumnStructure_Deserialize;
@@ -151,24 +176,28 @@ export type ColumnStructure_Deserialize = {
 	name: string,
 	dataType: string,
 	nullable: boolean,
-	/**  The default as the engine writes it, or the expression of a generated column. */
+	/**  The default as SQL, or the expression of a generated column. */
 	default?: string | null,
 	/**  What else the engine says about the column: "auto_increment", "identity always". */
 	extra?: string | null,
 	comment?: string | null,
 	key?: ColumnKey | null,
+	/**  The database computes the value from an expression. */
+	generated: boolean,
 };
 
 export type ColumnStructure_Serialize = {
 	name: string,
 	dataType: string,
 	nullable: boolean,
-	/**  The default as the engine writes it, or the expression of a generated column. */
+	/**  The default as SQL, or the expression of a generated column. */
 	default: string | null,
 	/**  What else the engine says about the column: "auto_increment", "identity always". */
 	extra: string | null,
 	comment: string | null,
 	key: ColumnKey | null,
+	/**  The database computes the value from an expression. */
+	generated: boolean,
 };
 
 export type CommandError = {
@@ -369,6 +398,38 @@ export type ForeignKey = {
 };
 
 /**
+ *  `references` is the id of the schema node of the other table. Without a name the database
+ *  picks one.
+ */
+export type ForeignKeyInput = ForeignKeyInput_Serialize | ForeignKeyInput_Deserialize;
+
+/**
+ *  `references` is the id of the schema node of the other table. Without a name the database
+ *  picks one.
+ */
+export type ForeignKeyInput_Deserialize = {
+	name?: string | null,
+	columns: string[],
+	references: string,
+	referencedColumns: string[],
+	onUpdate: ReferentialAction,
+	onDelete: ReferentialAction,
+};
+
+/**
+ *  `references` is the id of the schema node of the other table. Without a name the database
+ *  picks one.
+ */
+export type ForeignKeyInput_Serialize = {
+	name: string | null,
+	columns: string[],
+	references: string,
+	referencedColumns: string[],
+	onUpdate: ReferentialAction,
+	onDelete: ReferentialAction,
+};
+
+/**
  *  A foreign key with its rules as SQL writes them ("CASCADE", "NO ACTION"). `references` is the
  *  id of the schema node of the other table.
  */
@@ -411,6 +472,16 @@ export type HostKey = {
 	changed: boolean,
 };
 
+export type IndexInput = {
+	name: string,
+	kind: IndexKind,
+	columns: string[],
+};
+
+export type IndexKind = "index" | "unique" | 
+/**  The primary key, which has no name of its own. */
+"primary";
+
 /**  An index of a table. A part that is an expression is written as the engine shows it. */
 export type IndexStructure = IndexStructure_Serialize | IndexStructure_Deserialize;
 
@@ -422,6 +493,8 @@ export type IndexStructure_Deserialize = {
 	primary: boolean,
 	/**  How the index is built ("btree"), when the engine says. */
 	method?: string | null,
+	/**  Not an index the engine made on its own for a constraint it cannot drop. */
+	canDrop: boolean,
 };
 
 /**  An index of a table. A part that is an expression is written as the engine shows it. */
@@ -432,6 +505,8 @@ export type IndexStructure_Serialize = {
 	primary: boolean,
 	/**  How the index is built ("btree"), when the engine says. */
 	method: string | null,
+	/**  Not an index the engine made on its own for a constraint it cannot drop. */
+	canDrop: boolean,
 };
 
 /**  A change on a production connection that waits for the user's yes or no. */
@@ -711,6 +786,9 @@ export type QueryResult = {
 
 export type ReadOnlyReason = "view" | "noPrimaryKey" | "noPermission";
 
+/**  What happens to the rows that point to a row that changes or goes. */
+export type ReferentialAction = "noAction" | "restrict" | "cascade" | "setNull" | "setDefault";
+
 export type RelationKind = "table" | "view";
 
 /**
@@ -740,7 +818,8 @@ export type RelationSummary_Deserialize = {
 	 */
 	canDrop: boolean,
 	canTruncate: boolean,
-	canDropColumns: boolean,
+	/**  Change the table itself: its name, columns, indexes and keys. */
+	canAlter: boolean,
 };
 
 /**
@@ -764,7 +843,8 @@ export type RelationSummary_Serialize = {
 	 */
 	canDrop: boolean,
 	canTruncate: boolean,
-	canDropColumns: boolean,
+	/**  Change the table itself: its name, columns, indexes and keys. */
+	canAlter: boolean,
 };
 
 /**
@@ -857,15 +937,17 @@ export type SchemaStructure = SchemaStructure_Serialize | SchemaStructure_Deseri
 export type SchemaStructure_Deserialize = {
 	properties: Property[],
 	relations: RelationSummary_Deserialize[],
-	/**  A drop or truncate can take what depends on the relation with it (`CASCADE`). */
-	cascade: boolean,
+	/**  The user may create tables here, as far as the engine can tell. */
+	canCreate: boolean,
+	support: StructureSupport,
 };
 
 export type SchemaStructure_Serialize = {
 	properties: Property[],
 	relations: RelationSummary_Serialize[],
-	/**  A drop or truncate can take what depends on the relation with it (`CASCADE`). */
-	cascade: boolean,
+	/**  The user may create tables here, as far as the engine can tell. */
+	canCreate: boolean,
+	support: StructureSupport,
 };
 
 export type ServerEndpoint = ServerEndpoint_Serialize | ServerEndpoint_Deserialize;
@@ -892,12 +974,56 @@ export type SshTunnel = {
 };
 
 /**
- *  A change the Structure tab can make. Relations and tables are the ids of their schema nodes,
- *  columns are column names. `cascade` counts only where `SchemaStructure::cascade` is set.
+ *  A change the Structure tab can make. Schemas, relations and tables are the ids of their schema
+ *  nodes, columns are column names. What an engine cannot do (`StructureSupport`) is refused, or
+ *  left out where it only adds to a change (`cascade`, `restart_identity`).
  */
-export type StructureChange = { kind: "drop"; relations: string[]; cascade: boolean } | 
+export type StructureChange = StructureChange_Serialize | StructureChange_Deserialize;
+
+/**
+ *  A change the Structure tab can make. Schemas, relations and tables are the ids of their schema
+ *  nodes, columns are column names. What an engine cannot do (`StructureSupport`) is refused, or
+ *  left out where it only adds to a change (`cascade`, `restart_identity`).
+ */
+export type StructureChange_Deserialize = { kind: "createTable"; schema: string; name: string; comment?: string | null; columns: ColumnInput_Deserialize[]; primaryKey: string[] } | 
+/**  Renames the table, sets its comment, or both. */
+{ kind: "editTable"; table: string; name: string; comment?: string | null } | { kind: "drop"; relations: string[]; cascade: boolean } | 
 /**  Deletes every row of the tables. */
-{ kind: "truncate"; tables: string[]; cascade: boolean } | { kind: "dropColumns"; table: string; columns: string[]; cascade: boolean };
+{ kind: "truncate"; tables: string[]; cascade: boolean; restartIdentity: boolean } | { kind: "addColumn"; table: string; column: ColumnInput_Deserialize } | 
+/**  Changes `column` into `to`: only what differs from the column as it is. */
+{ kind: "editColumn"; table: string; column: string; to: ColumnInput_Deserialize } | { kind: "dropColumns"; table: string; columns: string[]; cascade: boolean } | { kind: "addIndex"; table: string; index: IndexInput } | { kind: "dropIndex"; table: string; index: string; cascade: boolean } | { kind: "addForeignKey"; table: string; key: ForeignKeyInput_Deserialize } | { kind: "dropForeignKey"; table: string; name: string };
+
+/**
+ *  A change the Structure tab can make. Schemas, relations and tables are the ids of their schema
+ *  nodes, columns are column names. What an engine cannot do (`StructureSupport`) is refused, or
+ *  left out where it only adds to a change (`cascade`, `restart_identity`).
+ */
+export type StructureChange_Serialize = { kind: "createTable"; schema: string; name: string; comment: string | null; columns: ColumnInput_Serialize[]; primaryKey: string[] } | 
+/**  Renames the table, sets its comment, or both. */
+{ kind: "editTable"; table: string; name: string; comment: string | null } | { kind: "drop"; relations: string[]; cascade: boolean } | 
+/**  Deletes every row of the tables. */
+{ kind: "truncate"; tables: string[]; cascade: boolean; restartIdentity: boolean } | { kind: "addColumn"; table: string; column: ColumnInput_Serialize } | 
+/**  Changes `column` into `to`: only what differs from the column as it is. */
+{ kind: "editColumn"; table: string; column: string; to: ColumnInput_Serialize } | { kind: "dropColumns"; table: string; columns: string[]; cascade: boolean } | { kind: "addIndex"; table: string; index: IndexInput } | { kind: "dropIndex"; table: string; index: string; cascade: boolean } | { kind: "addForeignKey"; table: string; key: ForeignKeyInput_Serialize } | { kind: "dropForeignKey"; table: string; name: string };
+
+/**  What the engine can do to a structure, so the UI offers only that without knowing the engine. */
+export type StructureSupport = {
+	/**  A drop or truncate can take what depends on the relation with it (`CASCADE`). */
+	cascade: boolean,
+	/**  A truncate can start the numbering of the rows again (`RESTART IDENTITY`). */
+	restartIdentity: boolean,
+	/**  Tables and columns have comments. */
+	comments: boolean,
+	/**  A column can say that the database numbers its rows. */
+	autoIncrement: boolean,
+	/**
+	 *  An existing table takes any change. Without it a column can only be added, renamed and
+	 *  dropped, and the primary and foreign keys are set when the table is created.
+	 */
+	alter: boolean,
+	/**  Common column types, to suggest; the first one suits a numbered key. */
+	types: string[],
+};
 
 /**
  *  A column of a table as the data view needs it. `ident` is the name quoted for the engine,

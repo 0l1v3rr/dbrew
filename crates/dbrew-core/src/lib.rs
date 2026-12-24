@@ -32,8 +32,9 @@ pub use schema::{
 };
 pub use settings::{DiagramPoint, Preferences, SavedTab, SavedTabs, Theme, UnknownTheme};
 pub use structure::{
-    ColumnStructure, ForeignKeyStructure, IndexStructure, Property, RelationKind, RelationSummary,
-    SchemaStructure, StructureChange, TableStructure,
+    ColumnInput, ColumnStructure, ForeignKeyInput, ForeignKeyStructure, IndexInput, IndexKind,
+    IndexStructure, Property, ReferentialAction, RelationKind, RelationSummary, SchemaStructure,
+    StructureChange, StructureSupport, TableStructure,
 };
 pub use table::{
     ReadOnlyReason, RowChange, TableColumn, TablePage, TableQuery, TableRow, TableSort,

@@ -13,6 +13,7 @@ import {
 
 export type SchemaStructure = SchemaStructure_Serialize;
 export type TableStructure = TableStructure_Serialize;
+export type StructureSupport = SchemaStructure["support"];
 export type RelationSummary = SchemaStructure["relations"][number];
 
 export async function loadSchemaStructure(

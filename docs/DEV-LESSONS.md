@@ -2,6 +2,13 @@
 
 One line per lesson: date, what happened, the rule now. Newest first.
 
+- 2026-12-24: After New Table saved, its form came back empty: a refresh sets the connection to
+  "connecting" for a moment, the tab body unmounts, and a form that waited for its closing
+  animation was mounted anew. State that must not survive a save is cleared before the refresh,
+  not after an animation.
+- 2026-12-24: MariaDB refused `CHECK (...) COMMENT '...'`: a column check comes last. The test that
+  edits every kind of column and compares `SHOW CREATE TABLE` found it; test a rewrite of
+  something by changing it there and back.
 - 2026-12-18: Opening the first query tab next to a table tab left the app blank. All tabs shared
   one `Suspense`, so loading the second lazy view suspended it again, React disconnected the
   effects of the mounted tab and `@monaco-editor/react` then set a model on its disposed editor.

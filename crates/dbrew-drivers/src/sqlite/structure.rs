@@ -1,23 +1,34 @@
 use std::path::Path;
 
+use async_trait::async_trait;
 use dbrew_core::{
-    ColumnKey, ColumnStructure, Property, RelationKind, RelationSummary, SchemaStructure,
-    StructureChange, TableStructure,
+    ColumnInput, ColumnKey, ColumnStructure, Property, RelationKind, RelationSummary,
+    SchemaStructure, TableStructure,
 };
 use sqlx::SqlitePool;
 
-use super::{SCHEMA, quote, table_id, table_name};
+use super::{DIALECT, SCHEMA, Sqlite, quote, table_id, table_name};
 use crate::DriverError;
-use crate::sql::structure::{self, Ddl, IndexColumn, KeyColumn, Target};
+use crate::sql::structure::{self, Comments, Ddl, IndexColumn, KeyColumn, Structures, Target};
 
 // SQLite has no TRUNCATE: a DELETE without a condition is its way to empty a table.
 const DDL: Ddl = Ddl {
+    dialect: &DIALECT,
     quote: '"',
     truncate: "DELETE FROM",
     drops_several: false,
     truncates_several: false,
     alters_several: false,
     cascade: false,
+    restart_identity: false,
+    comments: Comments::Never,
+    // An INTEGER primary key is numbered without a word.
+    auto_increment: None,
+    writes_null: false,
+    renames_with_schema: false,
+    backslashes: false,
+    drop_foreign_key: None,
+    types: &["INTEGER", "TEXT", "REAL", "NUMERIC", "BLOB"],
 };
 
 const RELATIONS: &str = concat!(
@@ -49,6 +60,7 @@ const COLUMNS: &str = concat!(
 // A part of an index on an expression has no column name.
 const INDEXES: &str = concat!(
     "SELECT i.name AS name, i.\"unique\" AS is_unique, i.origin = 'pk' AS is_primary, \
+            i.origin = 'c' AS created, \
             ii.name AS column_name \
      FROM pragma_table_list t \
      JOIN pragma_index_list(t.name, t.schema) i \
@@ -94,6 +106,7 @@ struct IndexRow {
     name: String,
     is_unique: bool,
     is_primary: bool,
+    created: bool,
     column_name: Option<String>,
 }
 
@@ -133,7 +146,7 @@ fn relation(row: RelationRow, writable: bool) -> RelationSummary {
         properties,
         can_drop: writable,
         can_truncate: writable && !is_view,
-        can_drop_columns: writable && ordinary,
+        can_alter: writable && ordinary,
     }
 }
 
@@ -154,11 +167,12 @@ pub(super) async fn schema(
             .into_iter()
             .map(|row| relation(row, writable))
             .collect(),
-        cascade: DDL.cascade,
+        can_create: writable,
+        support: DDL.support(),
     })
 }
 
-async fn target(pool: &SqlitePool, id: &str) -> Result<(Target, String), DriverError> {
+async fn target(pool: &SqlitePool, id: &str) -> Result<Target, DriverError> {
     let unknown = || DriverError::UnknownTable(id.to_owned());
     let name = table_name(id).ok_or_else(unknown)?;
     let kind: Option<String> = sqlx::query_scalar(TARGET)
@@ -166,20 +180,14 @@ async fn target(pool: &SqlitePool, id: &str) -> Result<(Target, String), DriverE
         .fetch_optional(pool)
         .await?;
     let kind = kind.ok_or_else(unknown)?;
-    let target = Target {
+    Ok(Target {
         ident: table_id(&name),
+        schema: quote(SCHEMA),
+        name,
+        comment: None,
         noun: if kind == "view" { "VIEW" } else { "TABLE" },
         is_table: kind != "view",
-    };
-    Ok((target, name))
-}
-
-async fn targets(pool: &SqlitePool, ids: &[String]) -> Result<Vec<Target>, DriverError> {
-    let mut found = Vec::with_capacity(ids.len());
-    for id in ids {
-        found.push(target(pool, id).await?.0);
-    }
-    Ok(found)
+    })
 }
 
 fn column(row: ColumnRow) -> ColumnStructure {
@@ -189,6 +197,7 @@ fn column(row: ColumnRow) -> ColumnStructure {
         _ => None,
     };
     ColumnStructure {
+        generated: extra.is_some(),
         name: row.name,
         data_type: row.data_type,
         nullable: row.nullable,
@@ -206,7 +215,7 @@ fn column(row: ColumnRow) -> ColumnStructure {
 }
 
 pub(super) async fn table(pool: &SqlitePool, id: &str) -> Result<TableStructure, DriverError> {
-    let (_, name) = target(pool, id).await?;
+    let name = target(pool, id).await?.name;
     let columns: Vec<ColumnRow> = sqlx::query_as(COLUMNS).bind(&name).fetch_all(pool).await?;
     let indexes: Vec<IndexRow> = sqlx::query_as(INDEXES).bind(&name).fetch_all(pool).await?;
     let keys: Vec<ForeignKeyRow> = sqlx::query_as(FOREIGN_KEYS)
@@ -220,6 +229,7 @@ pub(super) async fn table(pool: &SqlitePool, id: &str) -> Result<TableStructure,
             unique: row.is_unique,
             primary: row.is_primary,
             method: None,
+            can_drop: row.created,
             column: row.column_name.unwrap_or_else(|| "(expression)".to_owned()),
         })),
         foreign_keys: structure::foreign_keys(keys.into_iter().map(|row| KeyColumn {
@@ -234,22 +244,66 @@ pub(super) async fn table(pool: &SqlitePool, id: &str) -> Result<TableStructure,
     })
 }
 
-pub(super) async fn change_sql(
-    pool: &SqlitePool,
-    change: &StructureChange,
-) -> Result<String, DriverError> {
-    match change {
-        StructureChange::Drop { relations, cascade } => {
-            DDL.drop(&targets(pool, relations).await?, *cascade)
+#[async_trait]
+impl Structures for Sqlite {
+    fn ddl(&self) -> &'static Ddl {
+        &DDL
+    }
+
+    async fn schema_ident(&self, id: &str) -> Result<String, DriverError> {
+        if id == quote(SCHEMA) {
+            Ok(quote(SCHEMA))
+        } else {
+            Err(DriverError::UnknownSchema(id.to_owned()))
         }
-        StructureChange::Truncate { tables, cascade } => {
-            DDL.truncate(&targets(pool, tables).await?, *cascade)
+    }
+
+    async fn target(&self, id: &str) -> Result<Target, DriverError> {
+        target(&self.pool, id).await
+    }
+
+    async fn columns(&self, target: &Target) -> Result<Vec<ColumnStructure>, DriverError> {
+        let rows: Vec<ColumnRow> = sqlx::query_as(COLUMNS)
+            .bind(&target.name)
+            .fetch_all(&self.pool)
+            .await?;
+        Ok(rows.into_iter().map(column).collect())
+    }
+
+    async fn edit_column(
+        &self,
+        target: &Target,
+        current: &ColumnStructure,
+        to: &ColumnInput,
+    ) -> Result<String, DriverError> {
+        if structure::redefines(current, to) {
+            return Err(structure::UNSUPPORTED);
         }
-        StructureChange::DropColumns {
-            table,
-            columns,
-            cascade,
-        } => DDL.drop_columns(&target(pool, table).await?.0, columns, *cascade),
+        Ok(format!(
+            "ALTER TABLE {} RENAME COLUMN {} TO {};",
+            target.ident,
+            quote(&current.name),
+            quote(&to.name)
+        ))
+    }
+
+    /// The schema goes with the index, and the table must be named without it.
+    fn add_index(&self, target: &Target, name: &str, unique: bool, columns: &str) -> String {
+        let unique = if unique { "UNIQUE " } else { "" };
+        format!(
+            "CREATE {unique}INDEX {}.{name} ON {} ({columns});",
+            target.schema,
+            quote(&target.name)
+        )
+    }
+
+    async fn drop_index(
+        &self,
+        target: &Target,
+        name: &str,
+        _cascade: bool,
+    ) -> Result<String, DriverError> {
+        Ok(format!("DROP INDEX {}.{};", target.schema, DDL.name(name)?))
     }
 }
 
@@ -271,13 +325,7 @@ mod tests {
         let allowed: Vec<_> = ["table", "view", "virtual"]
             .into_iter()
             .map(|kind| relation(row(kind), true))
-            .map(|summary| {
-                (
-                    summary.can_drop,
-                    summary.can_truncate,
-                    summary.can_drop_columns,
-                )
-            })
+            .map(|summary| (summary.can_drop, summary.can_truncate, summary.can_alter))
             .collect();
 
         assert_eq!(
@@ -294,6 +342,6 @@ mod tests {
     fn allows_nothing_in_a_file_that_cannot_be_written() {
         let summary = relation(row("table"), false);
 
-        assert!(!summary.can_drop && !summary.can_truncate && !summary.can_drop_columns);
+        assert!(!summary.can_drop && !summary.can_truncate && !summary.can_alter);
     }
 }

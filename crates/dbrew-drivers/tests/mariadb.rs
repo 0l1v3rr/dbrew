@@ -3,11 +3,11 @@
 use std::sync::Arc;
 
 use dbrew_core::{
-    ColumnKey, DataKind, Engine, Property, QueryResult, ReadOnlyReason, RelationKind,
-    RelationSummary, RowChange, SchemaNodeKind, SchemaStructure, StructureChange, TableQuery,
-    TableSort,
+    ColumnInput, ColumnKey, DataKind, Engine, ForeignKeyInput, IndexInput, IndexKind, Property,
+    QueryResult, ReadOnlyReason, ReferentialAction, RelationKind, RelationSummary, RowChange,
+    SchemaNodeKind, SchemaStructure, StructureChange, TableQuery, TableSort,
 };
-use dbrew_drivers::{DriverError, test};
+use dbrew_drivers::{Driver, DriverError, test};
 
 mod common;
 
@@ -923,11 +923,7 @@ fn relation<'a>(structure: &'a SchemaStructure, name: &str) -> &'a RelationSumma
 }
 
 fn allowed(relation: &RelationSummary) -> (bool, bool, bool) {
-    (
-        relation.can_drop,
-        relation.can_truncate,
-        relation.can_drop_columns,
-    )
+    (relation.can_drop, relation.can_truncate, relation.can_alter)
 }
 
 #[tokio::test]
@@ -978,7 +974,7 @@ async fn lists_the_relations_of_a_schema_with_their_sizes_and_comments() {
         "{:?}",
         shop.properties
     );
-    assert!(!shop.cascade);
+    assert!(!shop.support.cascade);
 }
 
 #[tokio::test]
@@ -1204,6 +1200,7 @@ async fn writes_the_sql_of_a_change_without_running_it() {
         .structure_sql(&StructureChange::Truncate {
             tables: ids(&["`shop`.`orders`", "`shop`.`order_items`"]),
             cascade: false,
+            restart_identity: false,
         })
         .await;
     let columns = driver
@@ -1246,6 +1243,7 @@ async fn refuses_a_change_to_something_that_is_not_one_relation() {
         .structure_sql(&StructureChange::Truncate {
             tables: vec!["`reporting`.`customer_revenue`".to_owned()],
             cascade: false,
+            restart_identity: false,
         })
         .await;
 
@@ -1289,6 +1287,7 @@ async fn runs_the_sql_of_its_changes() {
     run(StructureChange::Truncate {
         tables: vec![table.clone()],
         cascade: false,
+        restart_identity: false,
     })
     .await;
     let rows = driver
@@ -1308,4 +1307,271 @@ async fn runs_the_sql_of_its_changes() {
     assert_eq!(names, ["id"]);
     assert_eq!(rows, [[Some("0".to_owned())]]);
     assert_eq!(gone, Err(DriverError::UnknownTable(table)));
+}
+
+fn input(name: &str, data_type: &str) -> ColumnInput {
+    ColumnInput {
+        name: name.to_owned(),
+        data_type: data_type.to_owned(),
+        nullable: true,
+        default: None,
+        auto_increment: false,
+        comment: None,
+    }
+}
+
+fn strings(values: &[&str]) -> Vec<String> {
+    values.iter().map(|&value| value.to_owned()).collect()
+}
+
+/// Writes the SQL of a change, runs it and gives it back.
+async fn change(driver: &Arc<dyn Driver>, change: StructureChange) -> String {
+    let sql = driver.structure_sql(&change).await.unwrap();
+    driver
+        .run_query("change", &sql)
+        .await
+        .unwrap_or_else(|error| panic!("{error}: {sql}"));
+    sql
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn creates_a_table_and_changes_everything_about_it() {
+    let driver = DB.driver(&DB.shop()).await;
+    driver
+        .run_query("setup", "DROP TABLE IF EXISTS `Build New`, `Build Old`")
+        .await
+        .unwrap();
+    let old = "`shop`.`Build Old`".to_owned();
+    let new = "`shop`.`Build New`".to_owned();
+
+    change(
+        &driver,
+        StructureChange::CreateTable {
+            schema: "`shop`".to_owned(),
+            name: "Build Old".to_owned(),
+            comment: Some("It's \\ new".to_owned()),
+            columns: vec![
+                ColumnInput {
+                    nullable: false,
+                    auto_increment: true,
+                    ..input("id", "bigint")
+                },
+                ColumnInput {
+                    default: Some("'5'".to_owned()),
+                    ..input("amount", "varchar(20)")
+                },
+                input("customer", "bigint"),
+            ],
+            primary_key: strings(&["id"]),
+        },
+    )
+    .await;
+    let shop = driver.schema_structure("`shop`").await.unwrap();
+    change(
+        &driver,
+        StructureChange::EditTable {
+            table: old,
+            name: "Build New".to_owned(),
+            comment: None,
+        },
+    )
+    .await;
+    change(
+        &driver,
+        StructureChange::EditColumn {
+            table: new.clone(),
+            column: "amount".to_owned(),
+            to: ColumnInput {
+                nullable: false,
+                default: Some("7".to_owned()),
+                comment: Some("In cents".to_owned()),
+                ..input("Total", "int")
+            },
+        },
+    )
+    .await;
+    change(
+        &driver,
+        StructureChange::AddColumn {
+            table: new.clone(),
+            column: ColumnInput {
+                nullable: false,
+                default: Some("CURRENT_TIMESTAMP(3)".to_owned()),
+                ..input("made_at", "datetime(3)")
+            },
+        },
+    )
+    .await;
+    for (name, kind) in [
+        ("build_plain", IndexKind::Index),
+        ("build_unique", IndexKind::Unique),
+    ] {
+        change(
+            &driver,
+            StructureChange::AddIndex {
+                table: new.clone(),
+                index: IndexInput {
+                    name: name.to_owned(),
+                    kind,
+                    columns: strings(&["Total", "made_at"]),
+                },
+            },
+        )
+        .await;
+    }
+    change(
+        &driver,
+        StructureChange::AddForeignKey {
+            table: new.clone(),
+            key: ForeignKeyInput {
+                name: Some("build_customer".to_owned()),
+                columns: strings(&["customer"]),
+                references: "`shop`.`customers`".to_owned(),
+                referenced_columns: strings(&["id"]),
+                on_update: ReferentialAction::Cascade,
+                on_delete: ReferentialAction::SetNull,
+            },
+        },
+    )
+    .await;
+    let built = driver.table_structure(&new).await.unwrap();
+    change(
+        &driver,
+        StructureChange::DropForeignKey {
+            table: new.clone(),
+            name: "build_customer".to_owned(),
+        },
+    )
+    .await;
+    for index in ["build_plain", "build_unique", "build_customer"] {
+        change(
+            &driver,
+            StructureChange::DropIndex {
+                table: new.clone(),
+                index: index.to_owned(),
+                cascade: false,
+            },
+        )
+        .await;
+    }
+    let stripped = driver.table_structure(&new).await.unwrap();
+    change(
+        &driver,
+        StructureChange::Drop {
+            relations: vec![new],
+            cascade: false,
+        },
+    )
+    .await;
+    driver.close().await;
+
+    assert_eq!(
+        relation(&shop, "Build Old").comment.as_deref(),
+        Some("It's \\ new")
+    );
+    let columns: Vec<_> = built
+        .columns
+        .iter()
+        .map(|column| {
+            (
+                column.name.as_str(),
+                column.data_type.as_str(),
+                column.nullable,
+                column.default.as_deref(),
+                column.comment.as_deref(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        columns,
+        [
+            ("id", "bigint(20)", false, None, None),
+            ("Total", "int(11)", false, Some("7"), Some("In cents")),
+            ("customer", "bigint(20)", true, None, None),
+            (
+                "made_at",
+                "datetime(3)",
+                false,
+                Some("current_timestamp(3)"),
+                None
+            ),
+        ]
+    );
+    assert_eq!((built.indexes.len(), built.foreign_keys.len()), (4, 1));
+    assert_eq!(
+        (stripped.indexes.len(), stripped.foreign_keys.len()),
+        (1, 0)
+    );
+}
+
+/// Every column of the table keeps what the edit does not name: `MODIFY` writes a column anew.
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn keeps_what_an_edit_of_a_column_does_not_change() {
+    let driver = DB.driver(&DB.shop()).await;
+    let create = "CREATE TABLE build_keep (id int unsigned NOT NULL AUTO_INCREMENT PRIMARY KEY, \
+         a varchar(20) COLLATE utf8mb4_bin DEFAULT 'it\\'s' CHECK (a <> 'z'), \
+         d datetime(3) DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3), \
+         e varchar(40) DEFAULT (concat('x','y')), b bit(3) DEFAULT b'101', j json)";
+    driver
+        .run_query(
+            "setup",
+            &format!("DROP TABLE IF EXISTS build_keep; {create}"),
+        )
+        .await
+        .unwrap();
+    let table = "`shop`.`build_keep`".to_owned();
+    let definition = async || {
+        let shown = driver
+            .run_query("show", "SHOW CREATE TABLE build_keep")
+            .await
+            .unwrap();
+        shown.rows[0][1].clone().unwrap()
+    };
+    let before = definition().await;
+    let columns = driver.table_structure(&table).await.unwrap().columns;
+
+    for comment in [Some("noted".to_owned()), None] {
+        for column in &columns {
+            change(
+                &driver,
+                StructureChange::EditColumn {
+                    table: table.clone(),
+                    column: column.name.clone(),
+                    to: ColumnInput {
+                        nullable: column.nullable,
+                        default: column.default.clone(),
+                        comment: comment.clone(),
+                        ..input(&column.name, &column.data_type)
+                    },
+                },
+            )
+            .await;
+        }
+    }
+    let after = definition().await;
+    driver
+        .run_query("teardown", "DROP TABLE build_keep")
+        .await
+        .unwrap();
+    driver.close().await;
+
+    assert_eq!(after, before);
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn only_a_user_with_the_grant_may_create_tables() {
+    let owner = DB.driver(&DB.shop()).await;
+    let reader = DB.driver(&DB.config("dbrew_readonly", "shop")).await;
+
+    let allowed = [
+        owner.schema_structure("`shop`").await.unwrap().can_create,
+        reader.schema_structure("`shop`").await.unwrap().can_create,
+    ];
+
+    owner.close().await;
+    reader.close().await;
+    assert_eq!(allowed, [true, false]);
 }

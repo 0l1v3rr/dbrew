@@ -47,7 +47,8 @@ pub struct RelationSummary {
     /// word when the change runs.
     pub can_drop: bool,
     pub can_truncate: bool,
-    pub can_drop_columns: bool,
+    /// Change the table itself: its name, columns, indexes and keys.
+    pub can_alter: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
@@ -55,8 +56,28 @@ pub struct RelationSummary {
 pub struct SchemaStructure {
     pub properties: Vec<Property>,
     pub relations: Vec<RelationSummary>,
+    /// The user may create tables here, as far as the engine can tell.
+    pub can_create: bool,
+    pub support: StructureSupport,
+}
+
+/// What the engine can do to a structure, so the UI offers only that without knowing the engine.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct StructureSupport {
     /// A drop or truncate can take what depends on the relation with it (`CASCADE`).
     pub cascade: bool,
+    /// A truncate can start the numbering of the rows again (`RESTART IDENTITY`).
+    pub restart_identity: bool,
+    /// Tables and columns have comments.
+    pub comments: bool,
+    /// A column can say that the database numbers its rows.
+    pub auto_increment: bool,
+    /// An existing table takes any change. Without it a column can only be added, renamed and
+    /// dropped, and the primary and foreign keys are set when the table is created.
+    pub alter: bool,
+    /// Common column types, to suggest; the first one suits a numbered key.
+    pub types: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
@@ -65,12 +86,14 @@ pub struct ColumnStructure {
     pub name: String,
     pub data_type: String,
     pub nullable: bool,
-    /// The default as the engine writes it, or the expression of a generated column.
+    /// The default as SQL, or the expression of a generated column.
     pub default: Option<String>,
     /// What else the engine says about the column: "auto_increment", "identity always".
     pub extra: Option<String>,
     pub comment: Option<String>,
     pub key: Option<ColumnKey>,
+    /// The database computes the value from an expression.
+    pub generated: bool,
 }
 
 /// An index of a table. A part that is an expression is written as the engine shows it.
@@ -83,6 +106,8 @@ pub struct IndexStructure {
     pub primary: bool,
     /// How the index is built ("btree"), when the engine says.
     pub method: Option<String>,
+    /// Not an index the engine made on its own for a constraint it cannot drop.
+    pub can_drop: bool,
 }
 
 /// A foreign key with its rules as SQL writes them ("CASCADE", "NO ACTION"). `references` is the
@@ -106,8 +131,75 @@ pub struct TableStructure {
     pub foreign_keys: Vec<ForeignKeyStructure>,
 }
 
-/// A change the Structure tab can make. Relations and tables are the ids of their schema nodes,
-/// columns are column names. `cascade` counts only where `SchemaStructure::cascade` is set.
+/// A column as the user fills it in. `data_type` and `default` are SQL, written as they are.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ColumnInput {
+    pub name: String,
+    pub data_type: String,
+    pub nullable: bool,
+    pub default: Option<String>,
+    /// The database numbers the rows. Counts only for a new column.
+    pub auto_increment: bool,
+    pub comment: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum IndexKind {
+    Index,
+    Unique,
+    /// The primary key, which has no name of its own.
+    Primary,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct IndexInput {
+    pub name: String,
+    pub kind: IndexKind,
+    pub columns: Vec<String>,
+}
+
+/// What happens to the rows that point to a row that changes or goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum ReferentialAction {
+    NoAction,
+    Restrict,
+    Cascade,
+    SetNull,
+    SetDefault,
+}
+
+impl ReferentialAction {
+    pub const fn as_sql(self) -> &'static str {
+        match self {
+            Self::NoAction => "NO ACTION",
+            Self::Restrict => "RESTRICT",
+            Self::Cascade => "CASCADE",
+            Self::SetNull => "SET NULL",
+            Self::SetDefault => "SET DEFAULT",
+        }
+    }
+}
+
+/// `references` is the id of the schema node of the other table. Without a name the database
+/// picks one.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ForeignKeyInput {
+    pub name: Option<String>,
+    pub columns: Vec<String>,
+    pub references: String,
+    pub referenced_columns: Vec<String>,
+    pub on_update: ReferentialAction,
+    pub on_delete: ReferentialAction,
+}
+
+/// A change the Structure tab can make. Schemas, relations and tables are the ids of their schema
+/// nodes, columns are column names. What an engine cannot do (`StructureSupport`) is refused, or
+/// left out where it only adds to a change (`cascade`, `restart_identity`).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
 #[serde(
     tag = "kind",
@@ -115,16 +207,60 @@ pub struct TableStructure {
     rename_all_fields = "camelCase"
 )]
 pub enum StructureChange {
+    CreateTable {
+        schema: String,
+        name: String,
+        comment: Option<String>,
+        columns: Vec<ColumnInput>,
+        primary_key: Vec<String>,
+    },
+    /// Renames the table, sets its comment, or both.
+    EditTable {
+        table: String,
+        name: String,
+        comment: Option<String>,
+    },
     Drop {
         relations: Vec<String>,
         cascade: bool,
     },
     /// Deletes every row of the tables.
-    Truncate { tables: Vec<String>, cascade: bool },
+    Truncate {
+        tables: Vec<String>,
+        cascade: bool,
+        restart_identity: bool,
+    },
+    AddColumn {
+        table: String,
+        column: ColumnInput,
+    },
+    /// Changes `column` into `to`: only what differs from the column as it is.
+    EditColumn {
+        table: String,
+        column: String,
+        to: ColumnInput,
+    },
     DropColumns {
         table: String,
         columns: Vec<String>,
         cascade: bool,
+    },
+    AddIndex {
+        table: String,
+        index: IndexInput,
+    },
+    DropIndex {
+        table: String,
+        index: String,
+        cascade: bool,
+    },
+    AddForeignKey {
+        table: String,
+        key: ForeignKeyInput,
+    },
+    DropForeignKey {
+        table: String,
+        name: String,
     },
 }
 

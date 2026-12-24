@@ -27,7 +27,7 @@ function relation(name: string, values: Partial<RelationSummary> = {}): Relation
     properties: [],
     canDrop: true,
     canTruncate: true,
-    canDropColumns: true,
+    canAlter: true,
     ...values,
   };
 }
@@ -160,7 +160,7 @@ describe("a change", () => {
     [
       "a truncate",
       { kind: "truncate", relations: [orders] },
-      { kind: "truncate", tables: ["public.orders"], cascade: true },
+      { kind: "truncate", tables: ["public.orders"], cascade: true, restartIdentity: false },
     ],
     [
       "dropped columns",
@@ -168,7 +168,7 @@ describe("a change", () => {
       { kind: "dropColumns", table: "public.orders", columns: ["note"], cascade: true },
     ],
   ])("names what %s is about by id", (_, request, change) => {
-    expect(toStructureChange(request, true)).toEqual(change);
+    expect(toStructureChange(request, { cascade: true, restartIdentity: false })).toEqual(change);
   });
 
   it.each<[ChangeRequest, string, string, string | null]>([

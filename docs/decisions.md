@@ -564,7 +564,7 @@ view and phpMyAdmin's table structure, with truncate and drop.
   MySQL and SQLite each one stands alone, as in any client.
 - **The SQL word.** The action is called Truncate everywhere. SQLite has no `TRUNCATE`, so there
   it is `DELETE FROM`, which the dialog shows.
-- **CASCADE** is offered only where it does something: PostgreSQL (`SchemaStructure.cascade`).
+- **CASCADE** is offered only where it does something: PostgreSQL (`StructureSupport.cascade`).
 - **Permissions are a hint, the database decides.** PostgreSQL asks exactly: the owner of a
   relation or of its schema may drop it, the owner may drop columns, `TRUNCATE` is a privilege,
   and a server in recovery or read-only allows nothing. MySQL and MariaDB have no function to
@@ -576,6 +576,28 @@ view and phpMyAdmin's table structure, with truncate and drop.
 - **Confirmation** follows the delete pattern of [design.md](design.md): type the name of the
   one thing, or the connection name for several.
 - **Left out for now:** see Structure extras in [ideas.md](ideas.md).
+
+**D-051: Tables are built with forms that show their SQL (extends D-050).** Set on 2026-12-24,
+after Oliver asked to create and change tables, columns, indexes and foreign keys.
+
+- **Same path.** A form is a `StructureChange` like a drop: the driver writes the SQL, the form
+  shows it while the user types, and `run_query` runs that text. A form needs no name typed to
+  confirm; dropping an index or a foreign key does. A form that failed stays open.
+- **Types and defaults are SQL**, typed freely with common types suggested (`StructureSupport.types`):
+  a list per engine would never be complete. The driver refuses a semicolon, a comment and an
+  open quote or parenthesis in them, so a value cannot run into the next statement. Names are
+  always quoted. `ColumnStructure.default` is SQL on every engine, so it can go back as it came.
+- **What the engine can do is data** (`StructureSupport`): cascade, restart identity, comments, auto
+  increment, and `alter`, which SQLite does not have. We do not rebuild SQLite tables behind the
+  user's back; a column is added, renamed and dropped, nothing else.
+- **An edit touches only what changed.** PostgreSQL gets one action per difference. A new type
+  converts with `USING column::type`, but not for text and bit types: a cast to `varchar(5)`
+  cuts values off silently, while the plain change fails. MySQL and MariaDB write a column anew
+  with `MODIFY`, which drops whatever it does not repeat, so the driver adds what the form does
+  not show (AUTO_INCREMENT, ON UPDATE, INVISIBLE, a collation that differs from the table's, SRID,
+  MariaDB's column check); a rename alone uses `RENAME COLUMN`. A test edits every kind of column
+  there and back and compares `SHOW CREATE TABLE`.
+- **Generated columns** can only be renamed.
 
 ## Proposed
 

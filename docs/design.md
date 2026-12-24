@@ -84,7 +84,7 @@ regardless of theme.
   text options, with an optional `icon`), `PrimaryKeyIcon` and `ForeignKeyIcon` (the key icons in their colors), `CodeViewer`,
   `SqlDiffViewer`, `TreeView`, `WorkspaceTabs`, `EnvironmentBadge`, `EngineIcon`, `Shortcut`,
   `PasswordInput`, `FormField` (label, control, then error or hint), `TextField` (a `FormField`
-  with an `Input`), `SelectField` (a `FormField` with a `Select`), `SwitchField` (label and hint
+  with an `Input`), `SelectField` (a `FormField` with a `Select`), `SuggestInput` (a text input that suggests values and takes any other: a column type), `NameCombobox` (picks one database name, a column or a table, from a list that can be searched), `SwitchField` (label and hint
   left, `Switch` right), `SecretField` (a `PasswordInput` with its Save checkbox), `FormSection` (a title over a `bg-inset` card; each child is a row with a divider, like `SettingsSection`), `ConfirmDeleteDialog`, `CodeBlock` (text to read or copy as it is, in mono on `bg-background`: a fingerprint, a command, SQL to approve; long lines wrap), `BrandMark` (the glyph or tile that follows the theme), `ChoiceCardGroup`
   and `ChoiceCard` (big selectable cards: color scheme, engine picker; `disabled` dims one),
   `ComingSoonBadge` (a small secondary badge on something listed but not usable yet),
@@ -189,8 +189,13 @@ regardless of theme.
   the page stacks `StructureSection` cards (title, count, an action on the right): Columns,
   Indexes, Foreign Keys, Information. Keys use the key icons and colors; a foreign key links to
   its table in `foreign-key`. The status bar shows the schema's own properties and the counts.
-  Every change opens `ConfirmDeleteDialog` with the SQL in a `CodeBlock`, a CASCADE checkbox
-  where the engine has it, and the name to type; the action stays off until the SQL is there.
+  Adding has a ghost button in the header of its section (Add Column, Add Index, Add Foreign Key)
+  or the toolbar (New Table, Edit); editing and dropping a part is in the menu of its row
+  (`MenuRow`). A form is a `StructureFormDialog`: title, one sentence, the fields, then on
+  `bg-inset` the SQL (or what is missing to see it) and the database's message when it failed,
+  Cancel and the action, which is off until the SQL is there.
+  Every drop and truncate opens `ConfirmDeleteDialog` with the SQL in a `CodeBlock`, checkboxes
+  for CASCADE and RESTART IDENTITY where the engine has them, and the name to type; the action stays off until the SQL is there.
 - **Tabs:** a table tab has the table icon, a query tab the file-code icon and the title
   "Query N", a diagram tab the workflow icon and the title "<Connection> Diagram", a structure
   tab the network icon and the title "<Connection> Structure". The plus next

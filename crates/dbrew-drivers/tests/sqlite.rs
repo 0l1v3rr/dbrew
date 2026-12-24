@@ -6,9 +6,10 @@ use std::path::Path;
 use std::sync::Arc;
 
 use dbrew_core::{
-    ColumnKey, ConnectionConfig, ConnectionSecrets, DataKind, Endpoint, Engine, FileEndpoint,
-    Property, QueryResult, ReadOnlyReason, RelationKind, RelationSummary, RowChange, SchemaNode,
-    SchemaNodeKind, SchemaStructure, StructureChange, TablePage, TableQuery, TableSort,
+    ColumnInput, ColumnKey, ConnectionConfig, ConnectionSecrets, DataKind, Endpoint, Engine,
+    FileEndpoint, ForeignKeyInput, IndexInput, IndexKind, Property, QueryResult, ReadOnlyReason,
+    ReferentialAction, RelationKind, RelationSummary, RowChange, SchemaNode, SchemaNodeKind,
+    SchemaStructure, StructureChange, TablePage, TableQuery, TableSort,
 };
 use dbrew_drivers::{Driver, DriverError, connect, test};
 use tempfile::TempDir;
@@ -987,11 +988,7 @@ fn relation<'a>(structure: &'a SchemaStructure, name: &str) -> &'a RelationSumma
 }
 
 fn allowed(relation: &RelationSummary) -> (bool, bool, bool) {
-    (
-        relation.can_drop,
-        relation.can_truncate,
-        relation.can_drop_columns,
-    )
+    (relation.can_drop, relation.can_truncate, relation.can_alter)
 }
 
 #[tokio::test]
@@ -1054,7 +1051,7 @@ async fn lists_the_relations_of_the_file_and_what_can_change() {
         "shadow tables are listed"
     );
     assert_eq!(
-        (relation(&main, "customers").rows, main.cascade),
+        (relation(&main, "customers").rows, main.support.cascade),
         (None, false)
     );
 }
@@ -1192,6 +1189,7 @@ async fn writes_the_sql_of_a_change_without_running_it() {
         .structure_sql(&StructureChange::Truncate {
             tables: ids(&["\"main\".\"orders\"", "\"main\".\"Weird Names\""]),
             cascade: false,
+            restart_identity: false,
         })
         .await;
     let columns = driver
@@ -1274,6 +1272,7 @@ async fn runs_the_sql_of_its_changes() {
     run(StructureChange::Truncate {
         tables: vec![table.clone()],
         cascade: false,
+        restart_identity: false,
     })
     .await;
     let rows = driver
@@ -1294,4 +1293,173 @@ async fn runs_the_sql_of_its_changes() {
         (1, vec![vec![Some("0".to_owned())]])
     );
     assert_eq!(gone, Err(DriverError::UnknownTable(table)));
+}
+
+fn input(name: &str, data_type: &str) -> ColumnInput {
+    ColumnInput {
+        name: name.to_owned(),
+        data_type: data_type.to_owned(),
+        nullable: true,
+        default: None,
+        auto_increment: false,
+        comment: None,
+    }
+}
+
+fn strings(values: &[&str]) -> Vec<String> {
+    values.iter().map(|&value| value.to_owned()).collect()
+}
+
+/// Writes the SQL of a change, runs it and gives it back.
+async fn change(driver: &Arc<dyn Driver>, change: StructureChange) -> String {
+    let sql = driver.structure_sql(&change).await.unwrap();
+    driver
+        .run_query("change", &sql)
+        .await
+        .unwrap_or_else(|error| panic!("{error}: {sql}"));
+    sql
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn creates_a_table_and_changes_what_sqlite_can_change() {
+    let (_folder, driver) = copy().await;
+    let old = "\"main\".\"Build Old\"".to_owned();
+    let new = "\"main\".\"Build New\"".to_owned();
+
+    change(
+        &driver,
+        StructureChange::CreateTable {
+            schema: "\"main\"".to_owned(),
+            name: "Build Old".to_owned(),
+            comment: None,
+            columns: vec![
+                ColumnInput {
+                    nullable: false,
+                    ..input("id", "INTEGER")
+                },
+                input("amount", "TEXT"),
+            ],
+            primary_key: strings(&["id"]),
+        },
+    )
+    .await;
+    change(
+        &driver,
+        StructureChange::EditTable {
+            table: old,
+            name: "Build New".to_owned(),
+            comment: None,
+        },
+    )
+    .await;
+    change(
+        &driver,
+        StructureChange::EditColumn {
+            table: new.clone(),
+            column: "amount".to_owned(),
+            to: input("Total", "TEXT"),
+        },
+    )
+    .await;
+    change(
+        &driver,
+        StructureChange::AddColumn {
+            table: new.clone(),
+            column: ColumnInput {
+                nullable: false,
+                default: Some("0".to_owned()),
+                ..input("paid", "INTEGER")
+            },
+        },
+    )
+    .await;
+    change(
+        &driver,
+        StructureChange::AddIndex {
+            table: new.clone(),
+            index: IndexInput {
+                name: "build_unique".to_owned(),
+                kind: IndexKind::Unique,
+                columns: strings(&["Total", "paid"]),
+            },
+        },
+    )
+    .await;
+    let numbered = driver
+        .run_query(
+            "ids",
+            "INSERT INTO \"Build New\" (Total) VALUES ('a') RETURNING id, paid",
+        )
+        .await
+        .unwrap();
+    let built = driver.table_structure(&new).await.unwrap();
+    change(
+        &driver,
+        StructureChange::DropIndex {
+            table: new.clone(),
+            index: "build_unique".to_owned(),
+            cascade: false,
+        },
+    )
+    .await;
+    let stripped = driver.table_structure(&new).await.unwrap();
+    driver.close().await;
+
+    let columns: Vec<_> = built
+        .columns
+        .iter()
+        .map(|column| (column.name.as_str(), column.default.as_deref()))
+        .collect();
+    assert_eq!(
+        columns,
+        [("id", None), ("Total", None), ("paid", Some("0"))]
+    );
+    assert_eq!(
+        numbered.rows,
+        [[Some("1".to_owned()), Some("0".to_owned())]]
+    );
+    assert_eq!((built.indexes.len(), stripped.indexes.len()), (1, 0));
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn refuses_what_sqlite_cannot_change_on_an_existing_table() {
+    let driver = shop().await;
+    let table = "\"main\".\"orders\"".to_owned();
+    let changes = [
+        StructureChange::EditColumn {
+            table: table.clone(),
+            column: "note".to_owned(),
+            to: input("note", "INTEGER"),
+        },
+        StructureChange::AddIndex {
+            table: table.clone(),
+            index: IndexInput {
+                name: String::new(),
+                kind: IndexKind::Primary,
+                columns: strings(&["id"]),
+            },
+        },
+        StructureChange::AddForeignKey {
+            table,
+            key: ForeignKeyInput {
+                name: None,
+                columns: strings(&["customer_id"]),
+                references: "\"main\".\"customers\"".to_owned(),
+                referenced_columns: strings(&["id"]),
+                on_update: ReferentialAction::NoAction,
+                on_delete: ReferentialAction::NoAction,
+            },
+        },
+    ];
+
+    for change in &changes {
+        let refused = driver.structure_sql(change).await;
+        assert!(
+            matches!(refused, Err(DriverError::InvalidChange(_))),
+            "{refused:?}"
+        );
+    }
+    driver.close().await;
 }

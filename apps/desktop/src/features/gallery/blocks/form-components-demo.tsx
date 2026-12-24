@@ -4,7 +4,9 @@ import { ChoiceCardGroup } from "@/components/choice-cards/choice-card-group.tsx
 import { ComingSoonBadge } from "@/components/coming-soon-badge.tsx";
 import { FormField } from "@/components/form-field.tsx";
 import { FormSection } from "@/components/form-section.tsx";
+import { NameCombobox } from "@/components/name-combobox.tsx";
 import { PasswordInput } from "@/components/password-input.tsx";
+import { SuggestInput } from "@/components/suggest-input.tsx";
 import { SwitchField } from "@/components/switch-field.tsx";
 import { TextField } from "@/components/text-field.tsx";
 
@@ -15,10 +17,15 @@ const formats = [
   { value: "parquet", label: "Parquet", hint: "Analytics tools", comingSoon: true },
 ];
 
+const columnTypes = ["bigint", "integer", "text", "varchar(255)", "timestamptz", "jsonb"];
+const columnNames = ["id", "customer_id", "status", "placed_at", "note"];
+
 export function FormComponentsDemo(): React.JSX.Element {
   const [format, setFormat] = useState("csv");
   const [host, setHost] = useState("db.shop.internal");
   const [port, setPort] = useState("54320a");
+  const [columnType, setColumnType] = useState("varchar(255)");
+  const [column, setColumn] = useState("customer_id");
   const [readOnly, setReadOnly] = useState(true);
 
   return (
@@ -63,6 +70,36 @@ export function FormComponentsDemo(): React.JSX.Element {
           checked={readOnly}
           onCheckedChange={setReadOnly}
         />
+      </FormSection>
+      <FormSection title="Database Names and Types">
+        <FormField
+          id="demo-type"
+          label="Type"
+          description="SuggestInput: suggests values and takes any other, like numeric(10,2)."
+        >
+          <SuggestInput
+            id="demo-type"
+            className="font-mono"
+            suggestions={columnTypes}
+            value={columnType}
+            onValueChange={setColumnType}
+          />
+        </FormField>
+        <FormField
+          id="demo-column"
+          label="Column"
+          description="NameCombobox: picks one name from a list that can be searched."
+        >
+          <NameCombobox
+            id="demo-column"
+            label="Column"
+            empty="No columns found."
+            className="h-9 flex-none"
+            names={columnNames}
+            value={column}
+            onValueChange={setColumn}
+          />
+        </FormField>
       </FormSection>
     </div>
   );

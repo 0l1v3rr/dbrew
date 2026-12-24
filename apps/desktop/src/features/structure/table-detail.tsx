@@ -1,19 +1,24 @@
-import { Trash2Icon } from "lucide-react";
-import { RowActionsMenu } from "@/components/row-actions-menu.tsx";
+import { PlusIcon, Trash2Icon } from "lucide-react";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Checkbox } from "@/components/ui/checkbox.tsx";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu.tsx";
 import { ScrollArea } from "@/components/ui/scroll-area.tsx";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table.tsx";
 import { keyIcons } from "@/features/connections/schema-icons.ts";
-import type { RelationSummary, TableStructure } from "@/features/structure/api.ts";
-import { ColumnMenuItems } from "@/features/structure/column-menu-items.tsx";
-import { formatBytes, formatRows, totalBytes } from "@/features/structure/structure-model.ts";
+import type {
+  RelationSummary,
+  StructureSupport,
+  TableStructure,
+} from "@/features/structure/api.ts";
+import { MenuRow } from "@/features/structure/menu-row.tsx";
+import { PartMenuItems } from "@/features/structure/part-menu-items.tsx";
+import type { StructureForm } from "@/features/structure/structure-form-model.ts";
+import {
+  type ChangeRequest,
+  formatBytes,
+  formatRows,
+  totalBytes,
+} from "@/features/structure/structure-model.ts";
 import { StructureSection } from "@/features/structure/structure-section.tsx";
 import { StructureTable } from "@/features/structure/structure-table.tsx";
 
@@ -24,7 +29,9 @@ export type TableDetailProps = {
   names: ReadonlyMap<string, string>;
   selected: ReadonlySet<string>;
   onSelectedChange: (selected: Set<string>) => void;
-  onDropColumns: (columns: string[]) => void;
+  support: StructureSupport;
+  onEdit: (form: StructureForm) => void;
+  onDrop: (request: ChangeRequest) => void;
   onOpenReference: (tableId: string) => void;
 };
 
@@ -58,11 +65,29 @@ export function TableDetail({
   names,
   selected,
   onSelectedChange,
-  onDropColumns,
+  support,
+  onEdit,
+  onDrop,
   onOpenReference,
 }: TableDetailProps): React.JSX.Element {
   const chosen = table.columns.filter((column) => selected.has(column.name));
   const facts = information(relation);
+  const { canAlter } = relation;
+  const isTable = relation.kind === "table";
+
+  const addButton = (label: string, form: StructureForm): React.JSX.Element => (
+    <Button
+      size="xs"
+      variant="ghost"
+      disabled={!canAlter}
+      onClick={() => {
+        onEdit(form);
+      }}
+    >
+      <PlusIcon data-icon="inline-start" />
+      {label}
+    </Button>
+  );
 
   return (
     <ScrollArea className="min-h-0 flex-1">
@@ -72,19 +97,26 @@ export function TableDetail({
           count={table.columns.length}
           empty="This table has no columns."
           actions={
-            chosen.length > 0 && (
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={!relation.canDropColumns}
-                onClick={() => {
-                  onDropColumns(chosen.map((column) => column.name));
-                }}
-              >
-                <Trash2Icon data-icon="inline-start" />
-                {chosen.length === 1 ? "Drop Column" : `Drop ${String(chosen.length)} Columns`}
-              </Button>
-            )
+            <>
+              {chosen.length > 0 && (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  disabled={!canAlter}
+                  onClick={() => {
+                    onDrop({
+                      kind: "dropColumns",
+                      table: relation,
+                      columns: chosen.map((column) => column.name),
+                    });
+                  }}
+                >
+                  <Trash2Icon data-icon="inline-start" />
+                  {chosen.length === 1 ? "Drop Column" : `Drop ${String(chosen.length)} Columns`}
+                </Button>
+              )}
+              {isTable && addButton("Add Column", { kind: "addColumn", table: relation })}
+            </>
           }
         >
           <StructureTable aria-label="Columns">
@@ -117,65 +149,57 @@ export function TableDetail({
                 const KeyIcon = column.key === null ? null : keyIcons[column.key];
                 const checked = selected.has(column.name);
                 const menu = (
-                  <ColumnMenuItems
+                  <PartMenuItems
                     name={column.name}
-                    canDrop={relation.canDropColumns}
+                    noun="Column"
+                    canEdit={canAlter}
+                    canDrop={canAlter}
+                    onEdit={() => {
+                      onEdit({ kind: "editColumn", table: relation, column });
+                    }}
                     onDrop={() => {
-                      onDropColumns([column.name]);
+                      onDrop({ kind: "dropColumns", table: relation, columns: [column.name] });
                     }}
                   />
                 );
                 return (
-                  <ContextMenu key={column.name}>
-                    <ContextMenuTrigger
-                      render={
-                        <TableRow
-                          data-state={checked ? "selected" : undefined}
-                          className="group/row data-popup-open:bg-muted/50 data-[state=selected]:bg-primary/10"
-                        />
-                      }
-                    >
-                      <TableCell>
-                        <Checkbox
-                          aria-label={`Select ${column.name}`}
-                          checked={checked}
-                          onCheckedChange={(next) => {
-                            const picked = new Set(selected);
-                            if (next) {
-                              picked.add(column.name);
-                            } else {
-                              picked.delete(column.name);
-                            }
-                            onSelectedChange(picked);
-                          }}
-                        />
-                      </TableCell>
-                      <TableCell className="text-right text-muted-foreground tabular-nums">
-                        {index + 1}
-                      </TableCell>
-                      <TableCell>
-                        <span className="flex items-center gap-1.5 font-medium">
-                          {column.name}
-                          {KeyIcon && <KeyIcon className="size-3.5" />}
-                        </span>
-                      </TableCell>
-                      <TableCell className="font-mono text-xs">{column.dataType}</TableCell>
-                      <TableCell className={column.nullable ? "" : "text-muted-foreground"}>
-                        {column.nullable ? "Yes" : "No"}
-                      </TableCell>
-                      <TableCell className="max-w-64 truncate font-mono text-xs">
-                        {column.default}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">{column.extra}</TableCell>
-                      <TableCell className="max-w-80 truncate text-muted-foreground">
-                        {column.comment}
-                      </TableCell>
-                      <TableCell className="py-0">
-                        <RowActionsMenu label={`Actions for ${column.name}`}>{menu}</RowActionsMenu>
-                      </TableCell>
-                    </ContextMenuTrigger>
-                    <ContextMenuContent className="min-w-40">{menu}</ContextMenuContent>
-                  </ContextMenu>
+                  <MenuRow key={column.name} name={column.name} menu={menu} selected={checked}>
+                    <TableCell>
+                      <Checkbox
+                        aria-label={`Select ${column.name}`}
+                        checked={checked}
+                        onCheckedChange={(next) => {
+                          const picked = new Set(selected);
+                          if (next) {
+                            picked.add(column.name);
+                          } else {
+                            picked.delete(column.name);
+                          }
+                          onSelectedChange(picked);
+                        }}
+                      />
+                    </TableCell>
+                    <TableCell className="text-right text-muted-foreground tabular-nums">
+                      {index + 1}
+                    </TableCell>
+                    <TableCell>
+                      <span className="flex items-center gap-1.5 font-medium">
+                        {column.name}
+                        {KeyIcon && <KeyIcon className="size-3.5" />}
+                      </span>
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">{column.dataType}</TableCell>
+                    <TableCell className={column.nullable ? "" : "text-muted-foreground"}>
+                      {column.nullable ? "Yes" : "No"}
+                    </TableCell>
+                    <TableCell className="max-w-64 truncate font-mono text-xs">
+                      {column.default}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">{column.extra}</TableCell>
+                    <TableCell className="max-w-80 truncate text-muted-foreground">
+                      {column.comment}
+                    </TableCell>
+                  </MenuRow>
                 );
               })}
             </TableBody>
@@ -185,6 +209,10 @@ export function TableDetail({
           title="Indexes"
           count={table.indexes.length}
           empty="This table has no indexes."
+          actions={
+            isTable &&
+            addButton("Add Index", { kind: "addIndex", table: relation, structure: table })
+          }
         >
           <StructureTable aria-label="Indexes">
             <TableHeader>
@@ -193,11 +221,26 @@ export function TableDetail({
                 <TableHead>Columns</TableHead>
                 <TableHead>Kind</TableHead>
                 <TableHead>Method</TableHead>
+                <TableHead className="w-8" />
               </TableRow>
             </TableHeader>
             <TableBody>
               {table.indexes.map((index) => (
-                <TableRow key={index.name}>
+                <MenuRow
+                  key={index.name}
+                  name={index.name}
+                  menu={
+                    <PartMenuItems
+                      name={index.name}
+                      noun={index.primary ? "Primary Key" : "Index"}
+                      canEdit={false}
+                      canDrop={canAlter && index.canDrop}
+                      onDrop={() => {
+                        onDrop({ kind: "dropIndex", table: relation, index });
+                      }}
+                    />
+                  }
+                >
                   <TableCell className="font-medium">{index.name}</TableCell>
                   <TableCell className="font-mono text-xs">{index.columns.join(", ")}</TableCell>
                   <TableCell>
@@ -214,7 +257,7 @@ export function TableDetail({
                     )}
                   </TableCell>
                   <TableCell className="text-muted-foreground">{index.method}</TableCell>
-                </TableRow>
+                </MenuRow>
               ))}
             </TableBody>
           </StructureTable>
@@ -223,6 +266,15 @@ export function TableDetail({
           title="Foreign Keys"
           count={table.foreignKeys.length}
           empty="This table has no foreign keys."
+          actions={
+            isTable &&
+            support.alter &&
+            addButton("Add Foreign Key", {
+              kind: "addForeignKey",
+              table: relation,
+              structure: table,
+            })
+          }
         >
           <StructureTable aria-label="Foreign keys">
             <TableHeader>
@@ -232,6 +284,7 @@ export function TableDetail({
                 <TableHead>References</TableHead>
                 <TableHead>On Update</TableHead>
                 <TableHead>On Delete</TableHead>
+                <TableHead className="w-8" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -239,7 +292,21 @@ export function TableDetail({
                 const name = names.get(key.references);
                 const columns = key.columns.join(", ");
                 return (
-                  <TableRow key={`${key.name ?? ""}:${columns}:${key.references}`}>
+                  <MenuRow
+                    key={`${key.name ?? ""}:${columns}:${key.references}`}
+                    name={key.name ?? columns}
+                    menu={
+                      <PartMenuItems
+                        name={key.name ?? ""}
+                        noun="Foreign Key"
+                        canEdit={false}
+                        canDrop={canAlter && support.alter && key.name !== null}
+                        onDrop={() => {
+                          onDrop({ kind: "dropForeignKey", table: relation, name: key.name ?? "" });
+                        }}
+                      />
+                    }
+                  >
                     <TableCell className="font-medium">{key.name}</TableCell>
                     <TableCell className="font-mono text-xs">{columns}</TableCell>
                     <TableCell className="font-mono text-xs">
@@ -260,7 +327,7 @@ export function TableDetail({
                     </TableCell>
                     <TableCell className="text-muted-foreground">{key.onUpdate}</TableCell>
                     <TableCell className="text-muted-foreground">{key.onDelete}</TableCell>
-                  </TableRow>
+                  </MenuRow>
                 );
               })}
             </TableBody>

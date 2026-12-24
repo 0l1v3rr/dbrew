@@ -1,16 +1,9 @@
 import { ArrowDownIcon, ArrowDownUpIcon, ArrowUpIcon, PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import type { TableColumn, TableSort } from "@/bindings.gen.ts";
+import { NameCombobox } from "@/components/name-combobox.tsx";
 import { TooltipIconButton } from "@/components/tooltip-icon-button.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from "@/components/ui/combobox.tsx";
 import {
   Popover,
   PopoverContent,
@@ -76,30 +69,15 @@ export function TableSortMenu({
           <ul className="flex flex-col gap-1.5">
             {draft.map((entry, index) => (
               <li key={entry.column} className="flex items-center gap-1.5">
-                <Combobox
-                  items={[entry.column, ...unused.map((column) => column.name)]}
+                <NameCombobox
+                  label={`Sort column ${String(index + 1)}`}
+                  empty="No columns found."
+                  names={[entry.column, ...unused.map((column) => column.name)]}
                   value={entry.column}
                   onValueChange={(column) => {
-                    if (column !== null) {
-                      replace(index, { ...entry, column });
-                    }
+                    replace(index, { ...entry, column });
                   }}
-                >
-                  <ComboboxInput
-                    aria-label={`Sort column ${String(index + 1)}`}
-                    className="h-7 min-w-0 flex-1 *:data-[slot=input-group-control]:font-mono *:data-[slot=input-group-control]:text-xs"
-                  />
-                  <ComboboxContent>
-                    <ComboboxEmpty>No columns found.</ComboboxEmpty>
-                    <ComboboxList>
-                      {(name: string) => (
-                        <ComboboxItem key={name} value={name} className="font-mono text-xs">
-                          {name}
-                        </ComboboxItem>
-                      )}
-                    </ComboboxList>
-                  </ComboboxContent>
-                </Combobox>
+                />
                 <Button
                   variant="outline"
                   size="sm"

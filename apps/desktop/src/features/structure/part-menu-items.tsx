@@ -1,4 +1,4 @@
-import { CopyIcon, Trash2Icon } from "lucide-react";
+import { CopyIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import {
   ContextMenuGroup,
   ContextMenuItem,
@@ -6,21 +6,36 @@ import {
 } from "@/components/ui/context-menu.tsx";
 import { copyText } from "@/lib/copy-text.ts";
 
-export type ColumnMenuItemsProps = {
+export type PartMenuItemsProps = {
   name: string;
+  /** What the part is, in Title Case: "Column", "Index". */
+  noun: string;
+  canEdit: boolean;
   canDrop: boolean;
+  onEdit?: () => void;
   onDrop: () => void;
 };
 
-export function ColumnMenuItems({
+/** The menu of a part of a table: a column, an index or a foreign key. */
+export function PartMenuItems({
   name,
+  noun,
+  canEdit,
   canDrop,
+  onEdit,
   onDrop,
-}: ColumnMenuItemsProps): React.JSX.Element {
+}: PartMenuItemsProps): React.JSX.Element {
   return (
     <>
       <ContextMenuGroup>
+        {onEdit && (
+          <ContextMenuItem disabled={!canEdit} onClick={onEdit}>
+            <PencilIcon />
+            Edit {noun}
+          </ContextMenuItem>
+        )}
         <ContextMenuItem
+          disabled={name === ""}
           onClick={() => {
             void copyText(name);
           }}
@@ -33,7 +48,7 @@ export function ColumnMenuItems({
       <ContextMenuGroup>
         <ContextMenuItem variant="destructive" disabled={!canDrop} onClick={onDrop}>
           <Trash2Icon />
-          Drop Column
+          Drop {noun}
         </ContextMenuItem>
       </ContextMenuGroup>
     </>

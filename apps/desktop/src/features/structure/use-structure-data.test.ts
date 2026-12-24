@@ -6,7 +6,19 @@ import { useStructureData } from "@/features/structure/use-structure-data.ts";
 import { mockCommands } from "@/test/tauri.ts";
 
 const schema: SchemaNode[] = [];
-const structure: SchemaStructure = { properties: [], relations: [], cascade: true };
+const structure: SchemaStructure = {
+  properties: [],
+  relations: [],
+  support: {
+    cascade: true,
+    restartIdentity: true,
+    comments: true,
+    autoIncrement: true,
+    alter: true,
+    types: ["bigint", "text"],
+  },
+  canCreate: true,
+};
 const table: TableStructure = { columns: [], indexes: [], foreignKeys: [] };
 const list = { schemaId: "public", tableId: null };
 

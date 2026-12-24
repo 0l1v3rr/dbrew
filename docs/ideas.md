@@ -23,13 +23,15 @@ Format: `- **Name:** one sentence. (date, who)`
   Settings tab to manage them. Worth it only for a driver that is very large or needs a vendor
   client we may not ship (Oracle, DuckDB); it needs a download source, which D-013 does not allow
   today. (2026-12-15 and 2026-12-17, Oliver)
-- **Structure extras:** rename a table or column, add or change a column, add and drop an index or
-  a foreign key, create a table, the DDL of a table (`SHOW CREATE TABLE`, `pg_get_viewdef`),
-  sections for functions, sequences, types and triggers, the per-column collation and CHECK
-  constraints, partitions under their parent, the size of each index, RESTART IDENTITY for a
-  PostgreSQL truncate, VACUUM, ANALYZE and OPTIMIZE, an exact row count on request, export of
-  the structure as SQL, a schema's own actions (create, drop, comment), an MCP tool for the
-  sizes, and Drop Table in the sidebar menu, which is still a placeholder. (2026-12-24, Claude)
+- **Structure extras:** the DDL of a table (`SHOW CREATE TABLE`, `pg_get_viewdef`), foreign keys
+  and column comments in the New Table form (the only way to add a key on SQLite), changing any
+  column on SQLite by rebuilding the table, auto increment on an existing column, the position of
+  a new MySQL column, partial, expression and descending indexes and their method, sections for
+  functions, sequences, types and triggers, the per-column collation and CHECK constraints,
+  partitions under their parent, the size of each index, VACUUM, ANALYZE and OPTIMIZE, an exact
+  row count on request, export of the structure as SQL, a schema's own actions (create, drop,
+  comment), an MCP tool for the sizes, and Drop Table in the sidebar menu, which is still a
+  placeholder. (2026-12-24, Claude)
 - **SQLite extras:** edit tables without a primary key by their rowid, an exact row count on
   request, a New Database button that creates a file, attached databases in the tree. (2026-12-21,
   Claude)

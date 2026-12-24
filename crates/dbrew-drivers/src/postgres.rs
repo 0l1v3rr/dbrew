@@ -282,7 +282,7 @@ impl Driver for Postgres {
     }
 
     async fn structure_sql(&self, change: &StructureChange) -> Result<String, DriverError> {
-        structure::change_sql(&self.pool, change).await
+        sql::structure::change_sql(self, change).await
     }
 
     async fn table_page(&self, table: &str, query: &TableQuery) -> Result<TablePage, DriverError> {

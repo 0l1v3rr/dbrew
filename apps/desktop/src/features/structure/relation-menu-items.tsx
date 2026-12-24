@@ -1,4 +1,12 @@
-import { CopyIcon, EraserIcon, EyeIcon, FileCodeIcon, NetworkIcon, Trash2Icon } from "lucide-react";
+import {
+  CopyIcon,
+  EraserIcon,
+  EyeIcon,
+  FileCodeIcon,
+  NetworkIcon,
+  PencilIcon,
+  Trash2Icon,
+} from "lucide-react";
 import {
   ContextMenuGroup,
   ContextMenuItem,
@@ -12,6 +20,7 @@ export type RelationMenuItemsProps = {
   onOpenStructure: (relation: RelationSummary) => void;
   onOpenData: (relation: RelationSummary) => void;
   onNewQuery: (relation: RelationSummary) => void;
+  onEdit: (relation: RelationSummary) => void;
   onTruncate: (relation: RelationSummary) => void;
   onDrop: (relation: RelationSummary) => void;
 };
@@ -21,6 +30,7 @@ export function RelationMenuItems({
   onOpenStructure,
   onOpenData,
   onNewQuery,
+  onEdit,
   onTruncate,
   onDrop,
 }: RelationMenuItemsProps): React.JSX.Element {
@@ -53,6 +63,17 @@ export function RelationMenuItems({
           <FileCodeIcon />
           New Query
         </ContextMenuItem>
+        {isTable && (
+          <ContextMenuItem
+            disabled={!relation.canAlter}
+            onClick={() => {
+              onEdit(relation);
+            }}
+          >
+            <PencilIcon />
+            Edit Table
+          </ContextMenuItem>
+        )}
         <ContextMenuItem
           onClick={() => {
             void copyText(relation.name);

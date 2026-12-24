@@ -77,6 +77,15 @@ use AI coding tools such as Claude Code.
   TRUNCATE, so Truncate runs `DELETE FROM`, and the dialog shows that.
 - What the user may not do is disabled, and a schema where nothing can be changed shows the
   Read-Only chip. The database has the last word: its message is shown when a change fails.
+- PostgreSQL's Truncate also has a RESTART IDENTITY checkbox: new rows are numbered from 1 again.
+- Building (D-051): New Table (name, comment, columns with type, default, key, nullable and auto
+  increment), Edit Table (name, comment), Add Column and Edit Column (name, type, default,
+  nullable, comment), Add Index (plain, unique, or the primary key when there is none) and Add
+  Foreign Key (table, column pairs, what happens on delete and update). A form shows its SQL while
+  it is filled in, and a failed one stays open with the database's message. Indexes and foreign
+  keys are dropped from their right-click menu. A new or renamed table opens.
+- SQLite can only add, rename and drop columns of an existing table: Edit Column offers the name
+  only, and there is no Add Foreign Key or primary key after the table was created.
 - Not built yet, on purpose: see Structure extras in [ideas.md](ideas.md).
 
 ### Data Grid

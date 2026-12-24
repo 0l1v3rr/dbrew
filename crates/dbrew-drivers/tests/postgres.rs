@@ -3,11 +3,12 @@
 use std::sync::Arc;
 
 use dbrew_core::{
-    AiAccess, ColumnKey, Connection, DataKind, Engine, Property, QueryResult, ReadOnlyReason,
-    RelationKind, RelationSummary, RowChange, SchemaNodeKind, SchemaStructure, StructureChange,
-    TableQuery, TableSort,
+    AiAccess, ColumnInput, ColumnKey, Connection, DataKind, Engine, ForeignKeyInput, IndexInput,
+    IndexKind, Property, QueryResult, ReadOnlyReason, ReferentialAction, RelationKind,
+    RelationSummary, RowChange, SchemaNodeKind, SchemaStructure, StructureChange, TableQuery,
+    TableSort,
 };
-use dbrew_drivers::{DriverError, Sessions, test};
+use dbrew_drivers::{Driver, DriverError, Sessions, test};
 
 mod common;
 
@@ -876,11 +877,7 @@ fn relation<'a>(structure: &'a SchemaStructure, name: &str) -> &'a RelationSumma
 }
 
 fn allowed(relation: &RelationSummary) -> (bool, bool, bool) {
-    (
-        relation.can_drop,
-        relation.can_truncate,
-        relation.can_drop_columns,
-    )
+    (relation.can_drop, relation.can_truncate, relation.can_alter)
 }
 
 #[tokio::test]
@@ -931,7 +928,7 @@ async fn lists_the_relations_of_a_schema_with_their_sizes_and_comments() {
         "{:?}",
         customers.properties
     );
-    assert!(public.cascade);
+    assert!(public.support.cascade);
 }
 
 #[tokio::test]
@@ -1145,6 +1142,7 @@ async fn writes_the_sql_of_a_change_without_running_it() {
         .structure_sql(&StructureChange::Truncate {
             tables: ids(&["public.orders", "public.order_items"]),
             cascade: false,
+            restart_identity: false,
         })
         .await;
     let columns = driver
@@ -1191,6 +1189,7 @@ async fn refuses_a_change_to_something_that_is_not_one_relation() {
         .structure_sql(&StructureChange::Truncate {
             tables: vec!["reporting.customer_revenue".to_owned()],
             cascade: false,
+            restart_identity: false,
         })
         .await;
 
@@ -1235,6 +1234,7 @@ async fn runs_the_sql_of_its_changes() {
     run(StructureChange::Truncate {
         tables: vec![table.clone()],
         cascade: false,
+        restart_identity: false,
     })
     .await;
     let rows = driver
@@ -1254,4 +1254,285 @@ async fn runs_the_sql_of_its_changes() {
     assert_eq!(names, ["id"]);
     assert_eq!(rows, [[Some("0".to_owned())]]);
     assert_eq!(gone, Err(DriverError::UnknownTable(table)));
+}
+
+fn input(name: &str, data_type: &str) -> ColumnInput {
+    ColumnInput {
+        name: name.to_owned(),
+        data_type: data_type.to_owned(),
+        nullable: true,
+        default: None,
+        auto_increment: false,
+        comment: None,
+    }
+}
+
+fn strings(values: &[&str]) -> Vec<String> {
+    values.iter().map(|&value| value.to_owned()).collect()
+}
+
+/// Writes the SQL of a change, runs it and gives it back.
+async fn change(driver: &Arc<dyn Driver>, change: StructureChange) -> String {
+    let sql = driver.structure_sql(&change).await.unwrap();
+    driver
+        .run_query("change", &sql)
+        .await
+        .unwrap_or_else(|error| panic!("{error}: {sql}"));
+    sql
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn creates_a_table_and_changes_everything_about_it() {
+    let driver = DB.driver(&DB.shop()).await;
+    driver
+        .run_query(
+            "setup",
+            "DROP TABLE IF EXISTS public.\"Build New\", public.\"Build Old\"",
+        )
+        .await
+        .unwrap();
+    let old = "public.\"Build Old\"".to_owned();
+    let new = "public.\"Build New\"".to_owned();
+
+    change(
+        &driver,
+        StructureChange::CreateTable {
+            schema: "public".to_owned(),
+            name: "Build Old".to_owned(),
+            comment: Some("It's new".to_owned()),
+            columns: vec![
+                ColumnInput {
+                    nullable: false,
+                    auto_increment: true,
+                    ..input("id", "bigint")
+                },
+                ColumnInput {
+                    default: Some("'5'".to_owned()),
+                    ..input("amount", "text")
+                },
+                input("customer", "bigint"),
+            ],
+            primary_key: strings(&["id"]),
+        },
+    )
+    .await;
+    change(
+        &driver,
+        StructureChange::EditTable {
+            table: old,
+            name: "Build New".to_owned(),
+            comment: None,
+        },
+    )
+    .await;
+    driver
+        .run_query(
+            "rows",
+            "INSERT INTO public.\"Build New\" (customer) VALUES (1)",
+        )
+        .await
+        .unwrap();
+    let retyped = change(
+        &driver,
+        StructureChange::EditColumn {
+            table: new.clone(),
+            column: "amount".to_owned(),
+            to: ColumnInput {
+                nullable: false,
+                default: Some("7".to_owned()),
+                comment: Some("In cents".to_owned()),
+                ..input("Total", "integer")
+            },
+        },
+    )
+    .await;
+    change(
+        &driver,
+        StructureChange::AddColumn {
+            table: new.clone(),
+            column: ColumnInput {
+                nullable: false,
+                default: Some("now()".to_owned()),
+                comment: Some("Set once".to_owned()),
+                ..input("made_at", "timestamptz")
+            },
+        },
+    )
+    .await;
+    for (name, kind) in [
+        ("build_plain", IndexKind::Index),
+        ("build_unique", IndexKind::Unique),
+    ] {
+        change(
+            &driver,
+            StructureChange::AddIndex {
+                table: new.clone(),
+                index: IndexInput {
+                    name: name.to_owned(),
+                    kind,
+                    columns: strings(&["Total", "made_at"]),
+                },
+            },
+        )
+        .await;
+    }
+    change(
+        &driver,
+        StructureChange::AddForeignKey {
+            table: new.clone(),
+            key: ForeignKeyInput {
+                name: Some("build_customer".to_owned()),
+                columns: strings(&["customer"]),
+                references: "public.customers".to_owned(),
+                referenced_columns: strings(&["id"]),
+                on_update: ReferentialAction::Cascade,
+                on_delete: ReferentialAction::SetNull,
+            },
+        },
+    )
+    .await;
+    let built = driver.table_structure(&new).await.unwrap();
+    change(
+        &driver,
+        StructureChange::DropForeignKey {
+            table: new.clone(),
+            name: "build_customer".to_owned(),
+        },
+    )
+    .await;
+    for index in ["build_plain", "build_unique", "Build Old_pkey"] {
+        change(
+            &driver,
+            StructureChange::DropIndex {
+                table: new.clone(),
+                index: index.to_owned(),
+                cascade: false,
+            },
+        )
+        .await;
+    }
+    let stripped = driver.table_structure(&new).await.unwrap();
+    change(
+        &driver,
+        StructureChange::AddIndex {
+            table: new.clone(),
+            index: IndexInput {
+                name: String::new(),
+                kind: IndexKind::Primary,
+                columns: strings(&["id"]),
+            },
+        },
+    )
+    .await;
+    let restarted = change(
+        &driver,
+        StructureChange::Truncate {
+            tables: vec![new.clone()],
+            cascade: false,
+            restart_identity: true,
+        },
+    )
+    .await;
+    let ids = driver
+        .run_query(
+            "ids",
+            "INSERT INTO public.\"Build New\" (customer) VALUES (1) RETURNING id, \"Total\"",
+        )
+        .await
+        .unwrap();
+    change(
+        &driver,
+        StructureChange::Drop {
+            relations: vec![new],
+            cascade: false,
+        },
+    )
+    .await;
+    driver.close().await;
+
+    assert_eq!(
+        retyped,
+        "ALTER TABLE public.\"Build New\" ALTER COLUMN \"amount\" DROP DEFAULT, \
+         ALTER COLUMN \"amount\" TYPE integer USING \"amount\"::integer, \
+         ALTER COLUMN \"amount\" SET DEFAULT 7, ALTER COLUMN \"amount\" SET NOT NULL;\n\
+         ALTER TABLE public.\"Build New\" RENAME COLUMN \"amount\" TO \"Total\";\n\
+         COMMENT ON COLUMN public.\"Build New\".\"Total\" IS 'In cents';"
+    );
+    let columns: Vec<_> = built
+        .columns
+        .iter()
+        .map(|column| {
+            (
+                column.name.as_str(),
+                column.data_type.as_str(),
+                column.nullable,
+                column.default.as_deref(),
+                column.comment.as_deref(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        columns,
+        [
+            ("id", "bigint", false, None, None),
+            ("Total", "integer", false, Some("7"), Some("In cents")),
+            ("customer", "bigint", true, None, None),
+            (
+                "made_at",
+                "timestamp with time zone",
+                false,
+                Some("now()"),
+                Some("Set once")
+            ),
+        ]
+    );
+    assert_eq!((built.indexes.len(), built.foreign_keys.len()), (3, 1));
+    assert_eq!(
+        (stripped.indexes.len(), stripped.foreign_keys.len()),
+        (0, 0)
+    );
+    assert_eq!(
+        restarted,
+        "TRUNCATE TABLE public.\"Build New\" RESTART IDENTITY;"
+    );
+    assert_eq!(ids.rows, [[Some("1".to_owned()), Some("7".to_owned())]]);
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn does_not_cut_values_off_when_a_column_gets_shorter() {
+    let driver = DB.driver(&DB.shop()).await;
+
+    let sql = driver
+        .structure_sql(&StructureChange::EditColumn {
+            table: "public.tags".to_owned(),
+            column: "name".to_owned(),
+            to: ColumnInput {
+                nullable: false,
+                ..input("name", "varchar(3)")
+            },
+        })
+        .await
+        .unwrap();
+    let error = driver.run_query("change", &sql).await.unwrap_err();
+
+    driver.close().await;
+    assert!(error.to_string().contains("value too long"), "{error}");
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn only_the_owner_of_the_schema_may_create_tables() {
+    let owner = DB.driver(&DB.shop()).await;
+    let reader = DB.driver(&DB.config("dbrew_readonly", "shop")).await;
+
+    let allowed = [
+        owner.schema_structure("public").await.unwrap().can_create,
+        reader.schema_structure("public").await.unwrap().can_create,
+    ];
+
+    owner.close().await;
+    reader.close().await;
+    assert_eq!(allowed, [true, false]);
 }

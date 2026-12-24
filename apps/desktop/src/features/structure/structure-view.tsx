@@ -4,10 +4,13 @@ import {
   EyeIcon,
   FileCodeIcon,
   FolderIcon,
+  PencilIcon,
+  PlusIcon,
   SearchXIcon,
   Table2Icon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import type { StructureChange } from "@/bindings.gen.ts";
 import { OptionSelect } from "@/components/option-select.tsx";
 import { ProductionBadge } from "@/components/production-badge.tsx";
 import { SearchInput } from "@/components/search-input.tsx";
@@ -29,10 +32,16 @@ import { NotConnected } from "@/features/connections/not-connected.tsx";
 import { schemaIcons } from "@/features/connections/schema-icons.ts";
 import { type Connection, connectionName } from "@/features/connections/types.ts";
 import { runQuery } from "@/features/query/api.ts";
-import type { RelationSummary } from "@/features/structure/api.ts";
+import { loadSchemaStructure, type RelationSummary } from "@/features/structure/api.ts";
 import { RelationList } from "@/features/structure/relation-list.tsx";
 import { RelationMenuItems } from "@/features/structure/relation-menu-items.tsx";
 import { StructureChangeDialog } from "@/features/structure/structure-change-dialog.tsx";
+import {
+  describeForm,
+  openedAfter,
+  type StructureForm,
+} from "@/features/structure/structure-form-model.ts";
+import { StructureForms } from "@/features/structure/structure-forms.tsx";
 import {
   type ChangeRequest,
   describeChange,
@@ -98,6 +107,7 @@ export function StructureView({
   const [selected, setSelected] = useState(nothingSelected);
   const [selectedColumns, setSelectedColumns] = useState(nothingSelected);
   const [request, setRequest] = useState<ChangeRequest | null>(null);
+  const [form, setForm] = useState<StructureForm | null>(null);
   const [running, setRunning] = useState(false);
 
   const relations = structure?.relations ?? noRelations;
@@ -115,20 +125,38 @@ export function StructureView({
     onNavigate(next);
   };
 
+  const changed = (done: string): void => {
+    toast.add({ title: done, type: "success" });
+    setSelected(nothingSelected);
+    setSelectedColumns(nothingSelected);
+    setReloads((value) => value + 1);
+    onRefreshConnection();
+  };
+
+  const runForm = async (change: StructureChange, sql: string): Promise<void> => {
+    await runQuery(connection.id, crypto.randomUUID(), sql);
+    // The id of a new or renamed table is for the driver to say.
+    const name = openedAfter(change, tableId);
+    if (name !== null && schemaId !== null) {
+      const next = await loadSchemaStructure(connection.id, schemaId).catch(() => null);
+      const table = next?.relations.find((relation) => relation.name === name);
+      onNavigate({ schemaId, tableId: table?.id ?? null });
+    }
+    // The refresh takes the tab away for a moment, and a form that is still there starts anew.
+    setForm(null);
+    changed(describeForm(change));
+  };
+
   const run = (change: ChangeRequest, sql: string): void => {
     setRequest(null);
     setRunning(true);
     runQuery(connection.id, crypto.randomUUID(), sql)
       .then(
         () => {
-          toast.add({ title: describeChange(change).done, type: "success" });
-          setSelected(nothingSelected);
-          setSelectedColumns(nothingSelected);
           if (change.kind === "drop" && change.relations.some((entry) => entry.id === tableId)) {
             onNavigate({ schemaId, tableId: null });
           }
-          setReloads((value) => value + 1);
-          onRefreshConnection();
+          changed(describeChange(change).done);
         },
         (failure: unknown) => {
           toast.add({
@@ -217,6 +245,18 @@ export function StructureView({
                 />
               </>
             )}
+            {divider}
+            <TooltipIconButton
+              label="New Table"
+              size="xs"
+              disabled={!structure?.canCreate}
+              onClick={() => {
+                setForm({ kind: "createTable", schemaId: current.id });
+              }}
+            >
+              <PlusIcon data-icon="inline-start" />
+              <span className="@max-2xl:hidden">New Table</span>
+            </TooltipIconButton>
           </>
         ) : (
           <>
@@ -244,6 +284,19 @@ export function StructureView({
             {opened && (
               <>
                 {divider}
+                {opened.kind === "table" && (
+                  <TooltipIconButton
+                    label="Edit Table"
+                    size="xs"
+                    disabled={!opened.canAlter}
+                    onClick={() => {
+                      setForm({ kind: "editTable", table: opened });
+                    }}
+                  >
+                    <PencilIcon data-icon="inline-start" />
+                    <span className="@max-3xl:hidden">Edit</span>
+                  </TooltipIconButton>
+                )}
                 <TooltipIconButton
                   label="Open Data"
                   size="xs"
@@ -270,16 +323,16 @@ export function StructureView({
         )}
       </StructureToolbar>
       {error !== null && <TableError title="Could Not Load the Structure" message={error} />}
-      {opened && table ? (
+      {structure && opened && table ? (
         <TableDetail
           relation={opened}
           table={table}
           names={names}
           selected={selectedColumns}
           onSelectedChange={setSelectedColumns}
-          onDropColumns={(columns) => {
-            setRequest({ kind: "dropColumns", table: opened, columns });
-          }}
+          support={structure.support}
+          onEdit={setForm}
+          onDrop={setRequest}
           onOpenReference={(id) => {
             navigate({ schemaId, tableId: id });
           }}
@@ -340,6 +393,9 @@ export function StructureView({
               onNewQuery={(entry) => {
                 onNewQuery(entry.id);
               }}
+              onEdit={(entry) => {
+                setForm({ kind: "editTable", table: entry });
+              }}
               onTruncate={(entry) => {
                 setRequest({ kind: "truncate", relations: [entry] });
               }}
@@ -384,12 +440,25 @@ export function StructureView({
         connectionName={connectionName(connection)}
         production={connection.environment === "production"}
         request={request}
-        cascades={structure?.cascade ?? false}
+        support={structure?.support}
         onConfirm={run}
         onClose={() => {
           setRequest(null);
         }}
       />
+      {form && structure && (
+        <StructureForms
+          form={form}
+          schema={schema}
+          support={structure.support}
+          connectionId={connection.id}
+          production={connection.environment === "production"}
+          onRun={runForm}
+          onClose={() => {
+            setForm(null);
+          }}
+        />
+      )}
     </div>
   );
 }

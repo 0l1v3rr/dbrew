@@ -1,7 +1,7 @@
 import type { StructureChange } from "@/bindings.gen.ts";
 import type { SchemaNode } from "@/features/connections/types.ts";
 import type { SavedTab } from "@/features/settings/api.ts";
-import type { RelationSummary } from "@/features/structure/api.ts";
+import type { RelationSummary, TableStructure } from "@/features/structure/api.ts";
 
 export type StructureTab = Extract<SavedTab, { kind: "structure" }>;
 
@@ -16,7 +16,12 @@ export type RelationSort = { key: SortKey; descending: boolean };
 export type ChangeRequest =
   | { kind: "drop"; relations: RelationSummary[] }
   | { kind: "truncate"; relations: RelationSummary[] }
-  | { kind: "dropColumns"; table: RelationSummary; columns: string[] };
+  | { kind: "dropColumns"; table: RelationSummary; columns: string[] }
+  | { kind: "dropIndex"; table: RelationSummary; index: TableStructure["indexes"][number] }
+  | { kind: "dropForeignKey"; table: RelationSummary; name: string };
+
+/** What the user can add to a change in the dialog, where the engine has it. */
+export type ChangeOptions = { cascade: boolean; restartIdentity: boolean };
 
 export type ChangeText = {
   title: string;
@@ -24,8 +29,8 @@ export type ChangeText = {
   actionLabel: string;
   /** What the user types to confirm; null when the change names several things. */
   confirmText: string | null;
-  /** What CASCADE adds to the change, for the engines that have it. */
-  cascadeLabel: string;
+  /** What CASCADE adds to the change, for the engines that have it; null when it adds nothing. */
+  cascadeLabel: string | null;
   done: string;
 };
 
@@ -116,12 +121,20 @@ export function formatRows(rows: number): string {
   return `~${Math.round(rows).toLocaleString("en-US")}`;
 }
 
-export function toStructureChange(request: ChangeRequest, cascade: boolean): StructureChange {
+export function toStructureChange(
+  request: ChangeRequest,
+  { cascade, restartIdentity }: ChangeOptions,
+): StructureChange {
   switch (request.kind) {
     case "drop":
       return { kind: "drop", relations: request.relations.map((entry) => entry.id), cascade };
     case "truncate":
-      return { kind: "truncate", tables: request.relations.map((entry) => entry.id), cascade };
+      return {
+        kind: "truncate",
+        tables: request.relations.map((entry) => entry.id),
+        cascade,
+        restartIdentity,
+      };
     case "dropColumns":
       return {
         kind: "dropColumns",
@@ -129,6 +142,15 @@ export function toStructureChange(request: ChangeRequest, cascade: boolean): Str
         columns: request.columns,
         cascade,
       };
+    case "dropIndex":
+      return {
+        kind: "dropIndex",
+        table: request.table.id,
+        index: request.index.name,
+        cascade,
+      };
+    case "dropForeignKey":
+      return { kind: "dropForeignKey", table: request.table.id, name: request.name };
   }
 }
 
@@ -168,6 +190,31 @@ export function describeChange(request: ChangeRequest): ChangeText {
       confirmText: null,
       cascadeLabel: "Also drop what depends on the columns (CASCADE)",
       done: `Dropped ${count}`,
+    };
+  }
+
+  if (request.kind === "dropIndex") {
+    const { table, index } = request;
+    const noun = index.primary ? "primary key" : "index";
+    return {
+      title: `Drop ${index.name}`,
+      description: `This deletes the ${noun} ${index.name} of ${table.name}. The rows stay.`,
+      actionLabel: index.primary ? "Drop Primary Key" : "Drop Index",
+      confirmText: index.name,
+      cascadeLabel: index.unique ? "Also drop the foreign keys that need it (CASCADE)" : null,
+      done: `Dropped ${index.name}`,
+    };
+  }
+
+  if (request.kind === "dropForeignKey") {
+    const { table, name } = request;
+    return {
+      title: `Drop ${name}`,
+      description: `This deletes the foreign key ${name} of ${table.name}. The columns and rows stay.`,
+      actionLabel: "Drop Foreign Key",
+      confirmText: name,
+      cascadeLabel: null,
+      done: `Dropped ${name}`,
     };
   }
 

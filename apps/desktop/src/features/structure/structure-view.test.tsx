@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { Toaster } from "@/components/ui/toast.tsx";
 import { TooltipProvider } from "@/components/ui/tooltip.tsx";
@@ -46,7 +47,7 @@ function relation(name: string, values: Partial<RelationSummary> = {}): Relation
     properties: [{ label: "Owner", value: "shop" }],
     canDrop: true,
     canTruncate: true,
-    canDropColumns: true,
+    canAlter: true,
     ...values,
   };
 }
@@ -56,9 +57,17 @@ const structure: SchemaStructure = {
   relations: [
     relation("customers", { comment: "Everyone who signed up." }),
     relation("orders", { rows: 48_210 }),
-    relation("revenue", { kind: "view", rows: null, canTruncate: false, canDropColumns: false }),
+    relation("revenue", { kind: "view", rows: null, canTruncate: false, canAlter: false }),
   ],
-  cascade: true,
+  support: {
+    cascade: true,
+    restartIdentity: true,
+    comments: true,
+    autoIncrement: true,
+    alter: true,
+    types: ["bigint", "text"],
+  },
+  canCreate: true,
 };
 
 const orders: TableStructure = {
@@ -71,6 +80,7 @@ const orders: TableStructure = {
       extra: "identity always",
       comment: null,
       key: "primary",
+      generated: false,
     },
     {
       name: "customer_id",
@@ -80,6 +90,7 @@ const orders: TableStructure = {
       extra: null,
       comment: null,
       key: "foreign",
+      generated: false,
     },
     {
       name: "note",
@@ -89,9 +100,19 @@ const orders: TableStructure = {
       extra: null,
       comment: "Shown on the invoice.",
       key: null,
+      generated: false,
     },
   ],
-  indexes: [{ name: "orders_pkey", columns: ["id"], unique: true, primary: true, method: "btree" }],
+  indexes: [
+    {
+      name: "orders_pkey",
+      columns: ["id"],
+      unique: true,
+      primary: true,
+      method: "btree",
+      canDrop: true,
+    },
+  ],
   foreignKeys: [
     {
       name: "orders_customer_id_fkey",
@@ -263,7 +284,7 @@ describe("StructureView", () => {
     const dialog = within(await screen.findByRole("dialog", { name: "Truncate orders" }));
     await dialog.findByText("TRUNCATE TABLE public.orders;");
 
-    fireEvent.click(dialog.getByRole("checkbox"));
+    fireEvent.click(dialog.getByRole("checkbox", { name: /CASCADE/ }));
 
     expect(await dialog.findByText("TRUNCATE TABLE public.orders CASCADE;")).toBeVisible();
   });
@@ -296,7 +317,7 @@ describe("StructureView", () => {
         ...entry,
         canDrop: false,
         canTruncate: false,
-        canDropColumns: false,
+        canAlter: false,
       })),
     };
     renderView(list, { load_schema_structure: () => locked });
@@ -348,9 +369,11 @@ describe("StructureView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Drop Column" }));
 
     expect(await screen.findByRole("dialog", { name: "Drop note" })).toBeInTheDocument();
-    expect(sql).toHaveBeenCalledWith({
-      id: "c1",
-      change: { kind: "dropColumns", table: "public.orders", columns: ["note"], cascade: false },
+    await waitFor(() => {
+      expect(sql).toHaveBeenCalledWith({
+        id: "c1",
+        change: { kind: "dropColumns", table: "public.orders", columns: ["note"], cascade: false },
+      });
     });
   });
 
@@ -399,5 +422,209 @@ describe("StructureView", () => {
     });
 
     expect(await screen.findByText("permission denied for schema public")).toBeInTheDocument();
+  });
+
+  const done = { columns: [], rows: [], truncated: false, rowsAffected: 0 };
+
+  it("creates a table and opens it", async () => {
+    let relations = structure.relations;
+    const sql = vi.fn(() => "CREATE TABLE public.invoices ();");
+    const { onNavigate } = renderView(list, {
+      load_schema_structure: () => ({ ...structure, relations }),
+      structure_change_sql: sql,
+      run_query: () => {
+        relations = [...relations, relation("invoices", { id: 'public."invoices"' })];
+        return done;
+      },
+    });
+    await row("orders");
+
+    fireEvent.click(screen.getByRole("button", { name: "New Table" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "New Table" }));
+    expect(dialog.getByRole("button", { name: "Create Table" })).toBeDisabled();
+    fireEvent.change(dialog.getByLabelText("Name"), { target: { value: "invoices" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Add Column" }));
+    fireEvent.change(dialog.getByLabelText("Name of column 2"), { target: { value: "total" } });
+    fireEvent.change(dialog.getByLabelText("Type of total"), { target: { value: "numeric" } });
+    await dialog.findByText("CREATE TABLE public.invoices ();");
+    fireEvent.click(dialog.getByRole("button", { name: "Create Table" }));
+
+    await waitFor(() => {
+      expect(onNavigate).toHaveBeenCalledWith({
+        schemaId: "public",
+        tableId: 'public."invoices"',
+      });
+    });
+    expect(sql).toHaveBeenLastCalledWith({
+      id: "c1",
+      change: {
+        kind: "createTable",
+        schema: "public",
+        name: "invoices",
+        comment: null,
+        columns: [
+          expect.objectContaining({ name: "id", nullable: false, autoIncrement: true }),
+          expect.objectContaining({ name: "total", dataType: "numeric", nullable: true }),
+        ],
+        primaryKey: ["id"],
+      },
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "New Table" })).not.toBeInTheDocument();
+    });
+  });
+
+  it("edits a column from its menu, starting from what it is", async () => {
+    const sql = vi.fn(() => "ALTER TABLE public.orders ...;");
+    renderView(onOrders, { structure_change_sql: sql });
+    const columns = within(await screen.findByRole("table", { name: "Columns" }));
+
+    fireEvent.contextMenu(columns.getByText("note"));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit Column" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Edit note" }));
+    expect(dialog.getByLabelText("Type")).toHaveValue("text");
+    expect(dialog.getByLabelText("Default")).toHaveValue("''::text");
+    fireEvent.change(dialog.getByLabelText("Name"), { target: { value: "remark" } });
+
+    expect(await dialog.findByText("ALTER TABLE public.orders ...;")).toBeInTheDocument();
+    expect(sql).toHaveBeenCalledWith({
+      id: "c1",
+      change: {
+        kind: "editColumn",
+        table: "public.orders",
+        column: "note",
+        to: {
+          name: "remark",
+          dataType: "text",
+          nullable: true,
+          default: "''::text",
+          autoIncrement: false,
+          comment: "Shown on the invoice.",
+        },
+      },
+    });
+  });
+
+  it("keeps the form open with the message of the database when it fails", async () => {
+    renderView(onOrders, {
+      structure_change_sql: () => "ALTER TABLE public.orders ADD COLUMN ...;",
+      run_query: () => {
+        throw new Error('column "paid" contains null values');
+      },
+    });
+    await screen.findByRole("table", { name: "Columns" });
+    fireEvent.click(screen.getByRole("button", { name: "Add Column" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Add Column" }));
+    fireEvent.change(dialog.getByLabelText("Name"), { target: { value: "paid" } });
+    fireEvent.change(dialog.getByLabelText("Type"), { target: { value: "boolean" } });
+    await dialog.findByText("ALTER TABLE public.orders ADD COLUMN ...;");
+
+    fireEvent.click(dialog.getByRole("button", { name: "Add Column" }));
+
+    expect(await dialog.findByText('column "paid" contains null values')).toBeInTheDocument();
+    expect(dialog.getByLabelText("Name")).toHaveValue("paid");
+  });
+
+  it("offers only a new name where the database cannot change a column", async () => {
+    renderView(onOrders, {
+      load_schema_structure: () => ({
+        ...structure,
+        support: { ...structure.support, alter: false },
+      }),
+    });
+    const columns = within(await screen.findByRole("table", { name: "Columns" }));
+    expect(screen.queryByRole("button", { name: "Add Foreign Key" })).not.toBeInTheDocument();
+
+    fireEvent.contextMenu(columns.getByText("note"));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit Column" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Edit note" }));
+
+    expect(dialog.getByLabelText("Name")).toBeInTheDocument();
+    expect(dialog.queryByLabelText("Type")).not.toBeInTheDocument();
+  });
+
+  it("drops an index from its menu", async () => {
+    const sql = vi.fn(() => "ALTER TABLE public.orders DROP CONSTRAINT orders_pkey;");
+    renderView(onOrders, { structure_change_sql: sql });
+    const indexes = within(await screen.findByRole("table", { name: "Indexes" }));
+
+    fireEvent.contextMenu(indexes.getByText("orders_pkey"));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Drop Primary Key" }));
+
+    expect(await screen.findByRole("dialog", { name: "Drop orders_pkey" })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(sql).toHaveBeenCalledWith({
+        id: "c1",
+        change: { kind: "dropIndex", table: "public.orders", index: "orders_pkey", cascade: false },
+      });
+    });
+  });
+
+  it("can start the numbering again when it truncates", async () => {
+    const sql = vi.fn(() => "TRUNCATE TABLE public.orders RESTART IDENTITY;");
+    renderView(onOrders, { structure_change_sql: sql });
+    await screen.findByRole("table", { name: "Columns" });
+    fireEvent.click(screen.getByRole("button", { name: "Truncate orders" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Truncate orders" }));
+
+    fireEvent.click(dialog.getByRole("checkbox", { name: /RESTART IDENTITY/ }));
+
+    await waitFor(() => {
+      expect(sql).toHaveBeenLastCalledWith({
+        id: "c1",
+        change: {
+          kind: "truncate",
+          tables: ["public.orders"],
+          cascade: false,
+          restartIdentity: true,
+        },
+      });
+    });
+  });
+
+  it("does not open the form again when the refresh after it reloads the tab", async () => {
+    mockCommands({
+      load_schema_structure: () => structure,
+      load_table_structure: () => orders,
+      structure_change_sql: () => "ALTER TABLE public.orders RENAME TO sales;",
+      run_query: () => done,
+    });
+    function Tab(): React.JSX.Element {
+      const [status, setStatus] = useState<Connection["status"]>("connected");
+      return (
+        <StructureView
+          connection={connection({ status })}
+          location={onOrders}
+          onNavigate={vi.fn()}
+          onOpenTable={vi.fn()}
+          onNewQuery={vi.fn()}
+          onConnect={vi.fn()}
+          onRefreshConnection={() => {
+            setStatus("connecting");
+            setTimeout(() => {
+              setStatus("connected");
+            }, 5);
+          }}
+        />
+      );
+    }
+    render(
+      <TooltipProvider>
+        <Toaster>
+          <Tab />
+        </Toaster>
+      </TooltipProvider>,
+    );
+    await screen.findByRole("table", { name: "Columns" });
+    fireEvent.click(screen.getByRole("button", { name: "Edit Table" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Edit orders" }));
+    fireEvent.change(dialog.getByLabelText("Name"), { target: { value: "sales" } });
+    await dialog.findByText("ALTER TABLE public.orders RENAME TO sales;");
+
+    fireEvent.click(dialog.getByRole("button", { name: "Save Table" }));
+
+    await screen.findByLabelText("Connecting");
+    await screen.findByRole("table", { name: "Columns" });
+    expect(screen.queryByRole("dialog", { name: "Edit orders" })).not.toBeInTheDocument();
   });
 });

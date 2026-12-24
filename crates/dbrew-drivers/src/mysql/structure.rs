@@ -1,25 +1,78 @@
 use std::collections::HashSet;
 
+use async_trait::async_trait;
 use dbrew_core::{
-    ColumnKey, ColumnStructure, Property, RelationKind, RelationSummary, SchemaStructure,
-    StructureChange, TableStructure,
+    ColumnInput, ColumnKey, ColumnStructure, Property, RelationKind, RelationSummary,
+    SchemaStructure, TableStructure,
 };
 use sqlx::MySqlPool;
 
-use super::{split_table_id, table_id};
+use super::{DIALECT, Flavor, Mysql, quote, split_table_id, table_id};
 use crate::DriverError;
-use crate::sql::structure::{self, Ddl, IndexColumn, KeyColumn, Target};
+use crate::sql::structure::{self, Comments, Ddl, IndexColumn, KeyColumn, Structures, Target};
 use crate::sql::unquote;
 
 // MySQL has no CASCADE that does anything, and it truncates one table per statement.
 const DDL: Ddl = Ddl {
+    dialect: &DIALECT,
     quote: '`',
     truncate: "TRUNCATE TABLE",
     drops_several: true,
     truncates_several: false,
     alters_several: true,
     cascade: false,
+    // A truncate always starts the numbering again.
+    restart_identity: false,
+    comments: Comments::Inline,
+    auto_increment: Some("AUTO_INCREMENT"),
+    writes_null: true,
+    renames_with_schema: true,
+    backslashes: true,
+    drop_foreign_key: Some("DROP FOREIGN KEY"),
+    types: &[
+        "bigint",
+        "int",
+        "smallint",
+        "varchar(255)",
+        "text",
+        "boolean",
+        "decimal(12,2)",
+        "double",
+        "date",
+        "time",
+        "datetime",
+        "timestamp",
+        "json",
+        "char(36)",
+        "blob",
+    ],
 };
+
+/// The name MySQL gives the index of every primary key.
+const PRIMARY: &str = "PRIMARY";
+
+const KEPT_MYSQL: &str = "SELECT c.COLUMN_NAME AS name, c.COLUMN_TYPE AS data_type, \
+            c.EXTRA AS extra, c.EXTRA LIKE '%auto_increment%' AS auto_increment, \
+            CASE WHEN c.COLLATION_NAME <> t.TABLE_COLLATION THEN c.COLLATION_NAME END AS collation, \
+            CAST(c.SRS_ID AS CHAR) AS srid, NULL AS check_clause \
+     FROM information_schema.COLUMNS c \
+     JOIN information_schema.TABLES t ON t.TABLE_SCHEMA = c.TABLE_SCHEMA \
+          AND t.TABLE_NAME = c.TABLE_NAME \
+     WHERE c.TABLE_SCHEMA = ? AND c.TABLE_NAME = ? AND c.COLUMN_NAME = ?";
+
+// In MariaDB a check written with a column belongs to it, and has its name. Its JSON type is such
+// a check on a text column.
+const KEPT_MARIADB: &str = "SELECT c.COLUMN_NAME AS name, c.COLUMN_TYPE AS data_type, \
+            c.EXTRA AS extra, c.EXTRA LIKE '%auto_increment%' AS auto_increment, \
+            CASE WHEN c.COLLATION_NAME <> t.TABLE_COLLATION THEN c.COLLATION_NAME END AS collation, \
+            CAST(NULL AS CHAR) AS srid, k.CHECK_CLAUSE AS check_clause \
+     FROM information_schema.COLUMNS c \
+     JOIN information_schema.TABLES t ON t.TABLE_SCHEMA = c.TABLE_SCHEMA \
+          AND t.TABLE_NAME = c.TABLE_NAME \
+     LEFT JOIN information_schema.CHECK_CONSTRAINTS k ON k.CONSTRAINT_SCHEMA = c.TABLE_SCHEMA \
+          AND k.TABLE_NAME = c.TABLE_NAME AND k.CONSTRAINT_NAME = c.COLUMN_NAME \
+          AND k.LEVEL = 'Column' \
+     WHERE c.TABLE_SCHEMA = ? AND c.TABLE_NAME = ? AND c.COLUMN_NAME = ?";
 
 const SCHEMA: &str = "SELECT DEFAULT_CHARACTER_SET_NAME AS charset, \
             DEFAULT_COLLATION_NAME AS collation, @@read_only AS server_read_only \
@@ -53,15 +106,16 @@ const PRIVILEGES: &str = "SELECT p.privilege AS privilege, p.table_name AS table
                   CURRENT_USER() AS account) u \
        ON p.grantee = CONCAT('''', LEFT(u.account, CHAR_LENGTH(u.account) \
                                         - CHAR_LENGTH(u.host) - 1), '''@''', u.host, '''') \
-     WHERE p.privilege IN ('DROP', 'ALTER')";
+     WHERE p.privilege IN ('CREATE', 'DROP', 'ALTER')";
 
 const ROLES: &str = "SELECT COUNT(*) FROM information_schema.APPLICABLE_ROLES";
 
-const TARGET: &str = "SELECT TABLE_TYPE IN ('VIEW', 'SYSTEM VIEW') AS is_view \
+const TARGET: &str = "SELECT TABLE_TYPE IN ('VIEW', 'SYSTEM VIEW') AS is_view, \
+            TABLE_COMMENT AS comment \
      FROM information_schema.TABLES \
      WHERE TABLE_TYPE <> 'SEQUENCE' AND TABLE_SCHEMA = ? AND TABLE_NAME = ?";
 
-const COLUMNS: &str = "SELECT c.COLUMN_NAME AS name, c.COLUMN_TYPE AS data_type, \
+const COLUMNS: &str = "SELECT c.COLUMN_NAME AS name, c.DATA_TYPE AS type_name, c.COLUMN_TYPE AS data_type, \
             c.IS_NULLABLE = 'YES' AS nullable, c.COLUMN_DEFAULT AS default_value, \
             c.EXTRA AS extra, c.COLUMN_COMMENT AS comment, c.COLUMN_KEY = 'PRI' AS primary_key, \
             EXISTS (SELECT 1 FROM information_schema.KEY_COLUMN_USAGE f \
@@ -122,11 +176,13 @@ struct PrivilegeRow {
 #[derive(sqlx::FromRow)]
 struct TargetRow {
     is_view: bool,
+    comment: String,
 }
 
 #[derive(sqlx::FromRow)]
 struct ColumnRow {
     name: String,
+    type_name: String,
     data_type: String,
     nullable: bool,
     default_value: Option<String>,
@@ -134,6 +190,17 @@ struct ColumnRow {
     comment: String,
     primary_key: bool,
     foreign_key: bool,
+}
+
+#[derive(sqlx::FromRow)]
+struct KeptRow {
+    name: String,
+    data_type: String,
+    extra: String,
+    auto_increment: bool,
+    collation: Option<String>,
+    srid: Option<String>,
+    check_clause: Option<String>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -231,7 +298,7 @@ fn relation(schema: &str, row: RelationRow, privileges: &Privileges) -> Relation
         properties,
         can_drop: may_drop,
         can_truncate: may_drop && !row.is_view,
-        can_drop_columns: !row.is_view && privileges.has("ALTER", &row.name),
+        can_alter: !row.is_view && privileges.has("ALTER", &row.name),
         name: row.name,
     }
 }
@@ -258,7 +325,8 @@ pub(super) async fn schema(pool: &MySqlPool, id: &str) -> Result<SchemaStructure
             .into_iter()
             .map(|row| relation(&name, row, &privileges))
             .collect(),
-        cascade: DDL.cascade,
+        can_create: privileges.has("CREATE", ""),
+        support: DDL.support(),
     })
 }
 
@@ -273,29 +341,61 @@ async fn target(pool: &MySqlPool, id: &str) -> Result<(Target, String, String), 
     let row = row.ok_or_else(unknown)?;
     let target = Target {
         ident: table_id(&schema, &name),
+        schema: quote(&schema),
+        name: name.clone(),
+        comment: filled(row.comment).filter(|_| !row.is_view),
         noun: if row.is_view { "VIEW" } else { "TABLE" },
         is_table: !row.is_view,
     };
     Ok((target, schema, name))
 }
 
-async fn targets(pool: &MySqlPool, ids: &[String]) -> Result<Vec<Target>, DriverError> {
-    let mut found = Vec::with_capacity(ids.len());
-    for id in ids {
-        found.push(target(pool, id).await?.0);
+/// The default of a column as SQL. MariaDB says it that way (and NULL for none); MySQL gives the
+/// bare value, and marks an expression in `extra`.
+fn default_sql(row: &ColumnRow, flavor: Flavor) -> Option<String> {
+    let value = row.default_value.as_ref()?;
+    if flavor == Flavor::Mariadb {
+        return Some(value.clone()).filter(|value| value != "NULL");
     }
-    Ok(found)
+    if row.extra.contains("DEFAULT_GENERATED") {
+        return Some(if value.starts_with("CURRENT_TIMESTAMP") {
+            value.clone()
+        } else {
+            format!("({})", value.replace("\\'", "'"))
+        });
+    }
+    let bare = matches!(
+        row.type_name.as_str(),
+        "tinyint"
+            | "smallint"
+            | "mediumint"
+            | "int"
+            | "bigint"
+            | "decimal"
+            | "float"
+            | "double"
+            | "year"
+            | "bit"
+            | "binary"
+            | "varbinary"
+    );
+    Some(if bare {
+        value.clone()
+    } else {
+        DDL.literal(value)
+    })
 }
 
-fn column(row: ColumnRow) -> ColumnStructure {
+fn column(row: ColumnRow, flavor: Flavor) -> ColumnStructure {
+    let default = default_sql(&row, flavor);
     // MySQL 8 marks a default that is an expression; the default itself says as much.
     let extra = row.extra.replace("DEFAULT_GENERATED", "");
     ColumnStructure {
+        generated: extra.to_ascii_uppercase().contains("GENERATED"),
         name: row.name,
         data_type: row.data_type,
         nullable: row.nullable,
-        // MariaDB writes NULL where a column has no default.
-        default: row.default_value.filter(|value| value != "NULL"),
+        default,
         extra: filled(extra.trim().to_owned()),
         comment: filled(row.comment),
         key: if row.primary_key {
@@ -308,7 +408,11 @@ fn column(row: ColumnRow) -> ColumnStructure {
     }
 }
 
-pub(super) async fn table(pool: &MySqlPool, id: &str) -> Result<TableStructure, DriverError> {
+pub(super) async fn table(
+    pool: &MySqlPool,
+    flavor: Flavor,
+    id: &str,
+) -> Result<TableStructure, DriverError> {
     let (_, schema, name) = target(pool, id).await?;
     let columns: Vec<ColumnRow> = sqlx::query_as(COLUMNS)
         .bind(&schema)
@@ -326,12 +430,13 @@ pub(super) async fn table(pool: &MySqlPool, id: &str) -> Result<TableStructure, 
         .fetch_all(pool)
         .await?;
     Ok(TableStructure {
-        columns: columns.into_iter().map(column).collect(),
+        columns: columns.into_iter().map(|row| column(row, flavor)).collect(),
         indexes: structure::indexes(indexes.into_iter().map(|row| IndexColumn {
-            primary: row.name == "PRIMARY",
+            primary: row.name == PRIMARY,
             name: row.name,
             unique: row.is_unique,
             method: Some(row.method),
+            can_drop: true,
             column: row.column_name.unwrap_or_else(|| "(expression)".to_owned()),
         })),
         foreign_keys: structure::foreign_keys(keys.into_iter().map(|row| KeyColumn {
@@ -346,22 +451,154 @@ pub(super) async fn table(pool: &MySqlPool, id: &str) -> Result<TableStructure, 
     })
 }
 
-pub(super) async fn change_sql(
-    pool: &MySqlPool,
-    change: &StructureChange,
-) -> Result<String, DriverError> {
-    match change {
-        StructureChange::Drop { relations, cascade } => {
-            DDL.drop(&targets(pool, relations).await?, *cascade)
+/// What a column has besides what the user can edit. `MODIFY` writes a column anew, so whatever
+/// it does not repeat is lost.
+fn kept(row: KeptRow, to: &ColumnInput) -> String {
+    let mut sql = String::new();
+    if row.auto_increment {
+        sql.push_str(" AUTO_INCREMENT");
+    }
+    let extra = row.extra.to_ascii_lowercase();
+    if let Some(start) = extra.find("on update ") {
+        let end = |character: char| character == ',' || character.is_whitespace();
+        let value = extra[start + "on update ".len()..].split(end).next();
+        sql.push_str(" ON UPDATE ");
+        sql.push_str(&value.unwrap_or_default().to_ascii_uppercase());
+    }
+    if extra.contains("invisible") {
+        sql.push_str(" INVISIBLE");
+    }
+    if let Some(srid) = row.srid.filter(|_| to.data_type == row.data_type) {
+        sql.push_str(&format!(" SRID {srid}"));
+    }
+    if let Some(check) = row.check_clause {
+        sql.push_str(&format!(
+            " CHECK ({})",
+            check.replace(&quote(&row.name), &quote(&to.name))
+        ));
+    }
+    sql
+}
+
+/// The collation to write after the type: the one the column has, when it is not the one it
+/// would get from its table and the new type is text that does not name its own.
+fn collation(collation: Option<&str>, data_type: &str) -> String {
+    let name = data_type.to_ascii_lowercase();
+    let text = [
+        "char",
+        "varchar",
+        "tinytext",
+        "text",
+        "mediumtext",
+        "longtext",
+        "enum",
+        "set",
+    ]
+    .iter()
+    .any(|prefix| name.starts_with(prefix));
+    let own =
+        name.contains("collate") || name.contains("character set") || name.contains("charset");
+    match collation {
+        Some(collation) if text && !own => format!(" COLLATE {collation}"),
+        _ => String::new(),
+    }
+}
+
+#[async_trait]
+impl Structures for Mysql {
+    fn ddl(&self) -> &'static Ddl {
+        &DDL
+    }
+
+    async fn schema_ident(&self, id: &str) -> Result<String, DriverError> {
+        let unknown = || DriverError::UnknownSchema(id.to_owned());
+        let name = unquote(id, DDL.quote).ok_or_else(unknown)?;
+        let found: Option<SchemaRow> = sqlx::query_as(SCHEMA)
+            .bind(&name)
+            .fetch_optional(&self.pool)
+            .await?;
+        found.map(|_| quote(&name)).ok_or_else(unknown)
+    }
+
+    async fn target(&self, id: &str) -> Result<Target, DriverError> {
+        Ok(target(&self.pool, id).await?.0)
+    }
+
+    async fn columns(&self, target: &Target) -> Result<Vec<ColumnStructure>, DriverError> {
+        let schema = unquote(&target.schema, DDL.quote);
+        let rows: Vec<ColumnRow> = sqlx::query_as(COLUMNS)
+            .bind(schema)
+            .bind(&target.name)
+            .fetch_all(&self.pool)
+            .await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| column(row, self.flavor))
+            .collect())
+    }
+
+    async fn edit_column(
+        &self,
+        target: &Target,
+        current: &ColumnStructure,
+        to: &ColumnInput,
+    ) -> Result<String, DriverError> {
+        let table = &target.ident;
+        let (old, new) = (quote(&current.name), quote(&to.name));
+        if !structure::redefines(current, to) {
+            return Ok(format!("ALTER TABLE {table} RENAME COLUMN {old} TO {new};"));
         }
-        StructureChange::Truncate { tables, cascade } => {
-            DDL.truncate(&targets(pool, tables).await?, *cascade)
-        }
-        StructureChange::DropColumns {
-            table,
-            columns,
-            cascade,
-        } => DDL.drop_columns(&target(pool, table).await?.0, columns, *cascade),
+        let row: KeptRow = sqlx::query_as(match self.flavor {
+            Flavor::Mysql => KEPT_MYSQL,
+            Flavor::Mariadb => KEPT_MARIADB,
+        })
+        .bind(unquote(&target.schema, DDL.quote))
+        .bind(&target.name)
+        .bind(&current.name)
+        .fetch_one(&self.pool)
+        .await?;
+        let to = ColumnInput {
+            // It is in `kept` when the column has it.
+            auto_increment: false,
+            ..to.clone()
+        };
+        let collation = collation(row.collation.as_deref(), &to.data_type);
+        let kept = kept(row, &to);
+        let definition = DDL.definition(
+            &ColumnInput {
+                data_type: format!("{}{collation}", to.data_type),
+                ..to
+            },
+            &kept,
+        );
+        Ok(if old == new {
+            format!("ALTER TABLE {table} MODIFY COLUMN {old} {definition};")
+        } else {
+            format!("ALTER TABLE {table} CHANGE COLUMN {old} {new} {definition};")
+        })
+    }
+
+    /// `ALTER TABLE` instead of `CREATE INDEX`: it needs the privilege every other change needs.
+    fn add_index(&self, target: &Target, name: &str, unique: bool, columns: &str) -> String {
+        let unique = if unique { "UNIQUE " } else { "" };
+        format!(
+            "ALTER TABLE {} ADD {unique}INDEX {name} ({columns});",
+            target.ident
+        )
+    }
+
+    async fn drop_index(
+        &self,
+        target: &Target,
+        name: &str,
+        _cascade: bool,
+    ) -> Result<String, DriverError> {
+        let table = &target.ident;
+        Ok(if name == PRIMARY {
+            format!("ALTER TABLE {table} DROP PRIMARY KEY;")
+        } else {
+            format!("ALTER TABLE {table} DROP INDEX {};", DDL.name(name)?)
+        })
     }
 }
 
@@ -397,11 +634,7 @@ mod tests {
     }
 
     fn allowed(summary: &RelationSummary) -> (bool, bool, bool) {
-        (
-            summary.can_drop,
-            summary.can_truncate,
-            summary.can_drop_columns,
-        )
+        (summary.can_drop, summary.can_truncate, summary.can_alter)
     }
 
     #[test]
@@ -460,6 +693,7 @@ mod tests {
     fn cleans_up_what_the_catalog_says_about_a_column() {
         let row = ColumnRow {
             name: "created_at".to_owned(),
+            type_name: "timestamp".to_owned(),
             data_type: "timestamp".to_owned(),
             nullable: true,
             default_value: Some("NULL".to_owned()),
@@ -469,11 +703,68 @@ mod tests {
             foreign_key: false,
         };
 
-        let column = column(row);
+        let column = column(row, Flavor::Mariadb);
 
         assert_eq!(
             (column.default, column.extra.as_deref(), column.comment),
             (None, Some("on update CURRENT_TIMESTAMP"), None)
+        );
+    }
+
+    #[test]
+    fn writes_the_default_mysql_reports_as_sql() {
+        let cases = [
+            ("varchar", "it's", "", "'it''s'"),
+            ("int", "5", "", "5"),
+            ("bit", "b'101'", "", "b'101'"),
+            ("varbinary", "0x61", "", "0x61"),
+            ("date", "2020-01-01", "", "'2020-01-01'"),
+            (
+                "datetime",
+                "CURRENT_TIMESTAMP(3)",
+                "DEFAULT_GENERATED",
+                "CURRENT_TIMESTAMP(3)",
+            ),
+            (
+                "varchar",
+                "concat(_latin1\\'x\\')",
+                "DEFAULT_GENERATED",
+                "(concat(_latin1'x'))",
+            ),
+        ];
+
+        for (type_name, value, extra, expected) in cases {
+            let row = ColumnRow {
+                name: "a".to_owned(),
+                type_name: type_name.to_owned(),
+                data_type: type_name.to_owned(),
+                nullable: true,
+                default_value: Some(value.to_owned()),
+                extra: extra.to_owned(),
+                comment: String::new(),
+                primary_key: false,
+                foreign_key: false,
+            };
+            assert_eq!(
+                default_sql(&row, Flavor::Mysql).as_deref(),
+                Some(expected),
+                "{value}"
+            );
+        }
+    }
+
+    #[test]
+    fn keeps_a_collation_only_on_text_that_names_none() {
+        let bin = Some("utf8mb4_bin");
+
+        assert_eq!(
+            [
+                collation(bin, "varchar(10)"),
+                collation(bin, "int"),
+                collation(bin, "text COLLATE utf8mb4_general_ci"),
+                collation(None, "text"),
+            ],
+            [" COLLATE utf8mb4_bin", "", "", ""]
         );
     }
 }

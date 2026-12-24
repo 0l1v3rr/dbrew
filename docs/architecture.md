@@ -259,7 +259,8 @@ release; a Vitest test enforces it.
   sizes, comment, engine properties as label and value pairs, and what the user may do;
   `load_table_structure` the columns, indexes and foreign keys of one table. A change is a
   `StructureChange`: `structure_change_sql` returns its SQL, built in the driver from names it
-  looked up in the catalog (`<engine>/structure.rs` on `sql/structure.rs`), the dialog shows it,
+  looked up in the catalog (`<engine>/structure.rs` implements the `Structures` trait of
+  `sql/structure.rs`, which writes most of it from the engine's `Ddl`), the dialog shows it,
   and `run_query` runs exactly that text. The tab saves only where it is (schema, table).
 - New Connection (sidebar menu, a project's menu or `Cmd/Ctrl+Shift+N`) opens a two-step dialog in
   `features/connection-dialog`: pick the engine, then the settings (Main and SSH tabs). Edit

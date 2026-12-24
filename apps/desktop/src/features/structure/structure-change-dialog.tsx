@@ -1,18 +1,18 @@
-import { useEffect, useMemo, useState } from "react";
-import type { StructureChange } from "@/bindings.gen.ts";
+import { useMemo, useState } from "react";
 import { CodeBlock } from "@/components/code-block.tsx";
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog.tsx";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
 import { Checkbox } from "@/components/ui/checkbox.tsx";
 import { Field, FieldLabel } from "@/components/ui/field.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
-import { structureChangeSql } from "@/features/structure/api.ts";
+import type { StructureSupport } from "@/features/structure/api.ts";
 import {
+  type ChangeOptions,
   type ChangeRequest,
   describeChange,
   toStructureChange,
 } from "@/features/structure/structure-model.ts";
-import { errorMessage } from "@/lib/error-message.ts";
+import { useChangeSql } from "@/features/structure/use-change-sql.ts";
 
 export type StructureChangeDialogProps = {
   connectionId: string;
@@ -20,64 +20,37 @@ export type StructureChangeDialogProps = {
   connectionName: string;
   production: boolean;
   request: ChangeRequest | null;
-  /** The engine has CASCADE. */
-  cascades: boolean;
+  support: StructureSupport | undefined;
   onConfirm: (request: ChangeRequest, sql: string) => void;
   onClose: () => void;
 };
 
-type Preview = { change: StructureChange; sql: string | null; error: string | null };
+const noOptions: ChangeOptions = { cascade: false, restartIdentity: false };
 
 export function StructureChangeDialog({
   connectionId,
   connectionName,
   production,
   request,
-  cascades,
+  support,
   onConfirm,
   onClose,
 }: StructureChangeDialogProps): React.JSX.Element {
-  const [cascade, setCascade] = useState(false);
-  const [preview, setPreview] = useState<Preview | null>(null);
+  const [options, setOptions] = useState(noOptions);
   // The last request stays on screen while the dialog closes.
   const [last, setLast] = useState(request);
   if (request !== null && request !== last) {
     setLast(request);
-    setCascade(false);
+    setOptions(noOptions);
   }
   const shownRequest = request ?? last;
   const change = useMemo(
-    () => (shownRequest ? toStructureChange(shownRequest, cascade) : null),
-    [shownRequest, cascade],
+    () => (shownRequest ? toStructureChange(shownRequest, options) : null),
+    [shownRequest, options],
   );
 
-  useEffect(() => {
-    if (change === null) {
-      return;
-    }
-
-    let active = true;
-    structureChangeSql(connectionId, change).then(
-      (sql) => {
-        if (active) {
-          setPreview({ change, sql, error: null });
-        }
-      },
-      (error: unknown) => {
-        if (active) {
-          setPreview({ change, sql: null, error: errorMessage(error) });
-        }
-      },
-    );
-
-    return () => {
-      active = false;
-    };
-  }, [connectionId, change]);
-
+  const { sql, error } = useChangeSql(connectionId, change);
   const text = shownRequest ? describeChange(shownRequest) : null;
-  const shown = preview !== null && preview.change === change ? preview : null;
-  const sql = shown?.sql ?? null;
 
   return (
     <ConfirmDeleteDialog
@@ -108,18 +81,38 @@ export function StructureChangeDialog({
         }
       }}
     >
-      {cascades && (
+      {support?.restartIdentity && shownRequest?.kind === "truncate" && (
         <Field orientation="horizontal">
-          <Checkbox id="structure-change-cascade" checked={cascade} onCheckedChange={setCascade} />
-          <FieldLabel htmlFor="structure-change-cascade" className="font-normal">
-            {text?.cascadeLabel}
+          <Checkbox
+            id="structure-change-restart"
+            checked={options.restartIdentity}
+            onCheckedChange={(restartIdentity) => {
+              setOptions((current) => ({ ...current, restartIdentity }));
+            }}
+          />
+          <FieldLabel htmlFor="structure-change-restart" className="font-normal">
+            Number new rows from 1 again (RESTART IDENTITY)
           </FieldLabel>
         </Field>
       )}
-      {shown !== null && shown.error !== null ? (
+      {support?.cascade && text !== null && text.cascadeLabel !== null && (
+        <Field orientation="horizontal">
+          <Checkbox
+            id="structure-change-cascade"
+            checked={options.cascade}
+            onCheckedChange={(cascade) => {
+              setOptions((current) => ({ ...current, cascade }));
+            }}
+          />
+          <FieldLabel htmlFor="structure-change-cascade" className="font-normal">
+            {text.cascadeLabel}
+          </FieldLabel>
+        </Field>
+      )}
+      {sql === null && error !== null ? (
         <Alert variant="destructive" className="border-transparent bg-destructive/10">
           <AlertDescription className="font-mono text-xs break-words whitespace-pre-wrap">
-            {shown.error}
+            {error}
           </AlertDescription>
         </Alert>
       ) : sql === null ? (

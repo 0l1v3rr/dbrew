@@ -348,11 +348,11 @@ impl Driver for Mysql {
     }
 
     async fn table_structure(&self, table: &str) -> Result<TableStructure, DriverError> {
-        structure::table(&self.pool, table).await
+        structure::table(&self.pool, self.flavor, table).await
     }
 
     async fn structure_sql(&self, change: &StructureChange) -> Result<String, DriverError> {
-        structure::change_sql(&self.pool, change).await
+        sql::structure::change_sql(self, change).await
     }
 
     async fn table_page(&self, table: &str, query: &TableQuery) -> Result<TablePage, DriverError> {
