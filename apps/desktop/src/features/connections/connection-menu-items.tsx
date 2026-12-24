@@ -4,10 +4,10 @@ import {
   FileCodeIcon,
   FolderInputIcon,
   FolderMinusIcon,
+  NetworkIcon,
   PencilIcon,
   PlugIcon,
   RefreshCwIcon,
-  TablePropertiesIcon,
   Trash2Icon,
   UnplugIcon,
   WorkflowIcon,
@@ -73,7 +73,7 @@ export function ConnectionMenuItems({
           View Diagram
         </ContextMenuItem>
         <ContextMenuItem onClick={onViewStructure}>
-          <TablePropertiesIcon />
+          <NetworkIcon />
           Structure
         </ContextMenuItem>
         {status === "connected" ? (

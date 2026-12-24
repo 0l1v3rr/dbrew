@@ -25,6 +25,19 @@ function named(targets: readonly RelationSummary[]): string {
   return targets.length === 0 ? "" : `${String(targets.length)} Selected`;
 }
 
+function dropDescription(targets: readonly RelationSummary[]): string {
+  const several = targets.length > 1;
+  if (targets.every((target) => target.kind === "view")) {
+    return several ? "Deletes the views." : "Deletes the view.";
+  }
+  if (targets.some((target) => target.kind === "view")) {
+    return "Deletes the tables with all their rows, and the views.";
+  }
+  return several
+    ? "Deletes the tables themselves and all their rows."
+    : "Deletes the table itself and all its rows.";
+}
+
 export function StructureToolbar({
   targets,
   readOnly,
@@ -49,6 +62,11 @@ export function StructureToolbar({
         )}
         <TooltipIconButton
           label={some ? `Truncate ${name}` : "Truncate"}
+          description={
+            targets.length > 1
+              ? "Deletes all rows but keeps the tables."
+              : "Deletes all rows but keeps the table."
+          }
           size="xs"
           disabled={!some || targets.some((target) => !target.canTruncate)}
           onClick={onTruncate}
@@ -58,6 +76,7 @@ export function StructureToolbar({
         </TooltipIconButton>
         <TooltipIconButton
           label={some ? `Drop ${name}` : "Drop"}
+          description={dropDescription(targets)}
           size="xs"
           disabled={!some || targets.some((target) => !target.canDrop)}
           onClick={onDrop}

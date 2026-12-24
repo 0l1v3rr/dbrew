@@ -1,8 +1,8 @@
 import {
   FileCodeIcon,
+  NetworkIcon,
   PanelLeftOpenIcon,
   TableIcon,
-  TablePropertiesIcon,
   WorkflowIcon,
 } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
@@ -59,7 +59,7 @@ const tabIcons = {
   table: TableIcon,
   query: FileCodeIcon,
   diagram: WorkflowIcon,
-  structure: TablePropertiesIcon,
+  structure: NetworkIcon,
 };
 
 export type MainPanelProps = {

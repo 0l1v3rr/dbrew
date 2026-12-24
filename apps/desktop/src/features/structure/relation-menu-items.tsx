@@ -1,11 +1,4 @@
-import {
-  CopyIcon,
-  EraserIcon,
-  EyeIcon,
-  FileCodeIcon,
-  TablePropertiesIcon,
-  Trash2Icon,
-} from "lucide-react";
+import { CopyIcon, EraserIcon, EyeIcon, FileCodeIcon, NetworkIcon, Trash2Icon } from "lucide-react";
 import {
   ContextMenuGroup,
   ContextMenuItem,
@@ -41,7 +34,7 @@ export function RelationMenuItems({
             onOpenStructure(relation);
           }}
         >
-          <TablePropertiesIcon />
+          <NetworkIcon />
           Structure
         </ContextMenuItem>
         <ContextMenuItem

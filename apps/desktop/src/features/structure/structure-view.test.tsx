@@ -199,6 +199,20 @@ describe("StructureView", () => {
     expect(screen.getByRole("button", { name: "Drop" })).toBeDisabled();
   });
 
+  it("says what Truncate and Drop do to the selected table", async () => {
+    renderView(list);
+    await row("orders");
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select orders" }));
+
+    expect(screen.getByRole("button", { name: "Truncate orders" })).toHaveAccessibleDescription(
+      "Deletes all rows but keeps the table.",
+    );
+    expect(screen.getByRole("button", { name: "Drop orders" })).toHaveAccessibleDescription(
+      "Deletes the table itself and all its rows.",
+    );
+  });
+
   it("does not truncate a selection that has a view in it", async () => {
     renderView(list);
     await row("orders");

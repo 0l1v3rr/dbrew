@@ -12,6 +12,7 @@ export type OptionSelectProps = {
   label: string;
   options: { label: string; value: string }[];
   value: string;
+  icon?: React.ReactNode;
   onValueChange: (value: string) => void;
   className?: string;
 };
@@ -20,6 +21,7 @@ export function OptionSelect({
   label,
   options,
   value,
+  icon,
   onValueChange,
   className,
 }: OptionSelectProps): React.JSX.Element {
@@ -34,6 +36,7 @@ export function OptionSelect({
       }}
     >
       <SelectTrigger size="sm" aria-label={label} className={cn("min-w-28", className)}>
+        {icon}
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

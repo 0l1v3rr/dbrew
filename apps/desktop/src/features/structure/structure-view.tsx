@@ -3,6 +3,7 @@ import {
   DatabaseIcon,
   EyeIcon,
   FileCodeIcon,
+  FolderIcon,
   SearchXIcon,
   Table2Icon,
 } from "lucide-react";
@@ -205,6 +206,7 @@ export function StructureView({
                 {divider}
                 <OptionSelect
                   label="Schema"
+                  icon={<FolderIcon className="text-muted-foreground" />}
                   className="min-w-0 gap-1 border-transparent px-1.5 text-xs shadow-none data-[size=sm]:h-6 dark:bg-transparent"
                   options={schemas.map((node) => ({ label: node.label, value: node.id }))}
                   value={current.id}

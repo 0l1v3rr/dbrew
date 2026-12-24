@@ -81,7 +81,7 @@ regardless of theme.
   Add every new shared component there with realistic database content, its states and edge cases.
 - Shared app components live in `src/components/`: `DataGrid`, `SqlEditor`, `SqlFilterInput` (one
   line of SQL for a condition, Enter applies), `OptionSelect` (a small select for a fixed list of
-  text options), `PrimaryKeyIcon` and `ForeignKeyIcon` (the key icons in their colors), `CodeViewer`,
+  text options, with an optional `icon`), `PrimaryKeyIcon` and `ForeignKeyIcon` (the key icons in their colors), `CodeViewer`,
   `SqlDiffViewer`, `TreeView`, `WorkspaceTabs`, `EnvironmentBadge`, `EngineIcon`, `Shortcut`,
   `PasswordInput`, `FormField` (label, control, then error or hint), `TextField` (a `FormField`
   with an `Input`), `SelectField` (a `FormField` with a `Select`), `SwitchField` (label and hint
@@ -92,7 +92,7 @@ regardless of theme.
   top row that drags the window and leaves room for the macOS window buttons), `ConnectionSummary`
   (engine logo, name with the environment badge right after it, host in mono, and a `status` dot before the host: green
   connected, red failed), `TooltipIconButton` (an icon button whose
-  one `label` is its tooltip and `aria-label`, with an optional shortcut), `ProductionBadge` (a red chip with a tooltip, in the bottom bar of a production connection), `ReadOnlyBadge` (the lock chip with the reason as its tooltip: a table that cannot be edited, a schema the user may not change),
+  one `label` is its tooltip and `aria-label`, with an optional shortcut and a `description` line that says what the action does, for example Truncate and Drop), `ProductionBadge` (a red chip with a tooltip, in the bottom bar of a production connection), `ReadOnlyBadge` (the lock chip with the reason as its tooltip: a table that cannot be edited, a schema the user may not change),
   `RowActionsMenu` (the three dots that show on hover of a row in a `group/row`, with the same items
   as its right-click menu: projects, connections, tree rows), `StatusBar` (the footer of a table or query view; `h-7`, the table view makes it `h-9` for its
   buttons), `OptionalContextMenu` (wraps a trigger in
@@ -193,7 +193,7 @@ regardless of theme.
   where the engine has it, and the name to type; the action stays off until the SQL is there.
 - **Tabs:** a table tab has the table icon, a query tab the file-code icon and the title
   "Query N", a diagram tab the workflow icon and the title "<Connection> Diagram", a structure
-  tab the table-properties icon and the title "<Connection> Structure". The plus next
+  tab the network icon and the title "<Connection> Structure". The plus next
   to the tabs opens a query on the connection in the header.
 - **Grid selection:** the row number column shows a checkbox on hover and when selected; a
   selected row or column is tinted with `primary`. Grid text follows Settings > Font Size.

@@ -2,8 +2,8 @@ import {
   CopyIcon,
   EyeIcon,
   FileCodeIcon,
+  NetworkIcon,
   RefreshCwIcon,
-  TablePropertiesIcon,
   Trash2Icon,
 } from "lucide-react";
 import { Shortcut } from "@/components/shortcut.tsx";
@@ -58,7 +58,7 @@ export function SchemaNodeMenu({
         )}
         {(hasRows || isSchema) && (
           <ContextMenuItem onClick={() => onViewStructure?.(node)}>
-            <TablePropertiesIcon />
+            <NetworkIcon />
             Structure
           </ContextMenuItem>
         )}
