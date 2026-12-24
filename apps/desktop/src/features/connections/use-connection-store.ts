@@ -129,6 +129,42 @@ export function useConnectionStore(): ConnectionStore {
     };
   }, [open]);
 
+  useEffect(() => {
+    let active = true;
+    let stop: (() => void) | undefined;
+
+    function reload(): void {
+      // After the edits that are still being saved, or the list would bring back old values.
+      queue.current = queue.current
+        .then(api.loadProjects)
+        .then((next) => {
+          if (active) {
+            setProjects(next);
+            setLayout((current) => ({
+              ...Object.fromEntries(next.map((project) => [project.id, []])),
+              ...current,
+            }));
+          }
+        })
+        .catch(() => undefined);
+    }
+
+    api.onProjectsChanged(reload).then(
+      (unlisten) => {
+        if (active) {
+          stop = unlisten;
+        } else {
+          unlisten();
+        }
+      },
+      () => undefined,
+    );
+    return () => {
+      active = false;
+      stop?.();
+    };
+  }, []);
+
   function persist(task: () => Promise<void>, failure: string): void {
     queue.current = queue.current.then(task).catch((error: unknown) => {
       toast.add({ title: failure, description: errorMessage(error), type: "error" });

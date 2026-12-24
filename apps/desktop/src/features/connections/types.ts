@@ -7,6 +7,7 @@ import type {
   Environment,
   Field,
   HostKey,
+  McpFieldChange_Serialize,
   Project_Serialize,
 } from "@/bindings.gen.ts";
 import type { TreeNode } from "@/components/tree-view/flatten-tree.ts";
@@ -62,9 +63,19 @@ export type NewConnectionRequest = {
   projectId?: string;
 };
 
-export type ConnectionDialogRequest =
+/** What an AI client filled in. The form starts from it instead of the saved or default values. */
+export type ConnectionProposal = {
+  id: number;
+  client: string | null;
+  connection: Connection;
+  projectId: string | null;
+  changes: McpFieldChange_Serialize[];
+};
+
+export type ConnectionDialogRequest = { proposal?: ConnectionProposal } & (
   | ({ kind: "new" } & NewConnectionRequest)
-  | { kind: "edit"; connection: Connection; projectId: string | null };
+  | { kind: "edit"; connection: Connection; projectId: string | null }
+);
 
 export function connectionName(connection: Connection): string {
   return connection.name ?? connection.database;

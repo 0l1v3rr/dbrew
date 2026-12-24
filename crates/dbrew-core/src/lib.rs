@@ -1,6 +1,7 @@
 pub mod connection;
 pub mod engine;
 pub mod favicon;
+pub mod icon_file;
 pub mod mcp;
 pub mod project;
 pub mod query;
@@ -18,8 +19,10 @@ pub use engine::{
     UnknownEngine,
 };
 pub use favicon::{FaviconError, fetch_favicon};
+pub use icon_file::{IconFileError, read_icon_file};
 pub use mcp::{
-    AiAccess, McpApproval, McpCall, McpLogEntry, McpSettings, McpStatus, UnknownAiAccess,
+    AiAccess, McpApproval, McpCall, McpConnectionDraft, McpFieldChange, McpLogEntry, McpSettings,
+    McpStatus, UnknownAiAccess,
 };
 pub use project::{ConnectionGroup, EmptyProjectName, Project, project_name};
 pub use query::{QueryColumn, QueryResult};

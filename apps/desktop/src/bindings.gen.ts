@@ -51,6 +51,9 @@ export const commands = {
 	clearMcpLog: (options?: InvokeOptions) => __TAURI_INVOKE<null>("clear_mcp_log", undefined, options),
 	listMcpApprovals: (options?: InvokeOptions) => __TAURI_INVOKE<McpApproval_Serialize[]>("list_mcp_approvals", undefined, options),
 	answerMcpApproval: (id: number, approved: boolean, options?: InvokeOptions) => __TAURI_INVOKE<void>("answer_mcp_approval", { id, approved }, options),
+	listMcpConnectionDrafts: (options?: InvokeOptions) => __TAURI_INVOKE<McpConnectionDraft_Serialize[]>("list_mcp_connection_drafts", undefined, options),
+	/** `saved` is the id of the connection the user saved, or `None` when they closed the form. */
+	answerMcpConnectionDraft: (id: number, saved: string | null, options?: InvokeOptions) => __TAURI_INVOKE<void>("answer_mcp_connection_draft", { id, saved }, options),
 	getDiagnostics: (options?: InvokeOptions) => __TAURI_INVOKE<Diagnostics>("get_diagnostics", undefined, options),
 	/** Writes a file the UI made (an exported image) to the path the user picked in the save dialog. */
 	saveFile: (path: string, contents: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("save_file", { path, contents }, options),
@@ -59,6 +62,7 @@ export const commands = {
 /** Events */
 export const events = {
 	mcpApprovalsChanged: makeEvent<McpApprovalsChanged, McpApprovalsChanged>("mcp-approvals-changed"),
+	projectsChanged: makeEvent<ProjectsChanged, ProjectsChanged>("projects-changed"),
 };
 
 /** Built-in Tauri events */
@@ -363,8 +367,50 @@ export type McpApproval_Serialize = {
 	sql: string,
 };
 
-/**  The changes that wait for approval are no longer the ones the UI knows: it asks for the list. */
+/**
+ *  What waits for the user (changes to approve, connections to save) is no longer what the UI
+ *  knows: it asks for the lists.
+ */
 export type McpApprovalsChanged = null;
+
+/**  A connection an AI client filled in: the app shows it in the form, and the user saves it. */
+export type McpConnectionDraft = McpConnectionDraft_Serialize | McpConnectionDraft_Deserialize;
+
+/**  A connection an AI client filled in: the app shows it in the form, and the user saves it. */
+export type McpConnectionDraft_Deserialize = {
+	id: number,
+	client?: string | null,
+	/**  The saved connection this changes, or `None` for a new one. */
+	connectionId?: string | null,
+	connection: ConnectionInput_Deserialize,
+	/**  What differs from the saved connection. Empty for a new one. */
+	changes: McpFieldChange_Deserialize[],
+};
+
+/**  A connection an AI client filled in: the app shows it in the form, and the user saves it. */
+export type McpConnectionDraft_Serialize = {
+	id: number,
+	client: string | null,
+	/**  The saved connection this changes, or `None` for a new one. */
+	connectionId: string | null,
+	connection: ConnectionInput_Serialize,
+	/**  What differs from the saved connection. Empty for a new one. */
+	changes: McpFieldChange_Serialize[],
+};
+
+export type McpFieldChange = McpFieldChange_Serialize | McpFieldChange_Deserialize;
+
+export type McpFieldChange_Deserialize = {
+	label: string,
+	before?: string | null,
+	after?: string | null,
+};
+
+export type McpFieldChange_Serialize = {
+	label: string,
+	before: string | null,
+	after: string | null,
+};
 
 export type McpLogEntry = McpLogEntry_Serialize | McpLogEntry_Deserialize;
 
@@ -502,6 +548,9 @@ export type Project_Serialize = {
 	url: string | null,
 	icon: string | null,
 };
+
+/**  An AI client created or changed a project: the UI loads them again. */
+export type ProjectsChanged = null;
 
 export type QueryColumn = {
 	name: string,

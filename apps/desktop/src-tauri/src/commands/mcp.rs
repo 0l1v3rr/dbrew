@@ -1,4 +1,4 @@
-use dbrew_core::{McpApproval, McpLogEntry, McpSettings, McpStatus};
+use dbrew_core::{McpApproval, McpConnectionDraft, McpLogEntry, McpSettings, McpStatus};
 use dbrew_mcp::McpService;
 use dbrew_store::Store;
 use serde::{Deserialize, Serialize};
@@ -10,9 +10,14 @@ use crate::commands::error::CommandError;
 
 const LOG_ROWS: u32 = 200;
 
-/// The changes that wait for approval are no longer the ones the UI knows: it asks for the list.
+/// What waits for the user (changes to approve, connections to save) is no longer what the UI
+/// knows: it asks for the lists.
 #[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
 pub struct McpApprovalsChanged;
+
+/// An AI client created or changed a project: the UI loads them again.
+#[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
+pub struct ProjectsChanged;
 
 #[tauri::command]
 pub async fn get_mcp_status(mcp: State<'_, McpService>) -> Result<McpStatus, CommandError> {
@@ -56,4 +61,15 @@ pub fn list_mcp_approvals(mcp: State<'_, McpService>) -> Vec<McpApproval> {
 #[tauri::command]
 pub fn answer_mcp_approval(mcp: State<'_, McpService>, id: u32, approved: bool) {
     mcp.approvals().answer(id, approved);
+}
+
+#[tauri::command]
+pub fn list_mcp_connection_drafts(mcp: State<'_, McpService>) -> Vec<McpConnectionDraft> {
+    mcp.approvals().drafts()
+}
+
+/// `saved` is the id of the connection the user saved, or `None` when they closed the form.
+#[tauri::command]
+pub fn answer_mcp_connection_draft(mcp: State<'_, McpService>, id: u32, saved: Option<String>) {
+    mcp.approvals().answer_draft(id, saved);
 }

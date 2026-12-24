@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { EngineInfo } from "@/bindings.gen.ts";
 import { Toaster } from "@/components/ui/toast.tsx";
 import { engines } from "@/engines.gen.ts";
+import type { ConnectionInput } from "@/features/connections/api.ts";
 import { toConnection } from "@/features/connections/to-connection.ts";
 import type { ConnectionDialogRequest } from "@/features/connections/types.ts";
 import { ConnectionDialog } from "@/features/connection-dialog/connection-dialog.tsx";
@@ -30,6 +31,20 @@ const warehouse: EngineInfo = {
 };
 
 const projects = [{ id: "shop", name: "Shop", url: null, icon: null }];
+
+const shop: ConnectionInput = {
+  projectId: null,
+  name: "Shop",
+  engine: "postgres",
+  environment: null,
+  aiAccess: "read",
+  config: {
+    endpoint: { kind: "server", host: "db.shop.internal", port: 5432, ssh: null },
+    authMethod: "password",
+    values: { database: "shop", user: "app" },
+    savedSecrets: ["password"],
+  },
+};
 
 const passed = { status: "passed", test: { server: "PostgreSQL 18.1", elapsedMs: 12 } };
 
@@ -237,6 +252,60 @@ describe("ConnectionDialog", () => {
     expect(screen.getByRole("heading", { name: "Edit Shop" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
     expect(screen.getByText("Leave empty to keep the saved one.")).toBeInTheDocument();
+  });
+
+  it("starts from what an AI client filled in", async () => {
+    const onSave = vi.fn(() => Promise.resolve());
+    renderDialog(
+      {
+        kind: "new",
+        engine: "postgres",
+        proposal: {
+          id: 1,
+          client: "claude-code",
+          connection: toConnection({ ...shop, id: "" }),
+          projectId: "shop",
+          changes: [],
+        },
+      },
+      onSave,
+    );
+    type("Password", "hunter2");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(screen.getByText("claude-code filled in this connection")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledWith({ ...shop, projectId: "shop" }, { password: "hunter2" });
+    });
+  });
+
+  it("shows what an AI client wants to change and saves it", async () => {
+    const onSave = vi.fn(() => Promise.resolve());
+    const changed: ConnectionInput = { ...shop, name: "Shop Dev" };
+    renderDialog(
+      {
+        kind: "edit",
+        connection: toConnection({ ...shop, id: "c1" }),
+        projectId: null,
+        proposal: {
+          id: 1,
+          client: null,
+          connection: toConnection({ ...changed, id: "c1" }),
+          projectId: null,
+          changes: [{ label: "Name", before: "Shop", after: "Shop Dev" }],
+        },
+      },
+      onSave,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(screen.getByRole("heading", { name: "Edit Shop" })).toBeInTheDocument();
+    expect(screen.getByRole("listitem")).toHaveTextContent("Name: Shop Shop Dev");
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledWith(changed, {});
+    });
   });
 
   it("reports the server after a successful connection test", async () => {

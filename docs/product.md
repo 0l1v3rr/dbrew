@@ -115,13 +115,14 @@ use AI coding tools such as Claude Code.
 - Tools: list the connections, describe a schema (columns, types, primary and foreign keys), run
   a read-only query, run a change. So "take product 1234 from Shop Production and create it in my
   local database" is one prompt: a query on one connection, an insert on the other.
+- Tools for the workspace (D-048): list, create and update projects, with an icon, and create and
+  update connections, in a project or not. A connection opens in the connection form, filled in:
+  the user checks it, types the password and saves.
 - Per-connection AI access (none, schema only, read, read and write), read by default. The
   database itself refuses a write in a read-only query. A change on a production connection waits
   until the user allows it in DBrew, with the SQL on screen.
 - Passwords and keys never pass through the AI. Every call is logged and visible in Settings >
   MCP.
-- Planned: one-prompt connections. The AI creates a connection draft and DBrew asks for the
-  password in its own window.
 
 ### Themes and Brand
 

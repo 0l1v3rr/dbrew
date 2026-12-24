@@ -116,7 +116,7 @@ pub struct Connection {
     pub config: ConnectionConfig,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ConnectionInput {
     pub project_id: Option<String>,
@@ -271,9 +271,8 @@ impl ConnectionConfig {
         }
     }
 
-    /// The secret fields the user chose not to save, of the engine and of the SSH tunnel: they
-    /// are asked for on every connect.
-    pub fn unsaved_secrets(&self, engine: Engine) -> Vec<Field> {
+    /// Every secret field this connection has, of the engine and of the SSH tunnel.
+    pub fn secret_fields(&self, engine: Engine) -> Vec<Field> {
         let spec = engine.spec();
         let method = self
             .auth_method
@@ -284,11 +283,16 @@ impl ConnectionConfig {
             .iter()
             .chain(method.into_iter().flat_map(|method| method.fields))
             .chain(&ssh)
-            .filter(|field| {
-                field.kind == FieldKind::Secret && !self.saved_secrets.contains(field.key)
-            })
+            .filter(|field| field.kind == FieldKind::Secret)
             .copied()
             .collect()
+    }
+
+    /// The secret fields the user chose not to save: they are asked for on every connect.
+    pub fn unsaved_secrets(&self, engine: Engine) -> Vec<Field> {
+        let mut fields = self.secret_fields(engine);
+        fields.retain(|field| !self.saved_secrets.contains(field.key));
+        fields
     }
 }
 

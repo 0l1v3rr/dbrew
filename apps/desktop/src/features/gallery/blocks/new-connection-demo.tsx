@@ -1,4 +1,4 @@
-import { PencilIcon, PlusIcon } from "lucide-react";
+import { PencilIcon, PlusIcon, SparklesIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button.tsx";
 import { toast } from "@/components/ui/toast.tsx";
@@ -31,6 +31,31 @@ export function NewConnectionDemo(): React.JSX.Element {
         >
           <PencilIcon data-icon="inline-start" className="text-muted-foreground" />
           Edit Connection
+        </Button>
+      )}
+      {shopProduction && (
+        <Button
+          variant="outline"
+          onClick={() => {
+            setRequest({
+              kind: "edit",
+              connection: shopProduction,
+              projectId: "shop",
+              proposal: {
+                id: 1,
+                client: "claude-code",
+                connection: { ...shopProduction, name: "Shop Live" },
+                projectId: null,
+                changes: [
+                  { label: "Name", before: shopProduction.name ?? null, after: "Shop Live" },
+                  { label: "Project", before: "Shop", after: null },
+                ],
+              },
+            });
+          }}
+        >
+          <SparklesIcon data-icon="inline-start" className="text-muted-foreground" />
+          Edit by an AI Client
         </Button>
       )}
       <ConnectionDialog

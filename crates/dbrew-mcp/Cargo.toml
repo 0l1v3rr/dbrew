@@ -33,6 +33,7 @@ rmcp = { version = "3.16", default-features = false, features = [
   "reqwest-tls-no-provider",
   "transport-streamable-http-client-reqwest",
 ] }
+tempfile = "3"
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 
 [lints]

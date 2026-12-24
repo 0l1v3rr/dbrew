@@ -1,3 +1,4 @@
+import { emit } from "@tauri-apps/api/event";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ConnectionInput } from "@/features/connections/api.ts";
@@ -73,6 +74,21 @@ describe("useConnectionStore", () => {
 
     expect(result.current.layout.shop).toBeUndefined();
     expect(result.current.layout[UNGROUPED]).toEqual(ungrouped);
+  });
+
+  it("shows a project an AI client created", async () => {
+    const created = { id: "blog", name: "Blog", url: null, icon: null };
+    const projects = [{ id: "shop", name: "Shop", url: null, icon: null }];
+    mockStore({ list_projects: () => projects });
+    const result = await renderStore();
+    projects.push(created);
+
+    await act(() => emit("projects-changed"));
+
+    await waitFor(() => {
+      expect(result.current.projects).toContainEqual(created);
+    });
+    expect(result.current.layout).toMatchObject({ shop: ["c1"], blog: [] });
   });
 
   it("moves a connection to the end of another project", async () => {

@@ -6,7 +6,7 @@ use dbrew_drivers::Sessions;
 use dbrew_store::{Store, StoreError};
 use tokio::sync::Mutex;
 
-use crate::approvals::{APPROVAL_TIMEOUT, Approvals};
+use crate::approvals::{APPROVAL_TIMEOUT, Approvals, McpEvent};
 use crate::server::{ServerHandle, serve};
 use crate::tools::Mcp;
 
@@ -30,15 +30,15 @@ pub struct McpService {
 
 impl McpService {
     /// `name` and `default_port` differ between the installed app and a dev build, so both can
-    /// run side by side. `approvals_changed` is `Approvals::new`'s callback.
+    /// run side by side. `notify` tells the app what it has to show.
     pub fn new(
         store: Store,
         app_sessions: Sessions,
         name: &'static str,
         default_port: u16,
-        approvals_changed: impl Fn(bool) + Send + Sync + 'static,
+        notify: impl Fn(McpEvent) + Send + Sync + 'static,
     ) -> Self {
-        let approvals = Arc::new(Approvals::new(APPROVAL_TIMEOUT, approvals_changed));
+        let approvals = Arc::new(Approvals::new(APPROVAL_TIMEOUT, notify));
         let mcp = Mcp::new(store.clone(), app_sessions, approvals.clone());
         Self {
             name,

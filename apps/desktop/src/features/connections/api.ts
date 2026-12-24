@@ -2,6 +2,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import {
   type AiAccess,
   commands,
+  events,
   type ConnectionSecrets,
   type ConnectionInput_Deserialize,
   type Field,
@@ -55,6 +56,18 @@ export async function loadWorkspace(): Promise<Workspace> {
     (layout[connection.projectId ?? UNGROUPED] ??= []).push(connection.id);
   }
   return { projects, connections: stored.map(toConnection), layout };
+}
+
+export async function loadProjects(): Promise<Project[]> {
+  return isTauri() ? commands.listProjects() : demoProjects;
+}
+
+export async function onProjectsChanged(listener: () => void): Promise<() => void> {
+  if (!isTauri()) {
+    return () => undefined;
+  }
+
+  return events.projectsChanged.listen(listener);
 }
 
 export async function createProject(name: string): Promise<Project> {

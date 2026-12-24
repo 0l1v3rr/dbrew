@@ -504,6 +504,30 @@ connections on 2026-12-21. D-035, D-036 and D-039 apply; where SQLite differs:
   with `query_only` on: that also stops `ATTACH` from creating a file and `VACUUM INTO` from
   writing a copy (it may leave an empty file behind).
 
+**D-048: An AI client sets up projects and connections, the user saves the connections (extends
+D-041, refines D-027).** Approved by Oliver on 2026-12-24.
+
+- **Projects** are created and changed at once: they hold nothing sensitive, and the sidebar shows
+  them immediately. `create_project` refuses a name another project has (letter case ignored) and
+  answers with the id of that project; `list_projects` is there to look first.
+- **Icons.** `icon` is the full path of an image file on this machine, `website` or `none`. A site
+  is contacted only when the client passes `website`, the counterpart of the From Website button.
+  An icon that cannot be loaded fails the call, so no half-made project is left. The image itself
+  never goes back to the client.
+- **Connections** are never saved by the tool. `create_connection` and `update_connection` check
+  the values, then open the connection form filled in, and the user saves or closes it. For an
+  edit the form lists every changed field with its old and new value, because a new host would get
+  the saved password.
+- **Not for the AI:** there is no field for a password, and one passed as a setting is refused.
+  Its own access and the engine cannot be set; the form shows AI Access (read by default) and the
+  user decides.
+- **Clearing a field** is the word `none`, not `null`: some clients send `null` for everything they
+  leave out.
+- **Waiting.** The tool waits 5 minutes, in a task of its own, because some clients stop a call
+  after a minute. A form that is open stays open and can still be saved. A form of the user's own
+  comes first; drafts wait their turn.
+- **No delete tools.** Deleting stays in the app.
+
 ## Proposed
 
 **D-P06: Frontend state.** TanStack Query for anything loaded through IPC, Zustand only if shared

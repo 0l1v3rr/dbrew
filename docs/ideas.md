@@ -4,8 +4,6 @@ The inbox. Anyone can add a line. When an idea gets planned, move it to the road
 
 Format: `- **Name:** one sentence. (date, who)`
 
-- **One-prompt connections:** the AI creates a connection draft through MCP and DBrew opens a
-  native card for the password, so secrets never pass through the AI. (2026-12-15, Oliver)
 - **MCP extras:** a stdio bridge so a client can start DBrew itself, a `copy_rows` tool that
   moves rows between two connections without sending them through the AI, row estimates in
   `describe_schema`, connections named by "Project / Name" instead of an id, a setup snippet for

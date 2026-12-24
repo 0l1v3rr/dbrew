@@ -33,7 +33,8 @@ Rough order, not dates. Each milestone should end with a usable app.
 - Done for PostgreSQL: the MCP server inside the app with `list_connections`, `describe_schema`,
   `query` and `execute`, per-connection AI access, approval of changes on production, the
   activity log and Settings > MCP (D-041).
-- Next: one-prompt connections, live updates of the activity list.
+- Done: projects and connections through MCP, saved by the user in the form (D-048).
+- Next: live updates of the activity list.
 
 ## 0.5: Edit
 

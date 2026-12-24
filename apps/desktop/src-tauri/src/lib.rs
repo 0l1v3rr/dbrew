@@ -1,14 +1,14 @@
 use std::sync::Arc;
 
 use dbrew_drivers::Sessions;
-use dbrew_mcp::McpService;
+use dbrew_mcp::{McpEvent, McpService};
 use dbrew_store::{Keychain, Store};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
 use tauri_specta::Event;
 
 use crate::commands::diagnostics::LOG_FILE;
-use crate::commands::mcp::McpApprovalsChanged;
+use crate::commands::mcp::{McpApprovalsChanged, ProjectsChanged};
 
 mod bindings;
 mod commands;
@@ -23,13 +23,20 @@ const fn mcp_flavor() -> (&'static str, u16) {
     }
 }
 
-/// Tells the UI, and brings the window to the front for a change that starts to wait.
-fn approvals_changed(app: &AppHandle, added: bool) {
-    let _ = McpApprovalsChanged.emit(app);
-    if added && let Some(window) = app.get_webview_window("main") {
-        let _ = window.unminimize();
-        let _ = window.show();
-        let _ = window.set_focus();
+/// Tells the UI, and brings the window to the front when something starts to wait for the user.
+fn on_mcp_event(app: &AppHandle, event: McpEvent) {
+    match event {
+        McpEvent::ProjectsChanged => {
+            let _ = ProjectsChanged.emit(app);
+        }
+        McpEvent::WaitingChanged { added } => {
+            let _ = McpApprovalsChanged.emit(app);
+            if added && let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }
     }
 }
 
@@ -93,8 +100,8 @@ pub fn run() {
             let sessions = Sessions::default();
             let (name, port) = mcp_flavor();
             let handle = app.handle().clone();
-            let mcp = McpService::new(store.clone(), sessions.clone(), name, port, move |added| {
-                approvals_changed(&handle, added);
+            let mcp = McpService::new(store.clone(), sessions.clone(), name, port, move |event| {
+                on_mcp_event(&handle, event);
             });
             // A server that cannot start (a taken port) does not stop the app: its status says why.
             tauri::async_runtime::block_on(mcp.apply())?;

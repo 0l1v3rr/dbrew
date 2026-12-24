@@ -5,12 +5,13 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use dbrew_core::{
-    AiAccess, Connection, ConnectionConfig, ConnectionSecrets, Endpoint, Engine, Environment,
-    McpCall, QueryResult,
+    AiAccess, Connection, ConnectionConfig, ConnectionInput, ConnectionSecrets, Endpoint, Engine,
+    Environment, FaviconError, IconFileError, InvalidConnection, McpCall, McpFieldChange, Project,
+    QueryResult,
 };
 use dbrew_drivers::{Driver, DriverError, Sessions};
 use dbrew_store::{Store, StoreError};
-use serde_json::json;
+use serde_json::{Value, json};
 use tokio::sync::Mutex;
 
 use crate::result_text::{DEFAULT_ROWS, MAX_ROWS, result_text};
@@ -44,8 +45,32 @@ pub enum McpError {
     HostKeyNeeded(String),
     #[error("no answer after {} seconds, so the statement was stopped", QUERY_TIMEOUT.as_secs())]
     Timeout,
-    #[error("the statement did not finish")]
+    #[error("the call did not finish")]
     Interrupted,
+    #[error("there is no project with the id {0:?}: call list_projects for the ids")]
+    UnknownProject(String),
+    #[error(
+        "there is already a project named {name:?} with the id {id:?}: use that one, or pick another name"
+    )]
+    ProjectExists { name: String, id: String },
+    #[error("the project has no website to take the icon from: pass `website` too")]
+    NoWebsite,
+    #[error("DBrew has no engine {0:?}")]
+    UnknownEngine(String),
+    #[error("nothing to change: the connection already has these settings")]
+    NothingToChange,
+    #[error("the user closed the form without saving, so nothing was changed")]
+    NotSaved,
+    #[error(
+        "the user has not saved the connection yet, and the form may still be open in DBrew: ask them, and check list_connections before you try again"
+    )]
+    NotSavedYet,
+    #[error(transparent)]
+    Favicon(#[from] FaviconError),
+    #[error(transparent)]
+    IconFile(#[from] IconFileError),
+    #[error(transparent)]
+    InvalidConnection(#[from] InvalidConnection),
     #[error(transparent)]
     Store(#[from] StoreError),
     #[error(transparent)]
@@ -61,10 +86,32 @@ pub struct ApprovalRequest {
     pub sql: String,
 }
 
-/// Asks the user, in the app, whether a change may run.
+/// A connection an AI client filled in, for the user to complete and save.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DraftRequest {
+    pub client: Option<String>,
+    /// The saved connection this changes, or `None` for a new one.
+    pub connection_id: Option<String>,
+    pub connection: ConnectionInput,
+    pub changes: Vec<McpFieldChange>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DraftAnswer {
+    /// Saved, with this id.
+    Saved(String),
+    Closed,
+    NoAnswer,
+}
+
+/// The app around the tools, with the user in front of it.
 #[async_trait]
-pub trait Approver: Send + Sync {
+pub trait AppUi: Send + Sync {
+    /// Asks whether a change may run.
     async fn approve(&self, request: ApprovalRequest) -> bool;
+    /// Opens the connection form with the draft and waits for what the user does with it.
+    async fn save_connection(&self, request: DraftRequest) -> DraftAnswer;
+    fn projects_changed(&self);
 }
 
 struct Opened {
@@ -105,12 +152,12 @@ impl Request {
 }
 
 /// What a tool gives back: the text for the AI client and a short line for the activity log.
-struct Done {
-    text: String,
-    summary: String,
+pub(crate) struct Done {
+    pub(crate) text: String,
+    pub(crate) summary: String,
 }
 
-fn count(number: usize, one: &str, many: &str) -> String {
+pub(crate) fn count(number: usize, one: &str, many: &str) -> String {
     format!("{number} {}", if number == 1 { one } else { many })
 }
 
@@ -125,12 +172,33 @@ fn allow(connection: &Connection, needed: AiAccess) -> Result<(), McpError> {
     })
 }
 
+pub(crate) fn connection_json(connection: &Connection, projects: &[Project]) -> Value {
+    let project = projects
+        .iter()
+        .find(|project| Some(&project.id) == connection.project_id.as_ref())
+        .map(|project| project.name.as_str());
+    let place = match &connection.config.endpoint {
+        Endpoint::Server(server) => format!("{}:{}", server.host, server.port),
+        Endpoint::File(file) => file.path.clone(),
+    };
+    json!({
+        "id": connection.id,
+        "name": connection.label(),
+        "project": project,
+        "engine": connection.engine.spec().label,
+        "environment": connection.environment.map(Environment::as_str),
+        "access": connection.ai_access.as_str(),
+        "address": place,
+        "database": connection.config.text("database"),
+    })
+}
+
 /// The tools of the MCP server, without the protocol around them. A clone shares everything.
 #[derive(Clone)]
 pub struct Mcp {
     store: Store,
     app_sessions: Sessions,
-    approver: Arc<dyn Approver>,
+    ui: Arc<dyn AppUi>,
     opened: Arc<Mutex<HashMap<String, Opened>>>,
     runs: Arc<AtomicU64>,
 }
@@ -138,11 +206,11 @@ pub struct Mcp {
 impl Mcp {
     /// `app_sessions` are the connections open in the app: a tool uses one of those when there
     /// is one, and otherwise opens the connection itself.
-    pub fn new(store: Store, app_sessions: Sessions, approver: Arc<dyn Approver>) -> Self {
+    pub fn new(store: Store, app_sessions: Sessions, ui: Arc<dyn AppUi>) -> Self {
         Self {
             store,
             app_sessions,
-            approver,
+            ui,
             opened: Arc::default(),
             runs: Arc::default(),
         }
@@ -150,6 +218,10 @@ impl Mcp {
 
     pub(crate) const fn store(&self) -> &Store {
         &self.store
+    }
+
+    pub(crate) fn ui(&self) -> &dyn AppUi {
+        &*self.ui
     }
 
     /// Closes what the server opened for this connection, for one that was deleted.
@@ -206,31 +278,22 @@ impl Mcp {
         let connections = self.store.list_connections().await?;
         let listed: Vec<_> = connections
             .iter()
-            .map(|connection| {
-                let project = projects
-                    .iter()
-                    .find(|project| Some(&project.id) == connection.project_id.as_ref())
-                    .map(|project| project.name.as_str());
-                let place = match &connection.config.endpoint {
-                    Endpoint::Server(server) => format!("{}:{}", server.host, server.port),
-                    Endpoint::File(file) => file.path.clone(),
-                };
-                json!({
-                    "id": connection.id,
-                    "name": connection.label(),
-                    "project": project,
-                    "engine": connection.engine.spec().label,
-                    "environment": connection.environment.map(Environment::as_str),
-                    "access": connection.ai_access.as_str(),
-                    "address": place,
-                    "database": connection.config.text("database"),
-                })
-            })
+            .map(|connection| connection_json(connection, &projects))
             .collect();
         Ok(Done {
             summary: count(listed.len(), "connection", "connections"),
-            text: serde_json::Value::Array(listed).to_string(),
+            text: Value::Array(listed).to_string(),
         })
+    }
+
+    pub(crate) async fn connection(&self, id: &str) -> Result<Connection, McpError> {
+        self.store
+            .connection(id)
+            .await
+            .map_err(|error| match error {
+                StoreError::ConnectionNotFound(id) => McpError::UnknownConnection(id),
+                other => other.into(),
+            })
     }
 
     /// Checks the access first, then asks for approval, and only then touches the database.
@@ -243,13 +306,9 @@ impl Mcp {
         let started = Instant::now();
         let tool = request.tool();
         let statement = request.statement();
-        let connection = match self.store.connection(connection_id).await {
+        let connection = match self.connection(connection_id).await {
             Ok(connection) => connection,
             Err(error) => {
-                let error = match error {
-                    StoreError::ConnectionNotFound(id) => McpError::UnknownConnection(id),
-                    other => other.into(),
-                };
                 return self
                     .record(client, tool, None, statement, started, Err(error))
                     .await;
@@ -307,7 +366,7 @@ impl Mcp {
                 client: client.map(str::to_owned),
                 sql: sql.clone(),
             };
-            if !self.approver.approve(request).await {
+            if !self.ui.approve(request).await {
                 return Err(McpError::NotApproved);
             }
         }
@@ -434,7 +493,7 @@ impl Mcp {
         }
     }
 
-    async fn record(
+    pub(crate) async fn record(
         &self,
         client: Option<&str>,
         tool: &'static str,
@@ -478,11 +537,17 @@ mod tests {
     }
 
     #[async_trait]
-    impl Approver for Answer {
+    impl AppUi for Answer {
         async fn approve(&self, request: ApprovalRequest) -> bool {
             self.asked.lock().await.push(request);
             self.approve
         }
+
+        async fn save_connection(&self, _request: DraftRequest) -> DraftAnswer {
+            DraftAnswer::NoAnswer
+        }
+
+        fn projects_changed(&self) {}
     }
 
     struct Setup {

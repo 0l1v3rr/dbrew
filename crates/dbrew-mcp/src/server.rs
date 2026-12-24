@@ -19,15 +19,19 @@ use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
+use crate::connection_draft::{ConnectionFields, engine_ids};
 use crate::tools::Mcp;
+use crate::workspace::ProjectFields;
 
 const INSTRUCTIONS: &str = "DBrew gives you the databases the user saved in the DBrew app. \
 Call list_connections first: every other tool takes a connection id from it, and its `access` \
 says what you may do there (none, schema, read or write). Call describe_schema before you write \
 SQL, and write the SQL in the dialect of the connection's engine. query runs one read-only \
 statement. execute changes data: it needs write access, and on a production connection the user \
-approves every call in DBrew, so say what you are about to change before you call it. Passwords \
-are never shown to you.";
+approves every call in DBrew, so say what you are about to change before you call it. To add a \
+connection, call create_connection: DBrew opens a filled-in form and the user saves it. Look in \
+list_connections and list_projects first, so nothing is added twice. Passwords are never shown \
+to you: never ask for one, the user types it in DBrew.";
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct DescribeSchemaParams {
@@ -54,6 +58,43 @@ struct ExecuteParams {
     connection: String,
     /// One statement or several. Several run as one transaction: all of them or none.
     sql: String,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct CreateProjectParams {
+    /// The name shown in the sidebar. No other project may have it.
+    name: String,
+    #[serde(flatten)]
+    fields: ProjectFields,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct UpdateProjectParams {
+    /// The project id from list_projects.
+    project: String,
+    /// The new name.
+    name: Option<String>,
+    #[serde(flatten)]
+    fields: ProjectFields,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct CreateConnectionParams {
+    #[schemars(extend("enum" = engine_ids()))]
+    engine: String,
+    #[serde(flatten)]
+    fields: ConnectionFields,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct UpdateConnectionParams {
+    /// The connection id from list_connections.
+    connection: String,
+    #[serde(flatten)]
+    fields: ConnectionFields,
+    /// Connect directly from now on, without the SSH tunnel.
+    #[serde(default)]
+    remove_ssh: bool,
 }
 
 #[derive(Clone)]
@@ -140,6 +181,95 @@ impl Handler {
     ) -> Result<String, String> {
         self.mcp
             .execute(client(&context).as_deref(), &params.connection, &params.sql)
+            .await
+            .map_err(|error| error.to_string())
+    }
+
+    #[tool(
+        description = "Lists the projects in DBrew: the folders that group connections. Call it before create_project.",
+        annotations(title = "List Projects", read_only_hint = true)
+    )]
+    async fn list_projects(&self, context: RequestContext<RoleServer>) -> Result<String, String> {
+        self.mcp
+            .list_projects(client(&context).as_deref())
+            .await
+            .map_err(|error| error.to_string())
+    }
+
+    #[tool(
+        description = "Creates a project, a folder for connections, with an optional icon. Give it an icon when the app has one.",
+        annotations(
+            title = "Create Project",
+            read_only_hint = false,
+            destructive_hint = false
+        )
+    )]
+    async fn create_project(
+        &self,
+        Parameters(params): Parameters<CreateProjectParams>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<String, String> {
+        self.mcp
+            .create_project(client(&context).as_deref(), &params.name, params.fields)
+            .await
+            .map_err(|error| error.to_string())
+    }
+
+    #[tool(
+        description = "Changes the name, website or icon of a project. What you leave out stays as it is. To move a connection into a project, call update_connection.",
+        annotations(title = "Update Project", read_only_hint = false)
+    )]
+    async fn update_project(
+        &self,
+        Parameters(params): Parameters<UpdateProjectParams>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<String, String> {
+        self.mcp
+            .update_project(
+                client(&context).as_deref(),
+                &params.project,
+                params.name,
+                params.fields,
+            )
+            .await
+            .map_err(|error| error.to_string())
+    }
+
+    #[tool(
+        description = "Adds a database connection. Opens the connection form in DBrew with your values, where the user checks them, types the password and saves. Waits up to 5 minutes for that and returns the saved connection: if your call times out, look in list_connections before you try again. The user also sets your access to it.",
+        annotations(
+            title = "Create Connection",
+            read_only_hint = false,
+            destructive_hint = false
+        )
+    )]
+    async fn create_connection(
+        &self,
+        Parameters(params): Parameters<CreateConnectionParams>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<String, String> {
+        self.mcp
+            .create_connection(client(&context).as_deref(), &params.engine, params.fields)
+            .await
+            .map_err(|error| error.to_string())
+    }
+
+    #[tool(
+        description = "Changes a saved connection, also to move it into or out of a project. What you leave out stays as it is. Opens the form in DBrew with your changes and waits up to 5 minutes for the user to save, like create_connection. Your access and the engine cannot be changed here.",
+        annotations(title = "Update Connection", read_only_hint = false)
+    )]
+    async fn update_connection(
+        &self,
+        Parameters(params): Parameters<UpdateConnectionParams>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<String, String> {
+        self.mcp
+            .update_connection(
+                client(&context).as_deref(),
+                &params.connection,
+                params.fields,
+                params.remove_ssh,
+            )
             .await
             .map_err(|error| error.to_string())
     }

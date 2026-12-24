@@ -50,10 +50,15 @@ pub fn builder() -> Builder<tauri::Wry> {
             commands::mcp::clear_mcp_log,
             commands::mcp::list_mcp_approvals,
             commands::mcp::answer_mcp_approval,
+            commands::mcp::list_mcp_connection_drafts,
+            commands::mcp::answer_mcp_connection_draft,
             commands::diagnostics::get_diagnostics,
             commands::files::save_file,
         ])
-        .events(collect_events![commands::mcp::McpApprovalsChanged])
+        .events(collect_events![
+            commands::mcp::McpApprovalsChanged,
+            commands::mcp::ProjectsChanged,
+        ])
 }
 
 pub fn export(builder: &Builder<tauri::Wry>) -> Result<(), Box<dyn std::error::Error>> {

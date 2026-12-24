@@ -1,5 +1,14 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "type": "added",
+      "text": "AI clients can set up connections through the MCP server. create_connection and update_connection open the connection form filled in: you check it, type the password and save. The form says which client filled it in and lists what an edit changes. The AI never sees the password and cannot set its own access."
+    },
+    {
+      "type": "added",
+      "text": "AI clients can list, create and update projects through the MCP server, with an icon from an image file or from the project's website. A second project with the same name is refused."
+    }
+  ],
   "releases": [
     {
       "version": "0.9.0",

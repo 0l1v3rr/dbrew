@@ -11,7 +11,7 @@ use dbrew_core::{
     FieldValue, ServerEndpoint,
 };
 use dbrew_drivers::Sessions;
-use dbrew_mcp::{ApprovalRequest, Approver, Mcp, ServerHandle, serve};
+use dbrew_mcp::{AppUi, ApprovalRequest, DraftAnswer, DraftRequest, Mcp, ServerHandle, serve};
 use dbrew_store::{MemorySecrets, Store};
 use rmcp::model::CallToolRequestParams;
 use rmcp::service::RunningService;
@@ -25,10 +25,16 @@ const INITIALIZE: &str = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","param
 struct Answer(bool);
 
 #[async_trait]
-impl Approver for Answer {
+impl AppUi for Answer {
     async fn approve(&self, _request: ApprovalRequest) -> bool {
         self.0
     }
+
+    async fn save_connection(&self, _request: DraftRequest) -> DraftAnswer {
+        DraftAnswer::Closed
+    }
+
+    fn projects_changed(&self) {}
 }
 
 struct Server {
@@ -192,7 +198,7 @@ async fn stops_listening_when_it_is_stopped() {
 }
 
 #[tokio::test]
-async fn offers_its_four_tools_to_a_client() {
+async fn offers_its_tools_to_a_client() {
     let server = Server::start(true).await;
     let client = server.client().await;
 
@@ -202,8 +208,77 @@ async fn offers_its_four_tools_to_a_client() {
     names.sort_unstable();
     assert_eq!(
         names,
-        ["describe_schema", "execute", "list_connections", "query"]
+        [
+            "create_connection",
+            "create_project",
+            "describe_schema",
+            "execute",
+            "list_connections",
+            "list_projects",
+            "query",
+            "update_connection",
+            "update_project",
+        ]
     );
+}
+
+#[tokio::test]
+async fn tells_a_client_the_engines_and_settings_but_takes_no_password() {
+    let server = Server::start(true).await;
+    let client = server.client().await;
+
+    let tools = client.list_all_tools().await.unwrap();
+
+    let tool = tools
+        .iter()
+        .find(|tool| tool.name == "create_connection")
+        .unwrap();
+    let fields = &tool.input_schema["properties"];
+    assert_eq!(
+        fields["engine"]["enum"],
+        json!(["postgres", "mysql", "mariadb", "sqlite"])
+    );
+    assert!(
+        fields["settings"]["description"]
+            .as_str()
+            .is_some_and(|text| text.contains("postgres: database, user;")),
+        "{fields}"
+    );
+    assert_eq!(fields.get("password"), None);
+}
+
+#[tokio::test]
+async fn a_client_creates_a_project_and_finds_it_again() {
+    let server = Server::start(true).await;
+    let client = server.client().await;
+
+    let (failed, created) = call(&client, "create_project", json!({ "name": "Webshop" })).await;
+
+    let (_, listed) = call(&client, "list_projects", json!({})).await;
+    let created: Value = serde_json::from_str(&created).unwrap();
+    let listed: Value = serde_json::from_str(&listed).unwrap();
+    assert_eq!((failed, listed), (false, json!([created])));
+}
+
+#[tokio::test]
+async fn a_client_hears_that_the_user_did_not_save_the_connection() {
+    let server = Server::start(true).await;
+    let client = server.client().await;
+
+    let (failed, text) = call(
+        &client,
+        "create_connection",
+        json!({
+            "engine": "postgres",
+            "host": "db.internal",
+            "port": 5432,
+            "settings": { "database": "shop", "user": "app" },
+            "ssh": { "host": "bastion.internal", "user": "deploy", "auth": "agent" }
+        }),
+    )
+    .await;
+
+    assert!(failed && text.contains("closed the form"), "{text}");
 }
 
 #[tokio::test]

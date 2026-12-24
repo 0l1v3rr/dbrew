@@ -34,6 +34,7 @@ import {
 import { ConnectionSettings } from "@/features/connection-dialog/connection-settings.tsx";
 import { EnginePicker } from "@/features/connection-dialog/engine-picker.tsx";
 import { EngineRequest } from "@/features/connection-dialog/engine-request.tsx";
+import { ProposalNotice } from "@/features/connection-dialog/proposal-notice.tsx";
 import { errorMessage } from "@/lib/error-message.ts";
 
 type Step = "engine" | "settings";
@@ -57,6 +58,14 @@ function initialDraft(
   request: ConnectionDialogRequest,
   engines: EngineInfo[],
 ): { engine: Engine; values: ConnectionDraft } | null {
+  const { proposal } = request;
+  if (proposal) {
+    const { connection, projectId } = proposal;
+    const proposed = engines.find((entry) => entry.id === connection.engine);
+    return proposed
+      ? { engine: proposed.id, values: draftFromConnection(proposed, connection, projectId) }
+      : null;
+  }
   const id = request.kind === "edit" ? request.connection.engine : request.engine;
   const engine = engines.find((entry) => entry.id === id);
   if (request.kind === "edit") {
@@ -212,6 +221,7 @@ export function ConnectionWizard({
           <XIcon />
         </DialogClose>
       </header>
+      {settings && request.proposal && <ProposalNotice proposal={request.proposal} />}
       {settings && engine ? (
         <ConnectionSettings
           engine={engine}

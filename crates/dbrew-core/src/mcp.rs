@@ -3,6 +3,8 @@ use std::str::FromStr;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
+use crate::connection::ConnectionInput;
+
 /// What an AI client may do on a connection through the MCP server (D-041). Each level includes
 /// the ones before it.
 #[derive(
@@ -90,6 +92,26 @@ pub struct McpApproval {
     pub connection: String,
     pub client: Option<String>,
     pub sql: String,
+}
+
+/// A connection an AI client filled in: the app shows it in the form, and the user saves it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct McpConnectionDraft {
+    pub id: u32,
+    pub client: Option<String>,
+    /// The saved connection this changes, or `None` for a new one.
+    pub connection_id: Option<String>,
+    pub connection: ConnectionInput,
+    /// What differs from the saved connection. Empty for a new one.
+    pub changes: Vec<McpFieldChange>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct McpFieldChange {
+    pub label: String,
+    pub before: Option<String>,
+    pub after: Option<String>,
 }
 
 /// One tool call of an AI client, as the activity log keeps it.

@@ -181,7 +181,7 @@ release; a Vitest test enforces it.
 
 - `dbrew-core` has the `Engine` enum with an `EngineSpec` per engine, the connection config and its
   validation, the `SchemaNode` tree, the table types (`table.rs`: `TableQuery`, `TablePage`,
-  `RowChange`), `QueryResult` (`query.rs`) and `favicon.rs`, which fetches a project's website icon on request (D-027).
+  `RowChange`), `QueryResult` (`query.rs`) and `favicon.rs`, which fetches a project's website icon on request (D-027); `icon_file.rs` reads one from an image file.
   `dbrew-drivers` has the `Driver` trait, `Sessions` and the PostgreSQL driver
   (connect, test, schema tree, SSH tunnels, table pages and row changes, D-035, and `run_query`
   for query tabs, D-039), and the MySQL driver with the same parts (`mysql.rs`, D-044), which
@@ -197,14 +197,19 @@ release; a Vitest test enforces it.
 - The shell registers `tauri-plugin-updater` and `tauri-plugin-process` for updates (D-042) and
   `tauri-plugin-log` for `dbrew.log` in the OS log folder, with a panic hook that logs the panic
   first (D-043). `get_diagnostics` returns the version, the OS and the end of the log.
-- `dbrew-mcp` is the MCP server (D-041). `tools.rs` has the four tools on `Mcp` (access check,
-  approval, driver lookup, activity log) with no HTTP in it; `server.rs` wraps them with `rmcp`
+- `dbrew-mcp` is the MCP server (D-041). `tools.rs` has the database tools on `Mcp` (access check,
+  approval, driver lookup, activity log) with no HTTP in it; `workspace.rs` has the tools for
+  projects and connections (D-048) and `connection_draft.rs` turns their fields into a
+  `ConnectionInput`; `server.rs` wraps them with `rmcp`
   and the token check; `service.rs` (`McpService`, managed Tauri state) starts, stops and moves
-  the server when the settings change; `approvals.rs` holds the changes that wait for the user.
-  The shell passes a callback that emits the typed event `mcp-approvals-changed` and brings the
-  window to the front. `Sessions` is cheap to clone, so the commands and the MCP server share the
-  open drivers. In the UI, `features/mcp` has the Settings > MCP page and `McpApprovalDialog`,
-  mounted in the app shell.
+  the server when the settings change; `approvals.rs` holds what waits for the user:
+  changes to approve and connections to save. The tools reach the app through the `AppUi` trait.
+  The shell passes a callback for `McpEvent`: it emits the typed event `mcp-approvals-changed` and
+  brings the window to the front, or emits `projects-changed`, on which `useConnectionStore` loads
+  the projects again. `Sessions` is cheap to clone, so the commands and the MCP server share the
+  open drivers. In the UI, `features/mcp` has the Settings > MCP page, `McpApprovalDialog`,
+  mounted in the app shell, and `useMcpConnectionDrafts`, from which the app shell opens the
+  `ConnectionDialog` with a `proposal`.
 - Test databases for driver work: `compose.yaml` (see [development.md](development.md));
   `pnpm test:db` runs the driver and MCP tests against them.
 - The desktop app opens on the app shell: a resizable, collapsible sidebar (`Cmd/Ctrl+B`) with

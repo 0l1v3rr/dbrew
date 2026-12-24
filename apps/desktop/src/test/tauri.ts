@@ -5,13 +5,16 @@ type CommandHandler = (args: unknown) => unknown;
 
 export function mockCommands(handlers: Record<string, CommandHandler>): void {
   vi.stubGlobal("isTauri", true);
-  mockIPC((command, args) => {
-    const handler = handlers[command];
+  mockIPC(
+    (command, args) => {
+      const handler = handlers[command];
 
-    if (!handler) {
-      throw new Error(`Unexpected command in test: ${command}`);
-    }
+      if (!handler) {
+        throw new Error(`Unexpected command in test: ${command}`);
+      }
 
-    return handler(args);
-  });
+      return handler(args);
+    },
+    { shouldMockEvents: true },
+  );
 }

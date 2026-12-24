@@ -1,113 +1,191 @@
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use dbrew_core::McpApproval;
+use dbrew_core::{McpApproval, McpConnectionDraft};
 use tokio::sync::oneshot;
 
-use crate::tools::{ApprovalRequest, Approver};
+use crate::tools::{AppUi, ApprovalRequest, DraftAnswer, DraftRequest};
 
-/// How long a change waits for the user before it counts as not approved.
+/// How long a question waits for the user: a change then counts as not approved.
 pub const APPROVAL_TIMEOUT: Duration = Duration::from_secs(300);
 
-struct Waiting {
-    approval: McpApproval,
-    answer: oneshot::Sender<bool>,
+/// What the app has to know about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum McpEvent {
+    /// The questions that wait for the user are others now. `added` is true for a new one.
+    WaitingChanged { added: bool },
+    /// An AI client created or changed a project.
+    ProjectsChanged,
 }
 
-/// The changes that wait for the user. The app shows them and brings the answer back.
-pub struct Approvals {
-    waiting: Mutex<Vec<Waiting>>,
+type Notify = Arc<dyn Fn(McpEvent) + Send + Sync>;
+
+struct Waiting<Q, A> {
+    id: u32,
+    question: Q,
+    answer: oneshot::Sender<A>,
+}
+
+/// The questions of one kind that wait for the user. The app shows them and brings the answer
+/// back.
+struct Questions<Q, A> {
+    waiting: Mutex<Vec<Waiting<Q, A>>>,
     next_id: AtomicU32,
     timeout: Duration,
-    changed: Box<dyn Fn(bool) + Send + Sync>,
+    notify: Notify,
 }
 
-/// Takes the request off the list however the wait ends: answered, timed out, or the client
+/// Takes the question off the list however the wait ends: answered, timed out, or the client
 /// went away.
-struct Listed<'a> {
-    approvals: &'a Approvals,
+struct Listed<'a, Q, A> {
+    questions: &'a Questions<Q, A>,
     id: u32,
 }
 
-impl Drop for Listed<'_> {
+impl<Q, A> Drop for Listed<'_, Q, A> {
     fn drop(&mut self) {
-        if self.approvals.take(self.id).is_some() {
-            (self.approvals.changed)(false);
+        if self.questions.take(self.id).is_some() {
+            (self.questions.notify)(McpEvent::WaitingChanged { added: false });
         }
     }
 }
 
-impl Approvals {
-    /// `changed` is called whenever the list changes, with `true` when a request was added.
-    pub fn new(timeout: Duration, changed: impl Fn(bool) + Send + Sync + 'static) -> Self {
+impl<Q, A> Questions<Q, A> {
+    fn new(timeout: Duration, notify: Notify) -> Self {
         Self {
             waiting: Mutex::default(),
             next_id: AtomicU32::new(1),
             timeout,
-            changed: Box::new(changed),
+            notify,
         }
     }
 
-    pub fn pending(&self) -> Vec<McpApproval> {
+    fn pending(&self) -> Vec<Q>
+    where
+        Q: Clone,
+    {
         self.lock()
             .iter()
-            .map(|waiting| waiting.approval.clone())
+            .map(|waiting| waiting.question.clone())
             .collect()
     }
 
-    /// The user's answer. One for a request that is gone does nothing.
-    pub fn answer(&self, id: u32, approved: bool) {
+    /// One for a question that is gone does nothing.
+    fn answer(&self, id: u32, answer: A) {
         if let Some(waiting) = self.take(id) {
-            let _ = waiting.answer.send(approved);
-            (self.changed)(false);
+            let _ = waiting.answer.send(answer);
+            (self.notify)(McpEvent::WaitingChanged { added: false });
         }
     }
 
-    fn take(&self, id: u32) -> Option<Waiting> {
+    /// `None` when nobody answered in time.
+    async fn ask(&self, question: impl FnOnce(u32) -> Q) -> Option<A> {
+        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
+        let (answer, answered) = oneshot::channel();
+        self.lock().push(Waiting {
+            id,
+            question: question(id),
+            answer,
+        });
+        let _listed = Listed {
+            questions: self,
+            id,
+        };
+        (self.notify)(McpEvent::WaitingChanged { added: true });
+        tokio::time::timeout(self.timeout, answered)
+            .await
+            .ok()?
+            .ok()
+    }
+
+    fn take(&self, id: u32) -> Option<Waiting<Q, A>> {
         let mut waiting = self.lock();
-        let index = waiting.iter().position(|entry| entry.approval.id == id)?;
+        let index = waiting.iter().position(|entry| entry.id == id)?;
         Some(waiting.remove(index))
     }
 
-    fn lock(&self) -> MutexGuard<'_, Vec<Waiting>> {
+    fn lock(&self) -> MutexGuard<'_, Vec<Waiting<Q, A>>> {
         self.waiting.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
+/// What waits for the user: changes on production to approve, and connections to save.
+pub struct Approvals {
+    changes: Questions<McpApproval, bool>,
+    drafts: Questions<McpConnectionDraft, DraftAnswer>,
+    notify: Notify,
+}
+
+impl Approvals {
+    pub fn new(timeout: Duration, notify: impl Fn(McpEvent) + Send + Sync + 'static) -> Self {
+        let notify: Notify = Arc::new(notify);
+        Self {
+            changes: Questions::new(timeout, Arc::clone(&notify)),
+            drafts: Questions::new(timeout, Arc::clone(&notify)),
+            notify,
+        }
+    }
+
+    pub fn pending(&self) -> Vec<McpApproval> {
+        self.changes.pending()
+    }
+
+    pub fn answer(&self, id: u32, approved: bool) {
+        self.changes.answer(id, approved);
+    }
+
+    pub fn drafts(&self) -> Vec<McpConnectionDraft> {
+        self.drafts.pending()
+    }
+
+    /// `saved` is the id of the connection the user saved, or `None` when they closed the form.
+    pub fn answer_draft(&self, id: u32, saved: Option<String>) {
+        let answer = saved.map_or(DraftAnswer::Closed, DraftAnswer::Saved);
+        self.drafts.answer(id, answer);
+    }
+}
+
 #[async_trait]
-impl Approver for Approvals {
+impl AppUi for Approvals {
     async fn approve(&self, request: ApprovalRequest) -> bool {
-        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
-        let (answer, answered) = oneshot::channel();
-        self.lock().push(Waiting {
-            approval: McpApproval {
+        self.changes
+            .ask(|id| McpApproval {
                 id,
                 connection_id: request.connection_id,
                 connection: request.connection,
                 client: request.client,
                 sql: request.sql,
-            },
-            answer,
-        });
-        let _listed = Listed {
-            approvals: self,
-            id,
-        };
-        (self.changed)(true);
-        matches!(
-            tokio::time::timeout(self.timeout, answered).await,
-            Ok(Ok(true))
-        )
+            })
+            .await
+            .unwrap_or(false)
+    }
+
+    async fn save_connection(&self, request: DraftRequest) -> DraftAnswer {
+        self.drafts
+            .ask(|id| McpConnectionDraft {
+                id,
+                client: request.client,
+                connection_id: request.connection_id,
+                connection: request.connection,
+                changes: request.changes,
+            })
+            .await
+            .unwrap_or(DraftAnswer::NoAnswer)
+    }
+
+    fn projects_changed(&self) {
+        (self.notify)(McpEvent::ProjectsChanged);
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
+    use dbrew_core::Engine;
 
     use super::*;
+    use crate::connection_draft::{ConnectionFields, new_connection};
 
     fn request() -> ApprovalRequest {
         ApprovalRequest {
@@ -204,6 +282,59 @@ mod tests {
 
         let (_asking, _) = ask(&approvals).await;
 
-        assert_eq!(added.recv().await, Some(true));
+        assert_eq!(
+            added.recv().await,
+            Some(McpEvent::WaitingChanged { added: true })
+        );
+    }
+
+    fn draft() -> DraftRequest {
+        let fields = ConnectionFields {
+            host: Some("db.internal".to_owned()),
+            ..ConnectionFields::default()
+        };
+        DraftRequest {
+            client: Some("claude-code".to_owned()),
+            connection_id: None,
+            connection: new_connection(Engine::Postgres, fields).unwrap(),
+            changes: Vec::new(),
+        }
+    }
+
+    #[tokio::test]
+    async fn passes_on_what_the_user_did_with_a_connection() {
+        let cases = [
+            (Some("c1".to_owned()), DraftAnswer::Saved("c1".to_owned())),
+            (None, DraftAnswer::Closed),
+        ];
+        for (saved, expected) in cases {
+            let approvals = approvals(APPROVAL_TIMEOUT);
+            let asking = tokio::spawn({
+                let approvals = Arc::clone(&approvals);
+                async move { approvals.save_connection(draft()).await }
+            });
+            let waiting = loop {
+                if let Some(waiting) = approvals.drafts().pop() {
+                    break waiting;
+                }
+                tokio::task::yield_now().await;
+            };
+
+            approvals.answer_draft(waiting.id, saved);
+
+            assert_eq!(asking.await.unwrap(), expected);
+        }
+    }
+
+    #[tokio::test]
+    async fn tells_a_connection_nobody_saved_from_one_the_user_closed() {
+        let approvals = approvals(Duration::from_millis(20));
+
+        let answer = approvals.save_connection(draft()).await;
+
+        assert_eq!(
+            (answer, approvals.drafts().len()),
+            (DraftAnswer::NoAnswer, 0)
+        );
     }
 }

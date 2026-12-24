@@ -15,7 +15,9 @@ import { defaultQuery, newQueryTab } from "@/features/query/query-tabs.ts";
 import { ConnectionDialog } from "@/features/connection-dialog/connection-dialog.tsx";
 import { getPreferences } from "@/features/settings/preferences-store.ts";
 import { McpApprovalDialog } from "@/features/mcp/mcp-approval-dialog.tsx";
+import { firstDialogRequest } from "@/features/mcp/first-dialog-request.ts";
 import { useMcpApprovals } from "@/features/mcp/use-mcp-approvals.ts";
+import { useMcpConnectionDrafts } from "@/features/mcp/use-mcp-connection-drafts.ts";
 import { SettingsDialog } from "@/features/settings/settings-dialog.tsx";
 import { useUpdateCheck } from "@/features/updates/use-update-check.ts";
 import type { SettingsPageId } from "@/features/settings/settings-items.tsx";
@@ -24,6 +26,7 @@ import { useHotkey } from "@/hooks/use-hotkey.ts";
 export function AppShell(): React.JSX.Element {
   const store = useConnectionStore();
   const mcpApprovals = useMcpApprovals();
+  const mcpDrafts = useMcpConnectionDrafts();
   const engines = useEngines();
   useUpdateCheck();
   const [connectionDialog, setConnectionDialog] = useState<ConnectionDialogRequest | null>(null);
@@ -47,6 +50,12 @@ export function AppShell(): React.JSX.Element {
     store.layout[entry.id]?.includes(connectionId ?? ""),
   );
   const { secretRequest, hostKeyRequest } = store;
+  if (!connectionDialog && store.loaded) {
+    const proposed = firstDialogRequest(mcpDrafts.drafts, store.connections);
+    if (proposed) {
+      setConnectionDialog(proposed);
+    }
+  }
   const asking = secretRequest ? store.connections.get(secretRequest.connectionId) : undefined;
 
   function openQuery(queryConnectionId: string, table: string | null): void {
@@ -212,8 +221,14 @@ export function AppShell(): React.JSX.Element {
               ? await store.updateConnection(connectionDialog.connection.id, input, secrets)
               : await store.createConnection(input, secrets);
           setActiveConnectionId(saved.id);
+          if (connectionDialog?.proposal) {
+            mcpDrafts.answer(connectionDialog.proposal.id, saved.id);
+          }
         }}
         onClose={() => {
+          if (connectionDialog?.proposal) {
+            mcpDrafts.answer(connectionDialog.proposal.id, null);
+          }
           setConnectionDialog(null);
         }}
       />

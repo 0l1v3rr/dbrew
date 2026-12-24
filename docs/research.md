@@ -237,6 +237,11 @@ Takeaways for the form model:
 - The name of the calling client comes from `context.peer.peer_info()` (`client_info.name`).
 - A tool call is dropped when the client disconnects. A statement that must not be left half
   read on a pooled connection therefore runs in its own spawned task.
+- A tool parameter can take its schema from code: `#[schemars(extend("enum" = engine_ids()))]` and
+  `#[schemars(description = settings_help())]` take any expression, so the engine list comes from
+  the specs. `#[serde(flatten)]` merges shared parameters into one schema.
+- Clients stop a tool call after a time of their own, some after a minute. A tool that waits for
+  the user must keep working without its caller.
 - The client for tests (`transport-streamable-http-client-reqwest`) builds a reqwest client, so
   the test process must install a rustls provider first (see below).
 - PostgreSQL: a read-only transaction plus the extended protocol's parse step (one statement

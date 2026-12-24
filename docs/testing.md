@@ -61,6 +61,8 @@ tool list always run, the ones that reach a database are `#[ignore]`d.
   tests) and by the database (`run_read_only` in `tests/postgres.rs`, `tests/mysql.rs` and
   `tests/sqlite.rs`: every kind of write, and a write after `COMMIT`). SQLite tests that write
   work on a copy of the seeded file.
+- MCP workspace tools (`workspace.rs`, `connection_draft.rs` tests): nothing is saved unless the
+  user saves it, the AI access never changes, and the user sees every changed field.
 - Anything that touches secrets: they must never appear in logs, errors or MCP output.
 
 ## Test Databases

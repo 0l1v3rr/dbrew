@@ -102,7 +102,9 @@ regardless of theme.
   `ConnectionSecretsDialog` (asks for the secrets that are not saved) and `HostKeyDialog` (shows
   the fingerprint of an SSH server and asks whether to trust it) in `features/connections`,
   `McpApprovalDialog` (shows the SQL an AI client wants to run on production: Deny or the red Run
-  on Production; closing it denies) in `features/mcp`,
+  on Production; closing it denies) in `features/mcp`, `ProposalNotice` (on top of the connection
+  form an AI client filled in: who did, and for an edit every changed field, old and new value) in
+  `features/connection-dialog`,
   `ChangeList` (a release's changes with colored type dots) and `ReleaseNotes` (one version at a
   time with Newer and Older arrows, unreleased first) in `features/whats-new`.
 
