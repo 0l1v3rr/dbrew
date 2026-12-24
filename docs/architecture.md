@@ -68,7 +68,8 @@ update it when the spec or the stored config changes.
   password or passphrase). `ConnectionInput::validate` checks it against
   the spec; the UI builds the same rules with Zod in `connection-draft.ts`.
 - Drivers implement one `Driver` trait (D-016, D-031): `server_version`, `schema`, `table_page`,
-  `apply_changes`, `run_query`, `run_read_only`, `foreign_keys`, `close`. The
+  `apply_changes`, `run_query`, `run_read_only`, `foreign_keys`, `table_details`,
+  `schema_structure`, `table_structure`, `structure_sql`, `close`. The
   factory `dbrew_drivers::connect(engine, config, secrets)` is the one place that maps an `Engine`
   to its driver; commands and the MCP server only use the trait. A driver reads `values` into its
   own settings. PostgreSQL, MySQL (D-044) and SQLite (D-047) have one, MariaDB shares MySQL's (D-046); the others are `coming_soon` in their spec, so the
@@ -78,8 +79,9 @@ update it when the spec or the stored config changes.
   it as text, writes it and finds a row by it), `scan.rs` checks a filter (D-036) and cuts out one
   statement, `Results` collects a run (D-039), `Runs` keeps what `stop_query` cancels, `tree`
   builds the schema tree from the engine's catalog rows, `details` works out from an engine's
-  index and key rows which keys and columns are unique or indexed (D-045) and `names` quotes and
-  splits names. An engine says how its SQL differs in
+  index and key rows which keys and columns are unique or indexed (D-045), `structure` writes
+  the SQL of a change to the structure from a `Ddl` that says how the engine differs (D-050) and
+  `names` quotes and splits names. An engine says how its SQL differs in
   one `Dialect` (placeholders, the row of defaults, quotes and comments) and keeps only its
   catalog queries, connect options and value conversions in `<engine>.rs`, `<engine>/table.rs`
   and `<engine>/query.rs`. An engine that does not speak SQL (Redis, document stores) implements
@@ -127,6 +129,8 @@ src/
                            bottom bar, api.ts (load_table, save_table; demo rows in the browser)
   features/query/          The query view of a tab: SQL editor above the result grid, api.ts
                            (run_query; demo rows in the browser)
+  features/structure/      The structure view of a tab: the tables of a schema, the columns,
+                           indexes and keys of a table, truncate and drop (D-050)
   components/ui/           shadcn/ui (generated)
   components/data-grid/    DataGrid on Glide Data Grid, pending changes, clipboard, cell, header
                            and row menus, cell inspector
@@ -249,6 +253,14 @@ release; a Vitest test enforces it.
   `diagram-image.ts` for the PNG of the whole diagram. Save Image asks for the path with
   `tauri-plugin-dialog` and writes it with the `save_file` command (`commands/files.rs`); in the
   browser build it downloads. Table positions, hidden tables and the mode live in the saved tab.
+- Structure (right-click a connection, a schema, a table or a view) opens the structure tab of
+  the connection with `features/structure/structure-view.tsx` (D-050). `load_schema_structure`
+  returns a `SchemaStructure` (`dbrew-core/src/structure.rs`): the relations of one schema with
+  sizes, comment, engine properties as label and value pairs, and what the user may do;
+  `load_table_structure` the columns, indexes and foreign keys of one table. A change is a
+  `StructureChange`: `structure_change_sql` returns its SQL, built in the driver from names it
+  looked up in the catalog (`<engine>/structure.rs` on `sql/structure.rs`), the dialog shows it,
+  and `run_query` runs exactly that text. The tab saves only where it is (schema, table).
 - New Connection (sidebar menu, a project's menu or `Cmd/Ctrl+Shift+N`) opens a two-step dialog in
   `features/connection-dialog`: pick the engine, then the settings (Main and SSH tabs). Edit
   Connection (right-click a connection) opens the same dialog on the settings step. The form is a

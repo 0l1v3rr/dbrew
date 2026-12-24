@@ -2,6 +2,14 @@
   "unreleased": [
     {
       "type": "added",
+      "text": "Structure tab: right-click a connection, a schema or a table and pick Structure. It lists the tables and views of a schema with their rows, data and index sizes, comments and what the engine knows about them (owner, engine, collation), with search and sort. Click a table for its columns, indexes, foreign keys and information."
+    },
+    {
+      "type": "added",
+      "text": "Change the structure from the Structure tab: Truncate or Drop one table or several selected ones, drop a view, drop one or several columns. Every change shows its SQL first and asks you to type the name. PostgreSQL offers CASCADE. Actions your database user may not run are disabled."
+    },
+    {
+      "type": "added",
       "text": "AI clients can set up connections through the MCP server. create_connection and update_connection open the connection form filled in: you check it, type the password and save. The form says which client filled it in and lists what an edit changes. The AI never sees the password and cannot set its own access."
     },
     {

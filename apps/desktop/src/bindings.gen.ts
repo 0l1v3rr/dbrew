@@ -29,6 +29,10 @@ export const commands = {
 	loadSchema: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<SchemaNode_Serialize[]>("load_schema", { id }, options),
 	loadForeignKeys: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ForeignKey[]>("load_foreign_keys", { id }, options),
 	loadTableDetails: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<TableDetails_Serialize[]>("load_table_details", { id }, options),
+	loadSchemaStructure: (id: string, schema: string, options?: InvokeOptions) => __TAURI_INVOKE<SchemaStructure_Serialize>("load_schema_structure", { id, schema }, options),
+	loadTableStructure: (id: string, table: string, options?: InvokeOptions) => __TAURI_INVOKE<TableStructure_Serialize>("load_table_structure", { id, table }, options),
+	/** The SQL of a change to the structure, for the user to read. `run_query` runs it. */
+	structureChangeSql: (id: string, change: StructureChange, options?: InvokeOptions) => __TAURI_INVOKE<string>("structure_change_sql", { id, change }, options),
 	loadTable: (id: string, table: string, query: TableQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TablePage_Serialize>("load_table", { id, table, query }, options),
 	saveTable: (id: string, table: string, changes: RowChange[], options?: InvokeOptions) => __TAURI_INVOKE<null>("save_table", { id, table, changes }, options),
 	runQuery: (id: string, runId: string, sql: string, options?: InvokeOptions) => __TAURI_INVOKE<QueryResult>("run_query", { id, runId, sql }, options),
@@ -140,6 +144,32 @@ export type ColumnDetails = {
 };
 
 export type ColumnKey = "primary" | "foreign";
+
+export type ColumnStructure = ColumnStructure_Serialize | ColumnStructure_Deserialize;
+
+export type ColumnStructure_Deserialize = {
+	name: string,
+	dataType: string,
+	nullable: boolean,
+	/**  The default as the engine writes it, or the expression of a generated column. */
+	default?: string | null,
+	/**  What else the engine says about the column: "auto_increment", "identity always". */
+	extra?: string | null,
+	comment?: string | null,
+	key?: ColumnKey | null,
+};
+
+export type ColumnStructure_Serialize = {
+	name: string,
+	dataType: string,
+	nullable: boolean,
+	/**  The default as the engine writes it, or the expression of a generated column. */
+	default: string | null,
+	/**  What else the engine says about the column: "auto_increment", "identity always". */
+	extra: string | null,
+	comment: string | null,
+	key: ColumnKey | null,
+};
 
 export type CommandError = {
 	message: string,
@@ -339,6 +369,38 @@ export type ForeignKey = {
 };
 
 /**
+ *  A foreign key with its rules as SQL writes them ("CASCADE", "NO ACTION"). `references` is the
+ *  id of the schema node of the other table.
+ */
+export type ForeignKeyStructure = ForeignKeyStructure_Serialize | ForeignKeyStructure_Deserialize;
+
+/**
+ *  A foreign key with its rules as SQL writes them ("CASCADE", "NO ACTION"). `references` is the
+ *  id of the schema node of the other table.
+ */
+export type ForeignKeyStructure_Deserialize = {
+	name?: string | null,
+	columns: string[],
+	references: string,
+	referencedColumns: string[],
+	onUpdate: string,
+	onDelete: string,
+};
+
+/**
+ *  A foreign key with its rules as SQL writes them ("CASCADE", "NO ACTION"). `references` is the
+ *  id of the schema node of the other table.
+ */
+export type ForeignKeyStructure_Serialize = {
+	name: string | null,
+	columns: string[],
+	references: string,
+	referencedColumns: string[],
+	onUpdate: string,
+	onDelete: string,
+};
+
+/**
  *  The key an SSH server shows that the user has not trusted yet. `changed` means an earlier,
  *  different key was trusted for this server.
  */
@@ -347,6 +409,29 @@ export type HostKey = {
 	port: number,
 	fingerprint: string,
 	changed: boolean,
+};
+
+/**  An index of a table. A part that is an expression is written as the engine shows it. */
+export type IndexStructure = IndexStructure_Serialize | IndexStructure_Deserialize;
+
+/**  An index of a table. A part that is an expression is written as the engine shows it. */
+export type IndexStructure_Deserialize = {
+	name: string,
+	columns: string[],
+	unique: boolean,
+	primary: boolean,
+	/**  How the index is built ("btree"), when the engine says. */
+	method?: string | null,
+};
+
+/**  An index of a table. A part that is an expression is written as the engine shows it. */
+export type IndexStructure_Serialize = {
+	name: string,
+	columns: string[],
+	unique: boolean,
+	primary: boolean,
+	/**  How the index is built ("btree"), when the engine says. */
+	method: string | null,
 };
 
 /**  A change on a production connection that waits for the user's yes or no. */
@@ -596,6 +681,15 @@ export type Project_Serialize = {
 /**  An AI client created or changed a project: the UI loads them again. */
 export type ProjectsChanged = null;
 
+/**
+ *  Something only one engine knows about a schema or a relation (its owner, its collation),
+ *  shown as it is.
+ */
+export type Property = {
+	label: string,
+	value: string,
+};
+
 export type QueryColumn = {
 	name: string,
 	dataType: string,
@@ -617,6 +711,62 @@ export type QueryResult = {
 
 export type ReadOnlyReason = "view" | "noPrimaryKey" | "noPermission";
 
+export type RelationKind = "table" | "view";
+
+/**
+ *  A table or view as the Structure tab lists it. `id` is the id of its schema node. The sizes
+ *  are bytes; a size or a row count the engine does not keep is none.
+ */
+export type RelationSummary = RelationSummary_Serialize | RelationSummary_Deserialize;
+
+/**
+ *  A table or view as the Structure tab lists it. `id` is the id of its schema node. The sizes
+ *  are bytes; a size or a row count the engine does not keep is none.
+ */
+export type RelationSummary_Deserialize = {
+	id: string,
+	name: string,
+	kind: RelationKind,
+	/**  What makes it special, like the detail of its schema node: "materialized", "partitioned". */
+	detail?: string | null,
+	rows?: number | null,
+	dataBytes?: number | null,
+	indexBytes?: number | null,
+	comment?: string | null,
+	properties: Property[],
+	/**
+	 *  What the user may do, as far as the engine can tell. The database still has the last
+	 *  word when the change runs.
+	 */
+	canDrop: boolean,
+	canTruncate: boolean,
+	canDropColumns: boolean,
+};
+
+/**
+ *  A table or view as the Structure tab lists it. `id` is the id of its schema node. The sizes
+ *  are bytes; a size or a row count the engine does not keep is none.
+ */
+export type RelationSummary_Serialize = {
+	id: string,
+	name: string,
+	kind: RelationKind,
+	/**  What makes it special, like the detail of its schema node: "materialized", "partitioned". */
+	detail: string | null,
+	rows: number | null,
+	dataBytes: number | null,
+	indexBytes: number | null,
+	comment: string | null,
+	properties: Property[],
+	/**
+	 *  What the user may do, as far as the engine can tell. The database still has the last
+	 *  word when the change runs.
+	 */
+	canDrop: boolean,
+	canTruncate: boolean,
+	canDropColumns: boolean,
+};
+
 /**
  *  One change to a table. Values are text, like the ones a page returns; a column that is left
  *  out of an insert gets its default.
@@ -625,13 +775,13 @@ export type RowChange = { kind: "insert"; values: { [key in string]: string | nu
 
 /**
  *  A tab of the main panel, kept so the next start can open it again: a table, a query with
- *  its text, or a diagram with what the user arranged in it.
+ *  its text, a diagram with what the user arranged in it, or the structure of a schema.
  */
 export type SavedTab = SavedTab_Serialize | SavedTab_Deserialize;
 
 /**
  *  A tab of the main panel, kept so the next start can open it again: a table, a query with
- *  its text, or a diagram with what the user arranged in it.
+ *  its text, a diagram with what the user arranged in it, or the structure of a schema.
  */
 export type SavedTab_Deserialize = { kind: "table"; id: string; title: string; connectionId: string; nodeId: string } | { kind: "query"; id: string; title: string; connectionId: string; 
 /**  The table or view the tab was opened on, which its sample statements are for. */
@@ -639,11 +789,15 @@ nodeId?: string | null; sql: string } | { kind: "diagram"; id: string; title: st
 /**  The ids of the schema nodes of the tables the user hid. */
 hiddenTables: string[]; keysOnly: boolean; 
 /**  By the id of the table's schema node. The other tables are laid out automatically. */
-positions: { [key in string]: DiagramPoint } };
+positions: { [key in string]: DiagramPoint } } | { kind: "structure"; id: string; title: string; connectionId: string; 
+/**  The id of the node of the schema it shows; none shows the first one. */
+schemaId?: string | null; 
+/**  The id of the node of the table it is opened on; none shows the list. */
+tableId?: string | null };
 
 /**
  *  A tab of the main panel, kept so the next start can open it again: a table, a query with
- *  its text, or a diagram with what the user arranged in it.
+ *  its text, a diagram with what the user arranged in it, or the structure of a schema.
  */
 export type SavedTab_Serialize = { kind: "table"; id: string; title: string; connectionId: string; nodeId: string } | { kind: "query"; id: string; title: string; connectionId: string; 
 /**  The table or view the tab was opened on, which its sample statements are for. */
@@ -651,7 +805,11 @@ nodeId: string | null; sql: string } | { kind: "diagram"; id: string; title: str
 /**  The ids of the schema nodes of the tables the user hid. */
 hiddenTables: string[]; keysOnly: boolean; 
 /**  By the id of the table's schema node. The other tables are laid out automatically. */
-positions: { [key in string]: DiagramPoint } };
+positions: { [key in string]: DiagramPoint } } | { kind: "structure"; id: string; title: string; connectionId: string; 
+/**  The id of the node of the schema it shows; none shows the first one. */
+schemaId: string | null; 
+/**  The id of the node of the table it is opened on; none shows the list. */
+tableId: string | null };
 
 export type SavedTabs = SavedTabs_Serialize | SavedTabs_Deserialize;
 
@@ -694,6 +852,22 @@ export type SchemaNode_Serialize = {
 	children: SchemaNode_Serialize[],
 };
 
+export type SchemaStructure = SchemaStructure_Serialize | SchemaStructure_Deserialize;
+
+export type SchemaStructure_Deserialize = {
+	properties: Property[],
+	relations: RelationSummary_Deserialize[],
+	/**  A drop or truncate can take what depends on the relation with it (`CASCADE`). */
+	cascade: boolean,
+};
+
+export type SchemaStructure_Serialize = {
+	properties: Property[],
+	relations: RelationSummary_Serialize[],
+	/**  A drop or truncate can take what depends on the relation with it (`CASCADE`). */
+	cascade: boolean,
+};
+
 export type ServerEndpoint = ServerEndpoint_Serialize | ServerEndpoint_Deserialize;
 
 export type ServerEndpoint_Deserialize = {
@@ -716,6 +890,14 @@ export type SshTunnel = {
 	username: string,
 	auth: SshAuth,
 };
+
+/**
+ *  A change the Structure tab can make. Relations and tables are the ids of their schema nodes,
+ *  columns are column names. `cascade` counts only where `SchemaStructure::cascade` is set.
+ */
+export type StructureChange = { kind: "drop"; relations: string[]; cascade: boolean } | 
+/**  Deletes every row of the tables. */
+{ kind: "truncate"; tables: string[]; cascade: boolean } | { kind: "dropColumns"; table: string; columns: string[]; cascade: boolean };
 
 /**
  *  A column of a table as the data view needs it. `ident` is the name quoted for the engine,
@@ -828,6 +1010,20 @@ export type TableRow = {
 export type TableSort = {
 	column: string,
 	descending: boolean,
+};
+
+export type TableStructure = TableStructure_Serialize | TableStructure_Deserialize;
+
+export type TableStructure_Deserialize = {
+	columns: ColumnStructure_Deserialize[],
+	indexes: IndexStructure_Deserialize[],
+	foreignKeys: ForeignKeyStructure_Deserialize[],
+};
+
+export type TableStructure_Serialize = {
+	columns: ColumnStructure_Serialize[],
+	indexes: IndexStructure_Serialize[],
+	foreignKeys: ForeignKeyStructure_Serialize[],
 };
 
 export type TestOutcome = TestOutcome_Serialize | TestOutcome_Deserialize;

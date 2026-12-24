@@ -20,6 +20,7 @@ import { useMcpApprovals } from "@/features/mcp/use-mcp-approvals.ts";
 import { useMcpConnectionDrafts } from "@/features/mcp/use-mcp-connection-drafts.ts";
 import { useMcpDiagrams } from "@/features/mcp/use-mcp-diagrams.ts";
 import { SettingsDialog } from "@/features/settings/settings-dialog.tsx";
+import { locationOf, type StructureLocation } from "@/features/structure/structure-model.ts";
 import { useUpdateCheck } from "@/features/updates/use-update-check.ts";
 import type { SettingsPageId } from "@/features/settings/settings-items.tsx";
 import { useHotkey } from "@/hooks/use-hotkey.ts";
@@ -113,6 +114,34 @@ export function AppShell(): React.JSX.Element {
     setActiveConnectionId(diagramConnectionId);
   }
 
+  function openStructure(
+    structureConnectionId: string,
+    name: string,
+    location?: StructureLocation,
+  ): void {
+    const id = `${structureConnectionId}:structure`;
+    setTabs((current) => ({
+      tabs: current.tabs.some((tab) => tab.id === id)
+        ? current.tabs.map((tab) =>
+            tab.kind === "structure" && tab.id === id ? { ...tab, ...location } : tab,
+          )
+        : [
+            ...current.tabs,
+            {
+              kind: "structure",
+              id,
+              title: `${name} Structure`,
+              connectionId: structureConnectionId,
+              schemaId: null,
+              tableId: null,
+              ...location,
+            },
+          ],
+      activeId: id,
+    }));
+    setActiveConnectionId(structureConnectionId);
+  }
+
   function toggleSidebar(): void {
     if (sidebar.current?.isCollapsed()) {
       sidebar.current.expand();
@@ -154,6 +183,9 @@ export function AppShell(): React.JSX.Element {
             }}
             onViewDiagram={(next) => {
               openDiagram(next.id, connectionName(next));
+            }}
+            onViewStructure={(next, node) => {
+              openStructure(next.id, connectionName(next), node && locationOf(next.schema, node));
             }}
             onNewQuery={(next, node) => {
               openQuery(next.id, node?.id ?? null);
@@ -202,6 +234,14 @@ export function AppShell(): React.JSX.Element {
                 ...current,
                 tabs: current.tabs.map((tab) =>
                   tab.kind === "diagram" && tab.id === tabId ? { ...tab, ...layout } : tab,
+                ),
+              }));
+            }}
+            onStructureChange={(tabId, location) => {
+              setTabs((current) => ({
+                ...current,
+                tabs: current.tabs.map((tab) =>
+                  tab.kind === "structure" && tab.id === tabId ? { ...tab, ...location } : tab,
                 ),
               }));
             }}

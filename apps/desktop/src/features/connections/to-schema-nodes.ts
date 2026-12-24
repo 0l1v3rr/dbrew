@@ -3,7 +3,7 @@ import { dataIcons, keyIcons, schemaIcons } from "@/features/connections/schema-
 import type { SchemaNode, SchemaNodeKind } from "@/features/connections/types.ts";
 
 const kinds: Record<SchemaNodeKind_Serialize["type"], SchemaNodeKind> = {
-  schema: "folder",
+  schema: "schema",
   folder: "folder",
   table: "table",
   view: "view",

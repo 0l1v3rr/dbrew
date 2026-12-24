@@ -1,4 +1,10 @@
-import { FileCodeIcon, PanelLeftOpenIcon, TableIcon, WorkflowIcon } from "lucide-react";
+import {
+  FileCodeIcon,
+  PanelLeftOpenIcon,
+  TableIcon,
+  TablePropertiesIcon,
+  WorkflowIcon,
+} from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { HomePage } from "@/app/home-page.tsx";
 import type { SavedTab } from "@/features/settings/api.ts";
@@ -30,6 +36,7 @@ import {
   statusDot,
 } from "@/features/connections/types.ts";
 import type { DiagramLayout } from "@/features/diagram/diagram-model.ts";
+import type { StructureLocation } from "@/features/structure/structure-model.ts";
 import { cn } from "@/lib/utils.ts";
 
 const TableView = lazy(async () => ({
@@ -44,7 +51,16 @@ const DiagramView = lazy(async () => ({
   default: (await import("@/features/diagram/diagram-view.tsx")).DiagramView,
 }));
 
-const tabIcons = { table: TableIcon, query: FileCodeIcon, diagram: WorkflowIcon };
+const StructureView = lazy(async () => ({
+  default: (await import("@/features/structure/structure-view.tsx")).StructureView,
+}));
+
+const tabIcons = {
+  table: TableIcon,
+  query: FileCodeIcon,
+  diagram: WorkflowIcon,
+  structure: TablePropertiesIcon,
+};
 
 export type MainPanelProps = {
   tabs: TabsState<SavedTab>;
@@ -57,6 +73,7 @@ export type MainPanelProps = {
   onNewQuery?: () => void;
   onQueryChange: (tabId: string, sql: string) => void;
   onDiagramChange: (tabId: string, layout: DiagramLayout) => void;
+  onStructureChange: (tabId: string, location: StructureLocation) => void;
   onOpenTable: (connectionId: string, table: { id: string; label: string }) => void;
   onOpenQuery: (connectionId: string, tableId: string) => void;
   onConnect: (connectionId: string) => void;
@@ -74,6 +91,7 @@ export function MainPanel({
   onNewQuery,
   onQueryChange,
   onDiagramChange,
+  onStructureChange,
   onOpenTable,
   onOpenQuery,
   onConnect,
@@ -200,6 +218,26 @@ export function MainPanel({
                       }}
                       onConnect={() => {
                         onConnect(tab.connectionId);
+                      }}
+                    />
+                  ) : tab.kind === "structure" ? (
+                    <StructureView
+                      connection={tabConnection}
+                      location={tab}
+                      onNavigate={(location) => {
+                        onStructureChange(tab.id, location);
+                      }}
+                      onOpenTable={(table) => {
+                        onOpenTable(tab.connectionId, table);
+                      }}
+                      onNewQuery={(tableId) => {
+                        onOpenQuery(tab.connectionId, tableId);
+                      }}
+                      onConnect={() => {
+                        onConnect(tab.connectionId);
+                      }}
+                      onRefreshConnection={() => {
+                        onRefreshConnection(tab.connectionId);
                       }}
                     />
                   ) : (

@@ -35,6 +35,7 @@ export type ConnectionTreeProps = {
   onOpenNode: (connection: Connection, node: SchemaNode) => void;
   onNewQuery: (connection: Connection, node?: SchemaNode) => void;
   onViewDiagram: (connection: Connection) => void;
+  onViewStructure: (connection: Connection, node?: SchemaNode) => void;
   onOpenProjectSettings: (projectId: string) => void;
   onNewConnection: (request: NewConnectionRequest) => void;
   onEditConnection: (connection: Connection, projectId: string | null) => void;
@@ -48,6 +49,7 @@ export function ConnectionTree({
   onOpenNode,
   onNewQuery,
   onViewDiagram,
+  onViewStructure,
   onOpenProjectSettings,
   onNewConnection,
   onEditConnection,
@@ -133,6 +135,9 @@ export function ConnectionTree({
             }}
             onViewDiagram={() => {
               onViewDiagram(connection);
+            }}
+            onViewStructure={(node) => {
+              onViewStructure(connection, node);
             }}
             onEdit={() => {
               onEditConnection(connection, groupId === UNGROUPED ? null : groupId);

@@ -92,7 +92,7 @@ regardless of theme.
   top row that drags the window and leaves room for the macOS window buttons), `ConnectionSummary`
   (engine logo, name with the environment badge right after it, host in mono, and a `status` dot before the host: green
   connected, red failed), `TooltipIconButton` (an icon button whose
-  one `label` is its tooltip and `aria-label`, with an optional shortcut), `ProductionBadge` (a red chip with a tooltip, in the bottom bar of a production connection),
+  one `label` is its tooltip and `aria-label`, with an optional shortcut), `ProductionBadge` (a red chip with a tooltip, in the bottom bar of a production connection), `ReadOnlyBadge` (the lock chip with the reason as its tooltip: a table that cannot be edited, a schema the user may not change),
   `RowActionsMenu` (the three dots that show on hover of a row in a `group/row`, with the same items
   as its right-click menu: projects, connections, tree rows), `StatusBar` (the footer of a table or query view; `h-7`, the table view makes it `h-9` for its
   buttons), `OptionalContextMenu` (wraps a trigger in
@@ -147,7 +147,8 @@ regardless of theme.
 - **Dangerous actions:** every delete confirmation uses `ConfirmDeleteDialog` unless a spec says
   otherwise: title, what gets deleted, the "not reversible" warning, then on `bg-inset` any extras
   (options as checkboxes, the SQL that will run) and one field to type the name, then Cancel and
-  the red action, which stays disabled until the name matches.
+  the red action, which stays disabled until the name matches (and while `disabled` is set, for
+  example until the SQL to show has loaded).
 - **Table view:** three rows around the grid. Top, `h-9`: a muted filter icon and a mono `WHERE`
   label, the filter input, an "Enter to apply" hint while the text differs from the applied filter, then icon buttons
   (Clear Filter, Columns, Sort; a button with something set shows its count). A failed query
@@ -177,8 +178,22 @@ regardless of theme.
   from its top left corner when fitting would make it smaller; Fit to Screen always fits. Lines are muted curves from key to key with crow's foot ends; the hovered relations are
   `primary` and drawn on top, the others dim. Colors come from the theme tokens
   (`paint-diagram.ts`), never raw values, so the saved image follows the theme too.
+- **Structure view:** a `h-9` toolbar, the content and the `StatusBar`. On a schema: search, the
+  schema select when there are several | on the right Truncate and Drop for the selected rows
+  (`xs`, the label collapses to the icon when narrow), then Reload; the Read-Only chip when
+  nothing may be changed. The list is a compact table (`StructureTable`: 13 px rows, small muted
+  headers that sort on click, sizes right-aligned in tabular numbers, a checkbox per row, a
+  selected row tinted with `primary`), with a sticky header and the right-click menu of a row
+  also behind its three dots. It scrolls both ways, so it is a native scroller with the app
+  scrollbar. On a table: a back button with the schema name, the table name, Open and New Query;
+  the page stacks `StructureSection` cards (title, count, an action on the right): Columns,
+  Indexes, Foreign Keys, Information. Keys use the key icons and colors; a foreign key links to
+  its table in `foreign-key`. The status bar shows the schema's own properties and the counts.
+  Every change opens `ConfirmDeleteDialog` with the SQL in a `CodeBlock`, a CASCADE checkbox
+  where the engine has it, and the name to type; the action stays off until the SQL is there.
 - **Tabs:** a table tab has the table icon, a query tab the file-code icon and the title
-  "Query N", a diagram tab the workflow icon and the title "<Connection> Diagram". The plus next
+  "Query N", a diagram tab the workflow icon and the title "<Connection> Diagram", a structure
+  tab the table-properties icon and the title "<Connection> Structure". The plus next
   to the tabs opens a query on the connection in the header.
 - **Grid selection:** the row number column shows a checkbox on hover and when selected; a
   selected row or column is tinted with `primary`. Grid text follows Settings > Font Size.

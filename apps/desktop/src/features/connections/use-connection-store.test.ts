@@ -242,7 +242,7 @@ describe("useConnectionStore", () => {
     });
     expect(result.current.connections.get("c1")).toMatchObject({
       status: "connected",
-      schema: [{ id: "public", kind: "folder", children: [{ label: "orders", kind: "table" }] }],
+      schema: [{ id: "public", kind: "schema", children: [{ label: "orders", kind: "table" }] }],
     });
   });
 

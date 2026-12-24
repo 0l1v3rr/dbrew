@@ -23,7 +23,9 @@ Rough order, not dates. Each milestone should end with a usable app.
 ## 0.3: Browse
 
 - Schema tree: indexes and the other databases of a server (schemas, tables and columns came in
-  0.2).
+  0.2). Done another way: the Structure tab lists tables with their sizes and shows the columns,
+  indexes and foreign keys of a table, and truncates and drops (D-050). Extras are in
+  [ideas.md](ideas.md).
 - Grid prototype (D-015), then a data grid with sorting, filtering and paging. Done for
   PostgreSQL: the table view with a SQL filter, multi-column sort, column picker, paging and a row
   limit per tab (D-035 to D-038).

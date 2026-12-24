@@ -11,6 +11,7 @@ type SidebarHandlers = {
   onOpenNode?: () => void;
   onNewQuery?: () => void;
   onViewDiagram?: () => void;
+  onViewStructure?: () => void;
   onNewConnection?: () => void;
 };
 
@@ -20,6 +21,7 @@ function Sidebar({
   onOpenNode = vi.fn(),
   onNewQuery = vi.fn(),
   onViewDiagram = vi.fn(),
+  onViewStructure = vi.fn(),
   onNewConnection = vi.fn(),
 }: SidebarHandlers): React.JSX.Element {
   const store = useConnectionStore();
@@ -31,6 +33,7 @@ function Sidebar({
       onOpenNode={onOpenNode}
       onNewQuery={onNewQuery}
       onViewDiagram={onViewDiagram}
+      onViewStructure={onViewStructure}
       onOpenSettings={vi.fn()}
       onOpenProjectSettings={onOpenProjectSettings}
       onNewConnection={onNewConnection}
@@ -142,6 +145,50 @@ describe("ConnectionSidebar", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: "View Diagram" }));
 
     expect(onViewDiagram).toHaveBeenCalledWith(expect.objectContaining({ id: "local-postgres" }));
+  });
+
+  it("opens the structure of a connection from its context menu", async () => {
+    const onViewStructure = vi.fn();
+    await renderSidebar({ onViewStructure });
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: /Local Postgres/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Structure" }));
+
+    expect(onViewStructure).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "local-postgres" }),
+      undefined,
+    );
+  });
+
+  it.each([
+    ["a schema", "public", "public"],
+    ["a table", /^orders/, "public.orders"],
+  ])("opens the structure of %s from the schema tree", async (_, name, nodeId) => {
+    const onViewStructure = vi.fn();
+    await renderSidebar({ onViewStructure });
+    fireEvent.click(screen.getByRole("button", { name: /Local Postgres/ }));
+    const tree = within(screen.getByRole("tree", { name: "Local Postgres schema" }));
+    fireEvent.click(tree.getByRole("treeitem", { name: "public" }));
+
+    fireEvent.contextMenu(tree.getByRole("treeitem", { name }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Structure" }));
+
+    expect(onViewStructure).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "local-postgres" }),
+      expect.objectContaining({ id: nodeId }),
+    );
+  });
+
+  it("offers no structure for a folder of views", async () => {
+    await renderSidebar();
+    fireEvent.click(screen.getByRole("button", { name: /Local Postgres/ }));
+    const tree = within(screen.getByRole("tree", { name: "Local Postgres schema" }));
+    fireEvent.click(tree.getByRole("treeitem", { name: "public" }));
+
+    fireEvent.contextMenu(tree.getByRole("treeitem", { name: "Views" }));
+    await screen.findByRole("menuitem", { name: "Copy Name" });
+
+    expect(screen.queryByRole("menuitem", { name: "Structure" })).not.toBeInTheDocument();
   });
 
   it("asks for a new connection in a project from its actions menu", async () => {

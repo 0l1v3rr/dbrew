@@ -14,12 +14,13 @@ mod names;
 mod relation;
 mod results;
 mod scan;
+pub(crate) mod structure;
 mod tree;
 
 pub(crate) use details::{
     DetailRow, ForeignKeyPart, IndexPart, Indexes, foreign_keys, table_details,
 };
-pub(crate) use names::{quote, split_table_id};
+pub(crate) use names::{quote, split_table_id, unquote};
 pub(crate) use relation::{Bind, Column, Encode, Relation};
 pub(crate) use results::{Results, Runs};
 #[cfg(test)]

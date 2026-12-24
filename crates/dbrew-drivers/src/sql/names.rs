@@ -8,12 +8,18 @@ pub(crate) fn quote(name: &str, mark: char) -> String {
 /// The schema and the name of a table from the id of its node: two quoted names with a dot
 /// between them.
 pub(crate) fn split_table_id(id: &str, mark: char) -> Option<(String, String)> {
-    let (schema, rest) = unquote(id, mark)?;
-    let (table, rest) = unquote(rest.strip_prefix('.')?, mark)?;
+    let (schema, rest) = take_quoted(id, mark)?;
+    let (table, rest) = take_quoted(rest.strip_prefix('.')?, mark)?;
     rest.is_empty().then_some((schema, table))
 }
 
-fn unquote(text: &str, mark: char) -> Option<(String, &str)> {
+/// The name of a schema from the id of its node: one quoted name.
+pub(crate) fn unquote(id: &str, mark: char) -> Option<String> {
+    let (name, rest) = take_quoted(id, mark)?;
+    rest.is_empty().then_some(name)
+}
+
+fn take_quoted(text: &str, mark: char) -> Option<(String, &str)> {
     let mut rest = text.strip_prefix(mark)?;
     let mut name = String::new();
     loop {

@@ -91,7 +91,7 @@ pub struct DiagramPoint {
 }
 
 /// A tab of the main panel, kept so the next start can open it again: a table, a query with
-/// its text, or a diagram with what the user arranged in it.
+/// its text, a diagram with what the user arranged in it, or the structure of a schema.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(
     tag = "kind",
@@ -122,6 +122,15 @@ pub enum SavedTab {
         keys_only: bool,
         /// By the id of the table's schema node. The other tables are laid out automatically.
         positions: BTreeMap<String, DiagramPoint>,
+    },
+    Structure {
+        id: String,
+        title: String,
+        connection_id: String,
+        /// The id of the node of the schema it shows; none shows the first one.
+        schema_id: Option<String>,
+        /// The id of the node of the table it is opened on; none shows the list.
+        table_id: Option<String>,
     },
 }
 
@@ -170,6 +179,26 @@ mod tests {
                     "public.orders".to_owned(),
                     DiagramPoint { x: 40, y: -12 }
                 )]),
+            }
+        );
+    }
+
+    #[test]
+    fn reads_a_structure_tab_with_where_it_is() {
+        let tab: SavedTab = serde_json::from_str(
+            r#"{"kind":"structure","id":"c1:structure","title":"shop Structure",
+                "connectionId":"c1","schemaId":"public","tableId":null}"#,
+        )
+        .unwrap();
+
+        assert_eq!(
+            tab,
+            SavedTab::Structure {
+                id: "c1:structure".to_owned(),
+                title: "shop Structure".to_owned(),
+                connection_id: "c1".to_owned(),
+                schema_id: Some("public".to_owned()),
+                table_id: None,
             }
         );
     }

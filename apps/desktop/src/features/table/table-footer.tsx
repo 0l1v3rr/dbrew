@@ -2,19 +2,17 @@ import type { ReadOnlyReason } from "@/bindings.gen.ts";
 import type { SelectionStats } from "@/components/data-grid/selection-stats.ts";
 import { OptionSelect } from "@/components/option-select.tsx";
 import { ProductionBadge } from "@/components/production-badge.tsx";
+import { ReadOnlyBadge } from "@/components/read-only-badge.tsx";
 import { StatusBar } from "@/components/status-bar.tsx";
 import { TooltipIconButton } from "@/components/tooltip-icon-button.tsx";
-import { Badge } from "@/components/ui/badge.tsx";
 import { Separator } from "@/components/ui/separator.tsx";
 import { Spinner } from "@/components/ui/spinner.tsx";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx";
 import { rowLimits } from "@/features/settings/preferences-store.ts";
 import {
   CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CopyPlusIcon,
-  LockIcon,
   PlusIcon,
   RotateCwIcon,
   Trash2Icon,
@@ -174,15 +172,7 @@ export function TableFooter({
         <Trash2Icon data-icon="inline-start" />
         <span className="@max-4xl:hidden">Delete</span>
       </TooltipIconButton>
-      {readOnly && (
-        <Tooltip>
-          <TooltipTrigger render={<Badge variant="outline" className="ml-1.5" />}>
-            <LockIcon data-icon="inline-start" className="text-warning" />
-            <span className="@max-2xl:hidden">Read-Only</span>
-          </TooltipTrigger>
-          <TooltipContent>{readOnlyReasons[readOnly]}</TooltipContent>
-        </Tooltip>
-      )}
+      {readOnly && <ReadOnlyBadge reason={readOnlyReasons[readOnly]} className="ml-1.5" />}
       {production && <ProductionBadge className="ml-1.5" />}
       {stats && (
         <span className="min-w-0 flex-1 truncate px-1.5 text-right" title={describeStats(stats)}>

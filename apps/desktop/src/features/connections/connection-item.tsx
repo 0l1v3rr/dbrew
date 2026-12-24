@@ -39,6 +39,7 @@ export type ConnectionItemProps = {
   onOpenNode: (node: SchemaNode) => void;
   onNewQuery: (node?: SchemaNode) => void;
   onViewDiagram: () => void;
+  onViewStructure: (node?: SchemaNode) => void;
   onEdit: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
@@ -69,6 +70,7 @@ export function ConnectionItem({
   onOpenNode,
   onNewQuery,
   onViewDiagram,
+  onViewStructure,
   onEdit,
   onDuplicate,
   onDelete,
@@ -94,6 +96,9 @@ export function ConnectionItem({
     otherProjects: projects.filter((project) => project.id !== groupId),
     onNewQuery,
     onViewDiagram,
+    onViewStructure: () => {
+      onViewStructure();
+    },
     onConnect,
     onDisconnect,
     onRefresh,
@@ -175,6 +180,7 @@ export function ConnectionItem({
               node={node}
               onOpen={onOpenNode}
               onNewQuery={onNewQuery}
+              onViewStructure={onViewStructure}
               onRefresh={onRefresh}
             />
           )}

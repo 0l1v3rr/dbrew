@@ -28,6 +28,9 @@ its own is the update check, which you can turn off.
   SSH tunnels, passwords in the OS keychain, Duplicate for a second connection to the same server.
   Production is always marked in red.
 - **Schema tree:** schemas, tables, views, functions and columns with their types and keys.
+- **Structure:** the tables and views of a schema with their rows, sizes and comments, and for a
+  table its columns, indexes and foreign keys. Truncate or drop tables and drop columns, one or
+  several at once, with the SQL shown before it runs.
 - **Data grid:** filter with a SQL `WHERE`, sort by several columns, pick columns, page through
   large tables, auto refresh every few seconds. Edit, add, duplicate and delete rows, saved in one
   transaction; a tab with unsaved edits shows a dot and asks before it closes. Count, Sum and

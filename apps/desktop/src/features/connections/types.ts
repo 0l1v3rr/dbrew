@@ -14,7 +14,7 @@ import type { TreeNode } from "@/components/tree-view/flatten-tree.ts";
 
 export const UNGROUPED = "ungrouped";
 
-export type SchemaNodeKind = "folder" | "table" | "view" | "function" | "column" | "key";
+export type SchemaNodeKind = "schema" | "folder" | "table" | "view" | "function" | "column" | "key";
 
 export type SchemaNode = Omit<TreeNode, "children"> & {
   kind: SchemaNodeKind;

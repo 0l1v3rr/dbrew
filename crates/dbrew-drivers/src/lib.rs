@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use dbrew_core::{
     ConnectionConfig, ConnectionSecrets, ConnectionTest, Endpoint, Engine, Field, ForeignKey,
-    QueryResult, RowChange, SSH_PASSPHRASE, SchemaNode, ServerEndpoint, SshAuth, TableDetails,
-    TablePage, TableQuery,
+    QueryResult, RowChange, SSH_PASSPHRASE, SchemaNode, SchemaStructure, ServerEndpoint, SshAuth,
+    StructureChange, TableDetails, TablePage, TableQuery, TableStructure,
 };
 
 use crate::tunnel::Tunnel;
@@ -41,6 +41,8 @@ pub enum DriverError {
     Ssh(String),
     #[error("the SSH server shows a key that is not trusted: {fingerprint}")]
     UnknownHostKey { fingerprint: String },
+    #[error("schema {0} does not exist")]
+    UnknownSchema(String),
     #[error("table {0} does not exist")]
     UnknownTable(String),
     #[error("column {0} does not exist")]
@@ -70,6 +72,14 @@ pub trait Driver: Send + Sync {
     async fn foreign_keys(&self) -> Result<Vec<ForeignKey>, DriverError>;
     /// Nullable, unique and indexed columns and the row estimate of every table in `schema`.
     async fn table_details(&self) -> Result<Vec<TableDetails>, DriverError>;
+    /// What the Structure tab lists for a schema: its tables and views with their sizes and what
+    /// the user may do to them. `schema` is the id of its node.
+    async fn schema_structure(&self, schema: &str) -> Result<SchemaStructure, DriverError>;
+    /// The columns, indexes and foreign keys of a table or view. `table` is the id of its node.
+    async fn table_structure(&self, table: &str) -> Result<TableStructure, DriverError>;
+    /// The SQL that makes a change to the structure. It runs nothing: the user reads the SQL
+    /// first, and `run_query` runs it.
+    async fn structure_sql(&self, change: &StructureChange) -> Result<String, DriverError>;
     /// One page of the rows of a table. `table` is the id of its schema node.
     async fn table_page(&self, table: &str, query: &TableQuery) -> Result<TablePage, DriverError>;
     /// Applies all changes or none of them.
@@ -109,6 +119,18 @@ impl Driver for Tunneled {
 
     async fn table_details(&self) -> Result<Vec<TableDetails>, DriverError> {
         self.driver.table_details().await
+    }
+
+    async fn schema_structure(&self, schema: &str) -> Result<SchemaStructure, DriverError> {
+        self.driver.schema_structure(schema).await
+    }
+
+    async fn table_structure(&self, table: &str) -> Result<TableStructure, DriverError> {
+        self.driver.table_structure(table).await
+    }
+
+    async fn structure_sql(&self, change: &StructureChange) -> Result<String, DriverError> {
+        self.driver.structure_sql(change).await
     }
 
     async fn table_page(&self, table: &str, query: &TableQuery) -> Result<TablePage, DriverError> {

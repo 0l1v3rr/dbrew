@@ -1,4 +1,11 @@
-import { CopyIcon, EyeIcon, FileCodeIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
+import {
+  CopyIcon,
+  EyeIcon,
+  FileCodeIcon,
+  RefreshCwIcon,
+  TablePropertiesIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { Shortcut } from "@/components/shortcut.tsx";
 import {
   ContextMenuGroup,
@@ -14,6 +21,7 @@ export type SchemaNodeMenuProps = {
   node: SchemaNode;
   onOpen?: (node: SchemaNode) => void;
   onNewQuery?: (node: SchemaNode) => void;
+  onViewStructure?: (node: SchemaNode) => void;
   onRefresh?: () => void;
 };
 
@@ -21,11 +29,13 @@ export function SchemaNodeMenu({
   node,
   onOpen,
   onNewQuery,
+  onViewStructure,
   onRefresh,
 }: SchemaNodeMenuProps): React.JSX.Element {
   const isTable = node.kind === "table";
   const hasRows = isTable || node.kind === "view";
-  const refreshable = isTable || node.kind === "folder";
+  const isSchema = node.kind === "schema";
+  const refreshable = isTable || isSchema || node.kind === "folder";
 
   return (
     <>
@@ -44,6 +54,12 @@ export function SchemaNodeMenu({
           <ContextMenuItem onClick={() => onNewQuery?.(node)}>
             <FileCodeIcon />
             New Query
+          </ContextMenuItem>
+        )}
+        {(hasRows || isSchema) && (
+          <ContextMenuItem onClick={() => onViewStructure?.(node)}>
+            <TablePropertiesIcon />
+            Structure
           </ContextMenuItem>
         )}
         <ContextMenuItem

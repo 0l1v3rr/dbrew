@@ -542,6 +542,41 @@ Approved by Oliver on 2026-12-24.
   larger ones. The full size goes to `diagrams/` in the app data folder, and the answer has its
   path: many clients show an image to the AI but not to the user. The newest 20 are kept.
 
+**D-050: The Structure tab reads the catalog and changes it only through SQL the user has read.**
+Set with the structure tab on 2026-12-24, after Oliver asked for a page like DBeaver's schema
+view and phpMyAdmin's table structure, with truncate and drop.
+
+- **One tab per connection (refines D-037).** A saved tab has a fourth kind, `structure`
+  (connection, schema, table). It lists one schema and steps into a table; a select switches the
+  schema. Structure on a schema or a table in the sidebar opens that tab at that place.
+- **Two reads, engine-neutral (D-020).** `Driver::schema_structure` gives the relations of a
+  schema: row estimate, data and index size in bytes, comment and `properties`, a list of label
+  and value pairs for what only one engine has (owner, tablespace, engine, collation), so the UI
+  shows any engine without knowing it. `Driver::table_structure` gives columns (type, nullable,
+  default, extra, comment, key), indexes and foreign keys with their rules. SQLite has no sizes
+  and no row counts (D-047): reading them would scan the file.
+- **Changes are SQL the user reads first.** `Driver::structure_sql(StructureChange)` writes the
+  statements for Drop, Truncate and Drop Columns and runs nothing. The dialog shows them, and
+  `run_query` (D-039) runs exactly that text. A relation is looked up in the catalog by the id
+  the UI sent and its name is quoted from the catalog, so an id never becomes SQL. PostgreSQL
+  and MySQL drop several tables in one statement, so tables that point to each other go together;
+  PostgreSQL also truncates several at once. On PostgreSQL the statements are one transaction, on
+  MySQL and SQLite each one stands alone, as in any client.
+- **The SQL word.** The action is called Truncate everywhere. SQLite has no `TRUNCATE`, so there
+  it is `DELETE FROM`, which the dialog shows.
+- **CASCADE** is offered only where it does something: PostgreSQL (`SchemaStructure.cascade`).
+- **Permissions are a hint, the database decides.** PostgreSQL asks exactly: the owner of a
+  relation or of its schema may drop it, the owner may drop columns, `TRUNCATE` is a privilege,
+  and a server in recovery or read-only allows nothing. MySQL and MariaDB have no function to
+  ask, so the driver reads the account's own grants (`information_schema`, DROP and ALTER, on
+  everything, the schema or the table) and `@@read_only`; privileges that come through a role
+  are not in there, so an account that has roles counts as allowed. SQLite allows changes when
+  the OS lets us write the file. What is not allowed is disabled; whatever runs can still be
+  refused, and the database's message is shown.
+- **Confirmation** follows the delete pattern of [design.md](design.md): type the name of the
+  one thing, or the connection name for several.
+- **Left out for now:** see Structure extras in [ideas.md](ideas.md).
+
 ## Proposed
 
 **D-P06: Frontend state.** TanStack Query for anything loaded through IPC, Zustand only if shared

@@ -3,7 +3,8 @@ use std::collections::HashSet;
 use async_trait::async_trait;
 use dbrew_core::{
     ColumnKey, ConnectionConfig, ConnectionSecrets, DataKind, Endpoint, ForeignKey, QueryResult,
-    RowChange, SchemaNode, SchemaNodeKind, TableDetails, TablePage, TableQuery,
+    RowChange, SchemaNode, SchemaNodeKind, SchemaStructure, StructureChange, TableDetails,
+    TablePage, TableQuery, TableStructure,
 };
 use sqlx::mysql::{MySqlConnectOptions, MySqlPoolOptions, MySqlSslMode};
 use sqlx::{ConnectOptions, Connection, Executor, MySqlPool};
@@ -14,6 +15,7 @@ use crate::sql::{
 use crate::{CONNECT_TIMEOUT, Driver, DriverError};
 
 mod query;
+mod structure;
 mod table;
 
 /// The schemas the query is about: the database of the connection, or every database but the
@@ -339,6 +341,18 @@ impl Driver for Mysql {
         let rows: Vec<DetailRow> = self.rows(TABLE_DETAILS).await?;
         let indexes: Vec<IndexRow> = self.rows(INDEXES).await?;
         Ok(table_details(rows, &indexes_by_table(indexes)))
+    }
+
+    async fn schema_structure(&self, schema: &str) -> Result<SchemaStructure, DriverError> {
+        structure::schema(&self.pool, schema).await
+    }
+
+    async fn table_structure(&self, table: &str) -> Result<TableStructure, DriverError> {
+        structure::table(&self.pool, table).await
+    }
+
+    async fn structure_sql(&self, change: &StructureChange) -> Result<String, DriverError> {
+        structure::change_sql(&self.pool, change).await
     }
 
     async fn table_page(&self, table: &str, query: &TableQuery) -> Result<TablePage, DriverError> {

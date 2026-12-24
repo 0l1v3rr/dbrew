@@ -13,13 +13,13 @@ function node(
 }
 
 describe("toSchemaNodes", () => {
-  it("shows schemas as folders and keeps the tree", () => {
+  it("keeps a schema apart from a folder and keeps the tree", () => {
     const nodes = toSchemaNodes([
       node("public", { type: "schema" }, [node("public.orders", { type: "table" })]),
     ]);
 
     expect(nodes).toMatchObject([
-      { kind: "folder", children: [{ id: "public.orders", kind: "table", icon: TableIcon }] },
+      { kind: "schema", children: [{ id: "public.orders", kind: "table", icon: TableIcon }] },
     ]);
   });
 

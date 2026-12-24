@@ -51,11 +51,33 @@ use AI coding tools such as Claude Code.
 ### Browse
 
 - Schema tree: databases, schemas, tables, views, columns, indexes, foreign keys.
-- Table structure view.
+- Structure tab (below).
 - Data view with sorting, filtering and paging: a raw SQL filter (what comes after WHERE), sort
   by several columns, hide, reorder and pin columns, a row limit per tab.
 - Auto refresh per tab (Off, 5, 10, 30 or 60 s, not saved): the next reload starts that long after
   the last one finished, and it pauses while there are pending changes.
+
+### Structure
+
+- Structure in the right-click menu of a connection, a schema or a table opens the structure tab
+  of the connection (D-050), one per connection. With several schemas a select in its toolbar
+  switches between them.
+- The list: every table and view of the schema with its row estimate, data, index and total size,
+  comment and what only its engine knows (PostgreSQL: owner, tablespace, row security; MySQL and
+  MariaDB: engine, collation, auto increment, created, updated; SQLite: strict, without rowid).
+  Search by name or comment, sort by name, rows or a size.
+- A click on a name opens the table: its columns (type, nullable, default, extra such as
+  `auto_increment` or `identity always`, comment, key), its indexes (columns, primary or unique,
+  method), its foreign keys (a click goes to the referenced table; the rules on update and
+  delete) and the information of the list. Open and New Query lead to its data.
+- Changes, for what the database user may do: Truncate and Drop for one table or the selected
+  ones, Drop for a view, Drop Column for one column or the selected ones. Each shows the SQL that
+  will run and asks for the name (the connection name when it is about several things);
+  PostgreSQL has a CASCADE checkbox. On a production connection the dialog says so. SQLite has no
+  TRUNCATE, so Truncate runs `DELETE FROM`, and the dialog shows that.
+- What the user may not do is disabled, and a schema where nothing can be changed shows the
+  Read-Only chip. The database has the last word: its message is shown when a change fails.
+- Not built yet, on purpose: see Structure extras in [ideas.md](ideas.md).
 
 ### Data Grid
 

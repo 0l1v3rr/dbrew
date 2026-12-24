@@ -1,0 +1,286 @@
+import { Trash2Icon } from "lucide-react";
+import { RowActionsMenu } from "@/components/row-actions-menu.tsx";
+import { Badge } from "@/components/ui/badge.tsx";
+import { Button } from "@/components/ui/button.tsx";
+import { Checkbox } from "@/components/ui/checkbox.tsx";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu.tsx";
+import { ScrollArea } from "@/components/ui/scroll-area.tsx";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table.tsx";
+import { keyIcons } from "@/features/connections/schema-icons.ts";
+import type { RelationSummary, TableStructure } from "@/features/structure/api.ts";
+import { ColumnMenuItems } from "@/features/structure/column-menu-items.tsx";
+import { formatBytes, formatRows, totalBytes } from "@/features/structure/structure-model.ts";
+import { StructureSection } from "@/features/structure/structure-section.tsx";
+import { StructureTable } from "@/features/structure/structure-table.tsx";
+
+export type TableDetailProps = {
+  relation: RelationSummary;
+  table: TableStructure;
+  /** The names of the other relations of the schema, by id, for the foreign keys. */
+  names: ReadonlyMap<string, string>;
+  selected: ReadonlySet<string>;
+  onSelectedChange: (selected: Set<string>) => void;
+  onDropColumns: (columns: string[]) => void;
+  onOpenReference: (tableId: string) => void;
+};
+
+function information(relation: RelationSummary): [label: string, value: string][] {
+  const facts: [string, string][] = [];
+  if (relation.rows !== null) {
+    facts.push(["Rows", formatRows(relation.rows)]);
+  }
+  const sizes: [string, number | null][] = [
+    ["Data Size", relation.dataBytes],
+    ["Index Size", relation.indexBytes],
+    ["Total Size", totalBytes(relation)],
+  ];
+  for (const [label, bytes] of sizes) {
+    if (bytes !== null) {
+      facts.push([label, formatBytes(bytes)]);
+    }
+  }
+  for (const property of relation.properties) {
+    facts.push([property.label, property.value]);
+  }
+  if (relation.comment !== null) {
+    facts.push(["Comment", relation.comment]);
+  }
+  return facts;
+}
+
+export function TableDetail({
+  relation,
+  table,
+  names,
+  selected,
+  onSelectedChange,
+  onDropColumns,
+  onOpenReference,
+}: TableDetailProps): React.JSX.Element {
+  const chosen = table.columns.filter((column) => selected.has(column.name));
+  const facts = information(relation);
+
+  return (
+    <ScrollArea className="min-h-0 flex-1">
+      <div className="flex flex-col gap-5 p-4">
+        <StructureSection
+          title="Columns"
+          count={table.columns.length}
+          empty="This table has no columns."
+          actions={
+            chosen.length > 0 && (
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={!relation.canDropColumns}
+                onClick={() => {
+                  onDropColumns(chosen.map((column) => column.name));
+                }}
+              >
+                <Trash2Icon data-icon="inline-start" />
+                {chosen.length === 1 ? "Drop Column" : `Drop ${String(chosen.length)} Columns`}
+              </Button>
+            )
+          }
+        >
+          <StructureTable aria-label="Columns">
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="w-8">
+                  <Checkbox
+                    aria-label="Select all columns"
+                    checked={chosen.length > 0 && chosen.length === table.columns.length}
+                    indeterminate={chosen.length > 0 && chosen.length < table.columns.length}
+                    onCheckedChange={(checked) => {
+                      onSelectedChange(
+                        new Set(checked ? table.columns.map((column) => column.name) : []),
+                      );
+                    }}
+                  />
+                </TableHead>
+                <TableHead className="w-10 text-right">#</TableHead>
+                <TableHead>Name</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead>Nullable</TableHead>
+                <TableHead>Default</TableHead>
+                <TableHead>Extra</TableHead>
+                <TableHead>Comment</TableHead>
+                <TableHead className="w-8" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {table.columns.map((column, index) => {
+                const KeyIcon = column.key === null ? null : keyIcons[column.key];
+                const checked = selected.has(column.name);
+                const menu = (
+                  <ColumnMenuItems
+                    name={column.name}
+                    canDrop={relation.canDropColumns}
+                    onDrop={() => {
+                      onDropColumns([column.name]);
+                    }}
+                  />
+                );
+                return (
+                  <ContextMenu key={column.name}>
+                    <ContextMenuTrigger
+                      render={
+                        <TableRow
+                          data-state={checked ? "selected" : undefined}
+                          className="group/row data-popup-open:bg-muted/50 data-[state=selected]:bg-primary/10"
+                        />
+                      }
+                    >
+                      <TableCell>
+                        <Checkbox
+                          aria-label={`Select ${column.name}`}
+                          checked={checked}
+                          onCheckedChange={(next) => {
+                            const picked = new Set(selected);
+                            if (next) {
+                              picked.add(column.name);
+                            } else {
+                              picked.delete(column.name);
+                            }
+                            onSelectedChange(picked);
+                          }}
+                        />
+                      </TableCell>
+                      <TableCell className="text-right text-muted-foreground tabular-nums">
+                        {index + 1}
+                      </TableCell>
+                      <TableCell>
+                        <span className="flex items-center gap-1.5 font-medium">
+                          {column.name}
+                          {KeyIcon && <KeyIcon className="size-3.5" />}
+                        </span>
+                      </TableCell>
+                      <TableCell className="font-mono text-xs">{column.dataType}</TableCell>
+                      <TableCell className={column.nullable ? "" : "text-muted-foreground"}>
+                        {column.nullable ? "Yes" : "No"}
+                      </TableCell>
+                      <TableCell className="max-w-64 truncate font-mono text-xs">
+                        {column.default}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{column.extra}</TableCell>
+                      <TableCell className="max-w-80 truncate text-muted-foreground">
+                        {column.comment}
+                      </TableCell>
+                      <TableCell className="py-0">
+                        <RowActionsMenu label={`Actions for ${column.name}`}>{menu}</RowActionsMenu>
+                      </TableCell>
+                    </ContextMenuTrigger>
+                    <ContextMenuContent className="min-w-40">{menu}</ContextMenuContent>
+                  </ContextMenu>
+                );
+              })}
+            </TableBody>
+          </StructureTable>
+        </StructureSection>
+        <StructureSection
+          title="Indexes"
+          count={table.indexes.length}
+          empty="This table has no indexes."
+        >
+          <StructureTable aria-label="Indexes">
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>Name</TableHead>
+                <TableHead>Columns</TableHead>
+                <TableHead>Kind</TableHead>
+                <TableHead>Method</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {table.indexes.map((index) => (
+                <TableRow key={index.name}>
+                  <TableCell className="font-medium">{index.name}</TableCell>
+                  <TableCell className="font-mono text-xs">{index.columns.join(", ")}</TableCell>
+                  <TableCell>
+                    {index.primary ? (
+                      <Badge variant="outline" className="text-primary-key">
+                        Primary
+                      </Badge>
+                    ) : index.unique ? (
+                      <Badge variant="outline" className="text-unique-key">
+                        Unique
+                      </Badge>
+                    ) : (
+                      <span className="text-muted-foreground">Index</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">{index.method}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </StructureTable>
+        </StructureSection>
+        <StructureSection
+          title="Foreign Keys"
+          count={table.foreignKeys.length}
+          empty="This table has no foreign keys."
+        >
+          <StructureTable aria-label="Foreign keys">
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>Name</TableHead>
+                <TableHead>Columns</TableHead>
+                <TableHead>References</TableHead>
+                <TableHead>On Update</TableHead>
+                <TableHead>On Delete</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {table.foreignKeys.map((key) => {
+                const name = names.get(key.references);
+                const columns = key.columns.join(", ");
+                return (
+                  <TableRow key={`${key.name ?? ""}:${columns}:${key.references}`}>
+                    <TableCell className="font-medium">{key.name}</TableCell>
+                    <TableCell className="font-mono text-xs">{columns}</TableCell>
+                    <TableCell className="font-mono text-xs">
+                      {name === undefined ? (
+                        key.references
+                      ) : (
+                        <button
+                          type="button"
+                          className="rounded-sm text-foreign-key outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
+                          onClick={() => {
+                            onOpenReference(key.references);
+                          }}
+                        >
+                          {name}
+                        </button>
+                      )}{" "}
+                      ({key.referencedColumns.join(", ")})
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">{key.onUpdate}</TableCell>
+                    <TableCell className="text-muted-foreground">{key.onDelete}</TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </StructureTable>
+        </StructureSection>
+        <StructureSection
+          title="Information"
+          count={facts.length}
+          empty="The database says nothing more about it."
+        >
+          <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 px-3 py-2.5 text-[13px]">
+            {facts.map(([label, value]) => (
+              <div key={label} className="col-span-2 grid grid-cols-subgrid">
+                <dt className="text-muted-foreground">{label}</dt>
+                <dd className="min-w-0 break-words tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </StructureSection>
+      </div>
+    </ScrollArea>
+  );
+}

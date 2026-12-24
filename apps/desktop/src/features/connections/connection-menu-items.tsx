@@ -7,6 +7,7 @@ import {
   PencilIcon,
   PlugIcon,
   RefreshCwIcon,
+  TablePropertiesIcon,
   Trash2Icon,
   UnplugIcon,
   WorkflowIcon,
@@ -30,6 +31,7 @@ export type ConnectionMenuItemsProps = {
   otherProjects: Project[];
   onNewQuery: () => void;
   onViewDiagram: () => void;
+  onViewStructure: () => void;
   onConnect: () => void;
   onDisconnect: () => void;
   onRefresh: () => void;
@@ -46,6 +48,7 @@ export function ConnectionMenuItems({
   otherProjects,
   onNewQuery,
   onViewDiagram,
+  onViewStructure,
   onConnect,
   onDisconnect,
   onRefresh,
@@ -68,6 +71,10 @@ export function ConnectionMenuItems({
         <ContextMenuItem onClick={onViewDiagram}>
           <WorkflowIcon />
           View Diagram
+        </ContextMenuItem>
+        <ContextMenuItem onClick={onViewStructure}>
+          <TablePropertiesIcon />
+          Structure
         </ContextMenuItem>
         {status === "connected" ? (
           <>

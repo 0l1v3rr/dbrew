@@ -7,6 +7,7 @@ pub mod project;
 pub mod query;
 pub mod schema;
 pub mod settings;
+pub mod structure;
 pub mod table;
 
 pub use connection::{
@@ -30,6 +31,10 @@ pub use schema::{
     ColumnDetails, ColumnKey, DataKind, ForeignKey, SchemaNode, SchemaNodeKind, TableDetails,
 };
 pub use settings::{DiagramPoint, Preferences, SavedTab, SavedTabs, Theme, UnknownTheme};
+pub use structure::{
+    ColumnStructure, ForeignKeyStructure, IndexStructure, Property, RelationKind, RelationSummary,
+    SchemaStructure, StructureChange, TableStructure,
+};
 pub use table::{
     ReadOnlyReason, RowChange, TableColumn, TablePage, TableQuery, TableRow, TableSort,
 };

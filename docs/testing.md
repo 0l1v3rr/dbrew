@@ -58,6 +58,12 @@ is drawn on a canvas, so check `get_diagram` in the running app, also with the w
   tested per engine against the test databases.
   A test that renders a `Command` (cmdk) stubs `ResizeObserver` and `scrollIntoView`, which jsdom
   lacks, in `beforeEach`: `unstubGlobals` removes a stub made in `beforeAll` before the first test.
+- The Structure tab through its pure part (`structure-model.ts`), its hook and its view with
+  mocked commands: the list, the table page, every change with its dialog, what is disabled. What
+  a change may do is decided by the driver: the SQL of every change (`sql/structure.rs`), what
+  each engine allows by kind and privilege (unit tests next to each `structure.rs`) and, against
+  the test databases, the sizes and comments, the read-only user, an id that is not one relation
+  (never part of the SQL) and a real drop of columns, truncate and drop on a scratch table.
 - MCP permission checks: a forbidden action must be refused, by the access check (`tools.rs`
   tests) and by the database (`run_read_only` in `tests/postgres.rs`, `tests/mysql.rs` and
   `tests/sqlite.rs`: every kind of write, and a write after `COMMIT`). SQLite tests that write

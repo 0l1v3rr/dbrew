@@ -23,6 +23,13 @@ Format: `- **Name:** one sentence. (date, who)`
   Settings tab to manage them. Worth it only for a driver that is very large or needs a vendor
   client we may not ship (Oracle, DuckDB); it needs a download source, which D-013 does not allow
   today. (2026-12-15 and 2026-12-17, Oliver)
+- **Structure extras:** rename a table or column, add or change a column, add and drop an index or
+  a foreign key, create a table, the DDL of a table (`SHOW CREATE TABLE`, `pg_get_viewdef`),
+  sections for functions, sequences, types and triggers, the per-column collation and CHECK
+  constraints, partitions under their parent, the size of each index, RESTART IDENTITY for a
+  PostgreSQL truncate, VACUUM, ANALYZE and OPTIMIZE, an exact row count on request, export of
+  the structure as SQL, a schema's own actions (create, drop, comment), an MCP tool for the
+  sizes, and Drop Table in the sidebar menu, which is still a placeholder. (2026-12-24, Claude)
 - **SQLite extras:** edit tables without a primary key by their rowid, an exact row count on
   request, a New Database button that creates a file, attached databases in the tree. (2026-12-21,
   Claude)
@@ -58,7 +65,7 @@ Format: `- **Name:** one sentence. (date, who)`
 - **Export and copy as:** the current rows or selection as CSV, JSON or INSERT statements.
   (2026-12-17, Claude)
 - **Table view extras:** distinct count of a selection in the bottom bar, remember columns and sort
-  per table, a Structure tab next to Data. (2026-12-17, Claude)
+  per table. (2026-12-17, Claude)
 - **SSH extras:** read `~/.ssh/known_hosts` and `~/.ssh/config`, jump hosts, the SSH agent on
   Windows, one SSH session shared by the connections of a bastion, a list of trusted servers to
   review and forget. (2026-12-17, Claude)

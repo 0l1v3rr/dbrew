@@ -1,6 +1,7 @@
 use dbrew_core::{
     ConnectionConfig, ConnectionInput, ConnectionSecrets, ConnectionTest, Field, ForeignKey,
-    QueryResult, RowChange, SchemaNode, TableDetails, TablePage, TableQuery,
+    QueryResult, RowChange, SchemaNode, SchemaStructure, StructureChange, TableDetails, TablePage,
+    TableQuery, TableStructure,
 };
 use dbrew_drivers::{DriverError, Sessions};
 use dbrew_store::Store;
@@ -179,6 +180,34 @@ pub async fn load_table_details(
     id: String,
 ) -> Result<Vec<TableDetails>, CommandError> {
     Ok(sessions.table_details(&id).await?)
+}
+
+#[tauri::command]
+pub async fn load_schema_structure(
+    sessions: State<'_, Sessions>,
+    id: String,
+    schema: String,
+) -> Result<SchemaStructure, CommandError> {
+    Ok(sessions.schema_structure(&id, &schema).await?)
+}
+
+#[tauri::command]
+pub async fn load_table_structure(
+    sessions: State<'_, Sessions>,
+    id: String,
+    table: String,
+) -> Result<TableStructure, CommandError> {
+    Ok(sessions.table_structure(&id, &table).await?)
+}
+
+/// The SQL of a change to the structure, for the user to read. `run_query` runs it.
+#[tauri::command]
+pub async fn structure_change_sql(
+    sessions: State<'_, Sessions>,
+    id: String,
+    change: StructureChange,
+) -> Result<String, CommandError> {
+    Ok(sessions.structure_sql(&id, &change).await?)
 }
 
 #[tauri::command]

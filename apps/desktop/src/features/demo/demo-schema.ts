@@ -33,7 +33,7 @@ export const demoSchema: SchemaNode[] = [
   {
     id: "public",
     label: "public",
-    kind: "folder",
+    kind: "schema",
     icon: FolderIcon,
     children: [
       table("public", "customers", [
@@ -95,7 +95,7 @@ export const demoSchema: SchemaNode[] = [
   {
     id: "audit",
     label: "audit",
-    kind: "folder",
+    kind: "schema",
     icon: FolderIcon,
     children: [
       table("audit", "events", [

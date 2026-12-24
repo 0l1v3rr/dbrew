@@ -5,7 +5,8 @@ use std::sync::atomic::AtomicBool;
 use async_trait::async_trait;
 use dbrew_core::{
     ColumnKey, ConnectionConfig, DataKind, Endpoint, ForeignKey, QueryResult, RowChange,
-    SchemaNode, SchemaNodeKind, TableDetails, TablePage, TableQuery,
+    SchemaNode, SchemaNodeKind, SchemaStructure, StructureChange, TableDetails, TablePage,
+    TableQuery, TableStructure,
 };
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow, SqliteValueRef};
 use sqlx::{ConnectOptions, Connection, Decode, Row, SqlitePool, TypeInfo, ValueRef};
@@ -48,6 +49,7 @@ macro_rules! nullable {
 
 // After the macros, which the modules use too.
 mod query;
+mod structure;
 mod table;
 
 const RELATIONS: &str = concat!(
@@ -343,6 +345,18 @@ impl Driver for Sqlite {
                 }
             }),
         ))
+    }
+
+    async fn schema_structure(&self, schema: &str) -> Result<SchemaStructure, DriverError> {
+        structure::schema(&self.pool, self.options.get_filename(), schema).await
+    }
+
+    async fn table_structure(&self, table: &str) -> Result<TableStructure, DriverError> {
+        structure::table(&self.pool, table).await
+    }
+
+    async fn structure_sql(&self, change: &StructureChange) -> Result<String, DriverError> {
+        structure::change_sql(&self.pool, change).await
     }
 
     async fn table_page(&self, table: &str, query: &TableQuery) -> Result<TablePage, DriverError> {

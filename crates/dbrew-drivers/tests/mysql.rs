@@ -3,8 +3,9 @@
 use std::sync::Arc;
 
 use dbrew_core::{
-    ColumnKey, DataKind, Engine, QueryResult, ReadOnlyReason, RowChange, SchemaNodeKind,
-    TableQuery, TableSort,
+    ColumnKey, DataKind, Engine, Property, QueryResult, ReadOnlyReason, RelationKind,
+    RelationSummary, RowChange, SchemaNodeKind, SchemaStructure, StructureChange, TableQuery,
+    TableSort,
 };
 use dbrew_drivers::{DriverError, test};
 
@@ -858,4 +859,403 @@ async fn a_read_only_run_leaves_nothing_behind_for_the_next_run() {
 
     driver.close().await;
     assert!(error.contains("READ ONLY transaction"), "{error}");
+}
+
+/// What the server reports for a foreign key that says nothing about updates or deletes.
+const DEFAULT_RULE: &str = "NO ACTION";
+
+fn relation<'a>(structure: &'a SchemaStructure, name: &str) -> &'a RelationSummary {
+    structure
+        .relations
+        .iter()
+        .find(|relation| relation.name == name)
+        .unwrap_or_else(|| panic!("no relation {name}"))
+}
+
+fn allowed(relation: &RelationSummary) -> (bool, bool, bool) {
+    (
+        relation.can_drop,
+        relation.can_truncate,
+        relation.can_drop_columns,
+    )
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn lists_the_relations_of_a_schema_with_their_sizes_and_comments() {
+    let driver = DB.driver(&DB.shop()).await;
+
+    let shop = driver.schema_structure("`shop`").await.unwrap();
+    let reporting = driver.schema_structure("`reporting`").await.unwrap();
+
+    driver.close().await;
+    let customers = relation(&shop, "customers");
+    assert_eq!(
+        (
+            customers.id.as_str(),
+            customers.kind,
+            customers.comment.as_deref(),
+            customers.data_bytes > Some(0.0),
+            customers.index_bytes > Some(0.0),
+        ),
+        (
+            "`shop`.`customers`",
+            RelationKind::Table,
+            Some("Everyone who signed up, with or without orders."),
+            true,
+            true
+        )
+    );
+    let revenue = relation(&reporting, "customer_revenue");
+    assert_eq!(
+        (revenue.kind, revenue.comment.as_deref(), revenue.data_bytes),
+        (RelationKind::View, None, None)
+    );
+    let engine = |name: &str| {
+        relation(&shop, name)
+            .properties
+            .iter()
+            .find(|property| property.label == "Engine")
+            .map(|property| property.value.as_str())
+    };
+    assert_eq!(
+        [engine("customers"), engine("myisam_table")],
+        [Some("InnoDB"), Some("MyISAM")]
+    );
+    assert!(
+        shop.properties
+            .contains(&Property::new("Character Set", "utf8mb4")),
+        "{:?}",
+        shop.properties
+    );
+    assert!(!shop.cascade);
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn lets_a_user_with_grants_change_a_table_and_one_who_only_reads_nothing() {
+    let owner = DB.driver(&DB.shop()).await;
+    let reader = DB.driver(&DB.config("dbrew_readonly", "shop")).await;
+
+    let as_owner = owner.schema_structure("`shop`").await.unwrap();
+    let as_reader = reader.schema_structure("`shop`").await.unwrap();
+
+    owner.close().await;
+    reader.close().await;
+    assert_eq!(
+        [
+            allowed(relation(&as_owner, "customers")),
+            allowed(relation(&as_reader, "customers"))
+        ],
+        [(true, true, true), (false, false, false)]
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn reports_a_schema_that_does_not_exist() {
+    let driver = DB.driver(&DB.shop()).await;
+
+    let errors = [
+        driver.schema_structure("`missing`").await.unwrap_err(),
+        driver.schema_structure("shop").await.unwrap_err(),
+    ];
+
+    driver.close().await;
+    assert_eq!(
+        errors,
+        [
+            DriverError::UnknownSchema("`missing`".to_owned()),
+            DriverError::UnknownSchema("shop".to_owned())
+        ]
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn describes_the_columns_of_a_table_with_defaults_and_comments() {
+    let driver = DB.driver(&DB.shop()).await;
+
+    let orders = driver.table_structure("`shop`.`orders`").await.unwrap();
+    let customers = driver.table_structure("`shop`.`customers`").await.unwrap();
+
+    driver.close().await;
+    let found: Vec<_> = orders
+        .columns
+        .iter()
+        .map(|column| {
+            (
+                column.name.as_str(),
+                column.data_type.as_str(),
+                column.nullable,
+                column.default.as_deref(),
+                column.extra.as_deref(),
+                column.key,
+            )
+        })
+        .collect();
+    assert_eq!(
+        found,
+        [
+            (
+                "id",
+                "bigint",
+                false,
+                None,
+                Some("auto_increment"),
+                Some(ColumnKey::Primary)
+            ),
+            ("public_id", "char(36)", false, None, None, None),
+            (
+                "customer_id",
+                "bigint",
+                false,
+                None,
+                None,
+                Some(ColumnKey::Foreign)
+            ),
+            (
+                "status",
+                "enum('pending','paid','shipped','cancelled')",
+                false,
+                Some("pending"),
+                None,
+                None
+            ),
+            ("placed_at", "datetime(6)", false, None, None, None),
+            ("note", "text", true, None, None, None),
+        ]
+    );
+    let column = |name: &str| {
+        customers
+            .columns
+            .iter()
+            .find(|column| column.name == name)
+            .unwrap()
+    };
+    assert_eq!(
+        (
+            column("country").comment.as_deref(),
+            column("updated_at").extra.as_deref()
+        ),
+        (
+            Some("ISO 3166-1 alpha-2 code, NULL when unknown."),
+            Some("on update CURRENT_TIMESTAMP(6)")
+        )
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn describes_the_indexes_and_foreign_keys_of_a_table() {
+    let driver = DB.driver(&DB.shop()).await;
+
+    let orders = driver.table_structure("`shop`.`orders`").await.unwrap();
+    let items = driver
+        .table_structure("`shop`.`order_items`")
+        .await
+        .unwrap();
+
+    driver.close().await;
+    let indexes: Vec<_> = orders
+        .indexes
+        .iter()
+        .map(|index| {
+            (
+                index.name.as_str(),
+                index.columns.join(", "),
+                index.unique,
+                index.primary,
+                index.method.as_deref(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        indexes,
+        [
+            ("PRIMARY", "id".to_owned(), true, true, Some("BTREE")),
+            (
+                "orders_customer_fk",
+                "customer_id".to_owned(),
+                false,
+                false,
+                Some("BTREE")
+            ),
+            (
+                "orders_status_placed_at_idx",
+                "status, placed_at".to_owned(),
+                false,
+                false,
+                Some("BTREE")
+            ),
+            (
+                "public_id",
+                "public_id".to_owned(),
+                true,
+                false,
+                Some("BTREE")
+            ),
+        ]
+    );
+    let keys: Vec<_> = items
+        .foreign_keys
+        .iter()
+        .map(|key| {
+            (
+                key.name.as_deref(),
+                key.columns.join(", "),
+                key.references.as_str(),
+                key.referenced_columns.join(", "),
+                key.on_delete.as_str(),
+                key.on_update.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            (
+                Some("order_items_order_fk"),
+                "order_id".to_owned(),
+                "`shop`.`orders`",
+                "id".to_owned(),
+                "CASCADE",
+                DEFAULT_RULE
+            ),
+            (
+                Some("order_items_product_fk"),
+                "product_id".to_owned(),
+                "`shop`.`products`",
+                "id".to_owned(),
+                DEFAULT_RULE,
+                DEFAULT_RULE
+            ),
+        ]
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn writes_the_sql_of_a_change_without_running_it() {
+    let driver = DB.driver(&DB.shop()).await;
+    let ids = |ids: &[&str]| ids.iter().map(|&id| id.to_owned()).collect::<Vec<_>>();
+
+    let drop = driver
+        .structure_sql(&StructureChange::Drop {
+            relations: ids(&[
+                "`shop`.`customers`",
+                "`reporting`.`customer_revenue`",
+                "`shop`.`Weird Names`",
+            ]),
+            cascade: true,
+        })
+        .await;
+    let truncate = driver
+        .structure_sql(&StructureChange::Truncate {
+            tables: ids(&["`shop`.`orders`", "`shop`.`order_items`"]),
+            cascade: false,
+        })
+        .await;
+    let columns = driver
+        .structure_sql(&StructureChange::DropColumns {
+            table: "`shop`.`orders`".to_owned(),
+            columns: ids(&["note", "placed_at"]),
+            cascade: false,
+        })
+        .await;
+
+    driver.close().await;
+    assert_eq!(
+        [drop, truncate, columns],
+        [
+            Ok("DROP TABLE `shop`.`customers`, `shop`.`Weird Names`;\n\
+                DROP VIEW `reporting`.`customer_revenue`;"
+                .to_owned()),
+            Ok("TRUNCATE TABLE `shop`.`orders`;\nTRUNCATE TABLE `shop`.`order_items`;".to_owned()),
+            Ok(
+                "ALTER TABLE `shop`.`orders` DROP COLUMN `note`, DROP COLUMN `placed_at`;"
+                    .to_owned()
+            ),
+        ]
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn refuses_a_change_to_something_that_is_not_one_relation() {
+    let driver = DB.driver(&DB.shop()).await;
+    let drop = |id: &str| StructureChange::Drop {
+        relations: vec![id.to_owned()],
+        cascade: false,
+    };
+    let injected_id = "`shop`.`customers`; DROP TABLE `shop`.`orders`";
+
+    let missing = driver.structure_sql(&drop("`shop`.`missing`")).await;
+    let injected = driver.structure_sql(&drop(injected_id)).await;
+    let view = driver
+        .structure_sql(&StructureChange::Truncate {
+            tables: vec!["`reporting`.`customer_revenue`".to_owned()],
+            cascade: false,
+        })
+        .await;
+
+    driver.close().await;
+    assert_eq!(
+        [missing, injected, view],
+        [
+            Err(DriverError::UnknownTable("`shop`.`missing`".to_owned())),
+            Err(DriverError::UnknownTable(injected_id.to_owned())),
+            Err(DriverError::InvalidChange("only a table can be truncated"))
+        ]
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn runs_the_sql_of_its_changes() {
+    let driver = DB.driver(&DB.shop()).await;
+    let table = "`shop`.`structure_scratch`".to_owned();
+    driver
+        .run_query(
+            "setup",
+            "DROP TABLE IF EXISTS structure_scratch; \
+             CREATE TABLE structure_scratch (id INT PRIMARY KEY, a TEXT, b TEXT); \
+             INSERT INTO structure_scratch VALUES (1, 'a', 'b'), (2, 'c', 'd');",
+        )
+        .await
+        .unwrap();
+    let run = async |change: StructureChange| {
+        let sql = driver.structure_sql(&change).await.unwrap();
+        driver.run_query("change", &sql).await.unwrap()
+    };
+
+    run(StructureChange::DropColumns {
+        table: table.clone(),
+        columns: vec!["a".to_owned(), "b".to_owned()],
+        cascade: false,
+    })
+    .await;
+    let columns = driver.table_structure(&table).await.unwrap().columns;
+    run(StructureChange::Truncate {
+        tables: vec![table.clone()],
+        cascade: false,
+    })
+    .await;
+    let rows = driver
+        .run_query("count", "SELECT count(*) FROM structure_scratch")
+        .await
+        .unwrap()
+        .rows;
+    run(StructureChange::Drop {
+        relations: vec![table.clone()],
+        cascade: false,
+    })
+    .await;
+    let gone = driver.table_structure(&table).await;
+
+    driver.close().await;
+    let names: Vec<_> = columns.iter().map(|column| column.name.as_str()).collect();
+    assert_eq!(names, ["id"]);
+    assert_eq!(rows, [[Some("0".to_owned())]]);
+    assert_eq!(gone, Err(DriverError::UnknownTable(table)));
 }

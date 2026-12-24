@@ -18,6 +18,8 @@ export type ConfirmDeleteDialogProps = {
   description: React.ReactNode;
   confirmText: string;
   actionLabel: string;
+  /** Keeps the action off while what it needs is not ready, whatever was typed. */
+  disabled?: boolean;
   children?: React.ReactNode;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
@@ -29,12 +31,13 @@ export function ConfirmDeleteDialog({
   description,
   confirmText,
   actionLabel,
+  disabled = false,
   children,
   onOpenChange,
   onConfirm,
 }: ConfirmDeleteDialogProps): React.JSX.Element {
   const [typed, setTyped] = useState("");
-  const confirmed = typed === confirmText;
+  const confirmed = typed === confirmText && !disabled;
 
   return (
     <Dialog

@@ -8,6 +8,7 @@ import {
   TriangleAlertIcon,
 } from "lucide-react";
 import { ProductionBadge } from "@/components/production-badge.tsx";
+import { ReadOnlyBadge } from "@/components/read-only-badge.tsx";
 import { StatusBar } from "@/components/status-bar.tsx";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -201,6 +202,7 @@ export function FeedbackSection(): React.JSX.Element {
             <CircleIcon className="size-2 fill-success text-success" />
             Connected
           </span>
+          <ReadOnlyBadge reason="This database user may only read this table." />
           <ProductionBadge />
           <span className="ml-auto">12,408 rows</span>
           <span className="text-warning">3 pending</span>

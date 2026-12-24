@@ -1,7 +1,8 @@
 use async_trait::async_trait;
 use dbrew_core::{
     ColumnDetails, ColumnKey, ConnectionConfig, ConnectionSecrets, DataKind, Endpoint, ForeignKey,
-    QueryResult, RowChange, SchemaNode, SchemaNodeKind, TableDetails, TablePage, TableQuery,
+    QueryResult, RowChange, SchemaNode, SchemaNodeKind, SchemaStructure, StructureChange,
+    TableDetails, TablePage, TableQuery, TableStructure,
 };
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions, PgSslMode};
 use sqlx::{ConnectOptions, Connection, PgPool};
@@ -10,6 +11,7 @@ use crate::sql::{self, Catalog, Dialect, Escapes, connect_error};
 use crate::{CONNECT_TIMEOUT, Driver, DriverError};
 
 mod query;
+mod structure;
 mod table;
 
 macro_rules! user_schemas {
@@ -271,6 +273,18 @@ impl Driver for Postgres {
         })))
     }
 
+    async fn schema_structure(&self, schema: &str) -> Result<SchemaStructure, DriverError> {
+        structure::schema(&self.pool, schema).await
+    }
+
+    async fn table_structure(&self, table: &str) -> Result<TableStructure, DriverError> {
+        structure::table(&self.pool, table).await
+    }
+
+    async fn structure_sql(&self, change: &StructureChange) -> Result<String, DriverError> {
+        structure::change_sql(&self.pool, change).await
+    }
+
     async fn table_page(&self, table: &str, query: &TableQuery) -> Result<TablePage, DriverError> {
         table::page(&self.pool, table, query).await
     }
@@ -336,12 +350,13 @@ fn column(row: ColumnRow) -> (String, SchemaNode) {
     (row.relation_id, node)
 }
 
-fn relation_detail(row: &RelationRow) -> Option<&'static str> {
-    match row.kind.as_str() {
+/// What makes a relation special, from its `relkind` and whether it is a partition.
+fn relation_detail(kind: &str, partition: bool) -> Option<&'static str> {
+    match kind {
         "m" => Some("materialized"),
         "p" => Some("partitioned"),
         "f" => Some("foreign"),
-        _ if row.partition => Some("partition"),
+        _ if partition => Some("partition"),
         _ => None,
     }
 }
@@ -349,7 +364,7 @@ fn relation_detail(row: &RelationRow) -> Option<&'static str> {
 fn relation(row: RelationRow) -> (String, SchemaNode) {
     let node = SchemaNode {
         id: format!("{}.{}", row.schema_id, row.ident),
-        detail: relation_detail(&row).map(str::to_owned),
+        detail: relation_detail(&row.kind, row.partition).map(str::to_owned),
         kind: if matches!(row.kind.as_str(), "v" | "m") {
             SchemaNodeKind::View
         } else {
