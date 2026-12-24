@@ -41,6 +41,7 @@ const note: TableColumn = {
   comment: null,
   key: null,
   generated: false,
+  values: null,
 };
 
 const id = { ...emptyColumn, id: 0, key: true, name: "id", dataType: "bigint" };

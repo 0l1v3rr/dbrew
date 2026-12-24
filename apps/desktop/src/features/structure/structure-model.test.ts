@@ -10,6 +10,7 @@ import {
   locationOf,
   nextSort,
   propertyLabels,
+  shortType,
   toStructureChange,
   totalBytes,
 } from "@/features/structure/structure-model.ts";
@@ -40,9 +41,10 @@ const views: SchemaNode = {
   kind: "folder",
   children: [revenue],
 };
+const total: SchemaNode = { id: "public.total()", label: "total", kind: "function" };
 const tree: SchemaNode[] = [
   { id: "audit", label: "audit", kind: "schema" },
-  { id: "public", label: "public", kind: "schema", children: [orders, views] },
+  { id: "public", label: "public", kind: "schema", children: [orders, views, total] },
 ];
 
 function names(relations: readonly RelationSummary[]): string[] {
@@ -51,9 +53,26 @@ function names(relations: readonly RelationSummary[]): string[] {
 
 describe("locationOf", () => {
   it.each([
-    ["a schema", tree[1], { schemaId: "public", tableId: null }],
-    ["a table", orders, { schemaId: "public", tableId: "public.orders" }],
-    ["a view in a folder", revenue, { schemaId: "public", tableId: "public.revenue" }],
+    [
+      "a schema",
+      tree[1],
+      { schemaId: "public", tableId: null, section: "relations", itemId: null },
+    ],
+    [
+      "a table",
+      orders,
+      { schemaId: "public", tableId: "public.orders", section: "relations", itemId: null },
+    ],
+    [
+      "a view in a folder",
+      revenue,
+      { schemaId: "public", tableId: "public.revenue", section: "relations", itemId: null },
+    ],
+    [
+      "the source of a function",
+      total,
+      { schemaId: "public", tableId: null, section: "functions", itemId: "public.total()" },
+    ],
   ])("leads to %s", (_, node, location) => {
     expect(node && locationOf(tree, node)).toEqual(location);
   });
@@ -139,6 +158,13 @@ describe("sizes and rows", () => {
     ];
 
     expect(totals).toEqual([15, 10, null]);
+  });
+
+  it("leaves the listed values out of a type", () => {
+    expect([shortType("enum('a','b')", ["a", "b"]), shortType("varchar(20)", null)]).toEqual([
+      "enum",
+      "varchar(20)",
+    ]);
   });
 
   it("marks a row count as an estimate", () => {

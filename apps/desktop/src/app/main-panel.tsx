@@ -36,7 +36,7 @@ import {
   statusDot,
 } from "@/features/connections/types.ts";
 import type { DiagramLayout } from "@/features/diagram/diagram-model.ts";
-import type { StructureLocation } from "@/features/structure/structure-model.ts";
+import type { StructureTarget } from "@/features/structure/structure-model.ts";
 import { cn } from "@/lib/utils.ts";
 
 const TableView = lazy(async () => ({
@@ -73,7 +73,7 @@ export type MainPanelProps = {
   onNewQuery?: () => void;
   onQueryChange: (tabId: string, sql: string) => void;
   onDiagramChange: (tabId: string, layout: DiagramLayout) => void;
-  onStructureChange: (tabId: string, location: StructureLocation) => void;
+  onStructureChange: (tabId: string, location: StructureTarget) => void;
   onOpenTable: (connectionId: string, table: { id: string; label: string }) => void;
   onOpenQuery: (connectionId: string, tableId: string) => void;
   onConnect: (connectionId: string) => void;

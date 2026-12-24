@@ -24,10 +24,9 @@ Format: `- **Name:** one sentence. (date, who)`
   client we may not ship (Oracle, DuckDB); it needs a download source, which D-013 does not allow
   today. (2026-12-15 and 2026-12-17, Oliver)
 - **Structure extras, worth building:** the DDL of a table (`SHOW CREATE TABLE`, `pg_get_viewdef`)
-  to read and copy; a list of functions and triggers with their source, because a trigger that
-  changes data unseen is hard to find otherwise; the values of an enum type; partitions under
-  their parent instead of among the tables; foreign keys, checks and column comments in the New
-  Table form (the only way to add a key or check on SQLite); Drop Table in the sidebar menu,
+  to read and copy; partitions under their parent instead of among the tables; foreign keys,
+  checks and column comments in the New Table form (the only way to add a key or check on
+  SQLite); a select with the enum values when a cell is edited; Drop Table in the sidebar menu,
   which is still a placeholder. (2026-12-24, Claude)
 - **Structure extras, rarely needed:** the size of each index (to find a large one nobody uses),
   the per-column collation, sequences, VACUUM, ANALYZE and OPTIMIZE (servers do this on their

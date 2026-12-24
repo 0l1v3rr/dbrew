@@ -1,7 +1,7 @@
 use dbrew_core::{
     ConnectionConfig, ConnectionInput, ConnectionSecrets, ConnectionTest, Field, ForeignKey,
-    QueryResult, RowChange, SchemaNode, SchemaStructure, StructureChange, TableDetails, TablePage,
-    TableQuery, TableStructure,
+    QueryResult, RowChange, SchemaNode, SchemaObjects, SchemaStructure, StructureChange,
+    TableDetails, TablePage, TableQuery, TableStructure,
 };
 use dbrew_drivers::{DriverError, Sessions};
 use dbrew_store::Store;
@@ -189,6 +189,15 @@ pub async fn load_schema_structure(
     schema: String,
 ) -> Result<SchemaStructure, CommandError> {
     Ok(sessions.schema_structure(&id, &schema).await?)
+}
+
+#[tauri::command]
+pub async fn load_schema_objects(
+    sessions: State<'_, Sessions>,
+    id: String,
+    schema: String,
+) -> Result<SchemaObjects, CommandError> {
+    Ok(sessions.schema_objects(&id, &schema).await?)
 }
 
 #[tauri::command]

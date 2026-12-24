@@ -13,6 +13,8 @@ export type CodeViewerProps = {
   value: string;
   language: "json" | "sql" | "pgsql" | "mysql" | "redis" | "plaintext";
   maxHeight?: number;
+  /** Fills its parent and numbers the lines, for a source that is read on its own. */
+  fill?: boolean;
   className?: string;
   "aria-label"?: string;
 };
@@ -36,6 +38,7 @@ export function CodeViewer({
   value,
   language,
   maxHeight = 320,
+  fill = false,
   className,
   "aria-label": ariaLabel = "Code",
 }: CodeViewerProps): React.JSX.Element {
@@ -43,8 +46,12 @@ export function CodeViewer({
 
   return (
     <div
-      className={cn("overflow-hidden rounded-md border bg-background", className)}
-      style={{ height }}
+      className={cn(
+        "overflow-hidden bg-background",
+        fill ? "h-full" : "rounded-md border",
+        className,
+      )}
+      style={fill ? undefined : { height }}
     >
       <Editor
         value={value}
@@ -60,7 +67,7 @@ export function CodeViewer({
           fit();
         }}
         loading={<Skeleton className="size-full rounded-none" />}
-        options={{ ...viewerOptions, ariaLabel }}
+        options={{ ...viewerOptions, lineNumbers: fill ? "on" : "off", ariaLabel }}
       />
     </div>
   );

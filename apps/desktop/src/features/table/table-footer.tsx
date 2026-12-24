@@ -9,6 +9,7 @@ import { Separator } from "@/components/ui/separator.tsx";
 import { Spinner } from "@/components/ui/spinner.tsx";
 import { rowLimits } from "@/features/settings/preferences-store.ts";
 import {
+  CalculatorIcon,
   CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -216,28 +217,22 @@ export function TableFooter({
         >
           <ChevronLeftIcon />
         </TooltipIconButton>
+        <span className="px-1 whitespace-nowrap text-foreground">{rows}</span>
         {counting ? (
-          <TooltipIconButton
-            label="Stop Counting"
-            size="xs"
-            className="px-1 font-normal"
-            onClick={onStopCounting}
-          >
-            <Spinner data-icon="inline-start" />
-            {rows}
-          </TooltipIconButton>
-        ) : countable ? (
-          <TooltipIconButton
-            label="Count Rows"
-            description="Counts them exactly. On a large table this can take a while."
-            size="xs"
-            className="px-1 font-normal"
-            onClick={onCountRows}
-          >
-            {rows}
+          <TooltipIconButton label="Stop Counting" size="icon-xs" onClick={onStopCounting}>
+            <Spinner />
           </TooltipIconButton>
         ) : (
-          <span className="px-1 whitespace-nowrap text-foreground">{rows}</span>
+          countable && (
+            <TooltipIconButton
+              label="Count Rows"
+              description="Counts them exactly. On a large table this can take a while."
+              size="icon-xs"
+              onClick={onCountRows}
+            >
+              <CalculatorIcon />
+            </TooltipIconButton>
+          )
         )}
         <TooltipIconButton
           label="Next Rows"

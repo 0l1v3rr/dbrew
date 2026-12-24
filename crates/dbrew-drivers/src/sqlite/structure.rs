@@ -198,6 +198,7 @@ fn column(row: ColumnRow) -> ColumnStructure {
         _ => None,
     };
     ColumnStructure {
+        values: None,
         generated: extra.is_some(),
         name: row.name,
         data_type: row.data_type,

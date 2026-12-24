@@ -1519,3 +1519,28 @@ async fn counts_the_rows_of_a_table_a_filter_and_a_view() {
     assert_eq!([all, some, none], [Ok(100_000.0), Ok(10.0), Ok(0.0)]);
     assert!(matches!(injected, Err(DriverError::InvalidFilter(_))));
 }
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn lists_the_triggers_with_their_source_and_no_functions_or_types() {
+    let driver = shop().await;
+
+    let objects = driver.schema_objects("\"main\"").await.unwrap();
+
+    driver.close().await;
+    let trigger = objects
+        .triggers
+        .iter()
+        .find(|trigger| trigger.name == "products_price_history")
+        .unwrap();
+    assert_eq!(
+        (
+            trigger.table.as_str(),
+            trigger.timing.as_str(),
+            trigger.events.join(", ")
+        ),
+        ("\"main\".\"products\"", "AFTER", "UPDATE".to_owned())
+    );
+    assert!(trigger.source.contains("INSERT INTO price_history"));
+    assert_eq!((objects.routines, objects.enums), (None, None));
+}

@@ -108,9 +108,11 @@ export function ConnectionItem({
     onDelete,
   };
 
-  function openTable(node: SchemaNode): void {
+  function openNode(node: SchemaNode): void {
     if (node.kind === "table" || node.kind === "view") {
       onOpenNode(node);
+    } else if (node.kind === "function") {
+      onViewStructure(node);
     }
   }
 
@@ -173,8 +175,8 @@ export function ConnectionItem({
             searching ? folderIds(schema) : schema.length === 1 ? schema.map((node) => node.id) : []
           }
           expandOnClick={(node) => node.kind !== "table" && node.kind !== "view"}
-          onSelect={openTable}
-          onActivate={openTable}
+          onSelect={openNode}
+          onActivate={openNode}
           contextMenu={(node) => (
             <SchemaNodeMenu
               node={node}

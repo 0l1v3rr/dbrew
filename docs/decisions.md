@@ -607,10 +607,31 @@ for them.
 
 - `Driver::count_rows(run_id, table, filter)` runs `SELECT count(*)` as a read-only run (D-041),
   checks the filter like a page does (D-036), and `stop_query` stops it. Every engine shares it.
-- The estimate stays the default and keeps its `~`. A click on it counts: in the table's bottom
+- The estimate stays the default and keeps its `~`. The button next to it counts: in the table's bottom
   bar with the filter of the tab, in the Structure tab the whole table or view. The count is
   forgotten on reload, save and delete, because it may no longer be true, and a count that still
   runs is stopped then and when the tab closes.
+
+**D-053: The Structure tab has sections, and its tables look like the data grid (refines D-050).**
+Set on 2026-12-24, after Oliver found the table page unpolished and crowded and asked for
+functions, triggers and enum values.
+
+- **One look for tables of data.** The data grid's look wins: `StructureTable` is a plain HTML
+  table with the grid's tinted header, column lines, mono values, row height and row numbers that
+  turn into checkboxes. It is not the grid itself, which draws on a canvas and has no buttons,
+  links or badges in its cells.
+- **Sections instead of stacked cards.** One thing at a time over the full width, with counts in
+  the section tabs, so nothing has to be opened to see that it is empty. Columns that would be
+  empty from top to bottom (Default, Extra, Comment, the sizes on SQLite) are left out. The open
+  section of a schema is saved with the tab, the one of a table is not.
+- **`Driver::schema_objects`** gives routines, triggers and enum types with their source, read
+  apart from the tables, so a slow or refused catalog query leaves those alone. A list the engine
+  has nothing like is `None`, and its section is not shown. PostgreSQL writes the sources itself
+  (`pg_get_functiondef`, `pg_get_triggerdef`), and a trigger comes with the function it runs.
+  SQLite keeps the text of a trigger; when it runs is read from that text. MySQL has bodies and
+  the parts of the head, which the driver puts together: `SHOW CREATE` takes a query for each.
+- **Read only.** Changing code belongs in a query tab.
+- **Enum values** are `ColumnStructure.values`, from `pg_enum` or the type MySQL writes out.
 
 ## Proposed
 

@@ -1,4 +1,5 @@
 import {
+  CodeIcon,
   CopyIcon,
   EyeIcon,
   FileCodeIcon,
@@ -60,6 +61,12 @@ export function SchemaNodeMenu({
           <ContextMenuItem onClick={() => onViewStructure?.(node)}>
             <NetworkIcon />
             Structure
+          </ContextMenuItem>
+        )}
+        {node.kind === "function" && (
+          <ContextMenuItem onClick={() => onViewStructure?.(node)}>
+            <CodeIcon />
+            Show Source
           </ContextMenuItem>
         )}
         <ContextMenuItem

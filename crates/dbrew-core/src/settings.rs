@@ -90,6 +90,17 @@ pub struct DiagramPoint {
     pub y: i32,
 }
 
+/// What a structure tab lists of its schema.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum SchemaSection {
+    #[default]
+    Relations,
+    Functions,
+    Triggers,
+    Types,
+}
+
 /// A tab of the main panel, kept so the next start can open it again: a table, a query with
 /// its text, a diagram with what the user arranged in it, or the structure of a schema.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -129,8 +140,13 @@ pub enum SavedTab {
         connection_id: String,
         /// The id of the node of the schema it shows; none shows the first one.
         schema_id: Option<String>,
-        /// The id of the node of the table it is opened on; none shows the list.
+        /// The id of the node of the table it is opened on; none shows the schema.
         table_id: Option<String>,
+        #[serde(default)]
+        section: SchemaSection,
+        /// The function or trigger that is open in its section.
+        #[serde(default)]
+        item_id: Option<String>,
     },
 }
 
@@ -199,6 +215,8 @@ mod tests {
                 connection_id: "c1".to_owned(),
                 schema_id: Some("public".to_owned()),
                 table_id: None,
+                section: SchemaSection::Relations,
+                item_id: None,
             }
         );
     }

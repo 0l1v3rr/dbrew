@@ -14,6 +14,11 @@ export type StructureToolbarProps = {
   onTruncate: () => void;
   onDrop: () => void;
   onReload: () => void;
+  /** Truncate and Drop have something to act on in this place. */
+  changes: boolean;
+  /** What else can be done with the place, before the changes. */
+  actions?: React.ReactNode;
+  /** Where the tab is. */
   children: React.ReactNode;
 };
 
@@ -45,6 +50,8 @@ export function StructureToolbar({
   onTruncate,
   onDrop,
   onReload,
+  changes,
+  actions,
   children,
 }: StructureToolbarProps): React.JSX.Element {
   const some = targets.length > 0;
@@ -60,34 +67,39 @@ export function StructureToolbar({
             className="mr-1"
           />
         )}
-        <TooltipIconButton
-          label={some ? `Truncate ${name}` : "Truncate"}
-          description={
-            targets.length > 1
-              ? "Deletes all rows but keeps the tables."
-              : "Deletes all rows but keeps the table."
-          }
-          size="xs"
-          disabled={!some || targets.some((target) => !target.canTruncate)}
-          onClick={onTruncate}
-        >
-          <EraserIcon data-icon="inline-start" />
-          <span className="@max-2xl:hidden">Truncate</span>
-        </TooltipIconButton>
-        <TooltipIconButton
-          label={some ? `Drop ${name}` : "Drop"}
-          description={dropDescription(targets)}
-          size="xs"
-          disabled={!some || targets.some((target) => !target.canDrop)}
-          onClick={onDrop}
-        >
-          <Trash2Icon data-icon="inline-start" />
-          <span className="@max-2xl:hidden">Drop</span>
-        </TooltipIconButton>
-        <Separator
-          orientation="vertical"
-          className="mx-1 data-vertical:h-4 data-vertical:self-center"
-        />
+        {actions}
+        {changes && (
+          <>
+            <TooltipIconButton
+              label={some ? `Truncate ${name}` : "Truncate"}
+              description={
+                targets.length > 1
+                  ? "Deletes all rows but keeps the tables."
+                  : "Deletes all rows but keeps the table."
+              }
+              size="xs"
+              disabled={!some || targets.some((target) => !target.canTruncate)}
+              onClick={onTruncate}
+            >
+              <EraserIcon data-icon="inline-start" />
+              <span className="@max-2xl:hidden">Truncate</span>
+            </TooltipIconButton>
+            <TooltipIconButton
+              label={some ? `Drop ${name}` : "Drop"}
+              description={dropDescription(targets)}
+              size="xs"
+              disabled={!some || targets.some((target) => !target.canDrop)}
+              onClick={onDrop}
+            >
+              <Trash2Icon data-icon="inline-start" />
+              <span className="@max-2xl:hidden">Drop</span>
+            </TooltipIconButton>
+            <Separator
+              orientation="vertical"
+              className="mx-1 data-vertical:h-4 data-vertical:self-center"
+            />
+          </>
+        )}
         <TooltipIconButton label="Reload" size="icon-xs" disabled={loading} onClick={onReload}>
           {loading ? <Spinner /> : <RotateCwIcon />}
         </TooltipIconButton>

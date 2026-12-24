@@ -178,25 +178,32 @@ regardless of theme.
   from its top left corner when fitting would make it smaller; Fit to Screen always fits. Lines are muted curves from key to key with crow's foot ends; the hovered relations are
   `primary` and drawn on top, the others dim. Colors come from the theme tokens
   (`paint-diagram.ts`), never raw values, so the saved image follows the theme too.
-- **Structure view:** a `h-9` toolbar, the content and the `StatusBar`. On a schema: search, the
-  schema select when there are several | on the right Truncate and Drop for the selected rows
-  (`xs`, the label collapses to the icon when narrow), then Reload; the Read-Only chip when
-  nothing may be changed. The list is a compact table (`StructureTable`: 13 px rows, small muted
-  headers that sort on click, sizes right-aligned in tabular numbers, a checkbox per row, a
-  selected row tinted with `primary`), with a sticky header and the right-click menu of a row
-  also behind its three dots. It scrolls both ways, so it is a native scroller with the app
-  scrollbar. On a table: a back button with the schema name, the table name, Open and New Query;
-  the page stacks `StructureSection` cards (title, count, an action on the right): Columns,
-  Indexes, Foreign Keys, Checks, Information. A row count is a button (`RowCountButton`): the
-  estimate, a spinner while it counts (a click stops it), then the exact number without `~`. Keys use the key icons and colors; a foreign key links to
-  its table in `foreign-key`. The status bar shows the schema's own properties and the counts.
-  Adding has a ghost button in the header of its section (Add Column, Add Index, Add Foreign Key)
-  or the toolbar (New Table, Edit); editing and dropping a part is in the menu of its row
-  (`MenuRow`). A form is a `StructureFormDialog`: title, one sentence, the fields, then on
-  `bg-inset` the SQL (or what is missing to see it) and the database's message when it failed,
-  Cancel and the action, which is off until the SQL is there.
-  Every drop and truncate opens `ConfirmDeleteDialog` with the SQL in a `CodeBlock`, checkboxes
-  for CASCADE and RESTART IDENTITY where the engine has them, and the name to type; the action stays off until the SQL is there.
+- **Tables of data** look like the data grid, also when they are plain HTML: `StructureTable` with
+  `StructureHeader` has the `grid-header` tint, 12 px semibold heads, a line between the columns,
+  30 px rows with mono 13 px values (comments and words of the app in the UI font) and a sticky
+  header. The columns take the width of their content and the rest of the row stays free. A row
+  that can be selected has its number, which turns into a checkbox on hover (`SelectCell`,
+  `SelectHead`). Its menu is on right-click and behind the three dots at the end (`MenuRow`). A
+  column that would be empty in every row is left out.
+- **Structure view:** two bars, the content and the `StatusBar`. The first bar (`h-9`) says where
+  the tab is (the schema select, or a back button with the schema and the table) and on the right
+  what can be done with it: Edit, Open, New Query, Truncate and Drop, Reload, and the Read-Only
+  chip when nothing may be changed. The second (`SectionTabs`, `h-10`) has the sections with
+  their counts and on the right the search or the one action of the open section (New Table, Add
+  Column), an `outline` button that collapses to its icon. Content goes edge to edge, without
+  cards; an empty section is a `SectionEmpty` that says what the thing is for. Functions and
+  triggers are a `CodeBrowser`: the list on the left, on the right a `SourceView` with the name,
+  its facts and the source in a `CodeViewer` that fills the rest. A trigger shows its flow: the
+  table, the moment, the function. The status bar of a table has its rows and size.
+  A row count (`RowCount`) is the number with a calculator button; a number alone does not look
+  like something to click. Next to a type with listed values, `EnumValues` opens them.
+  A form is a `StructureFormDialog`: title, one sentence, the fields, then on `bg-inset` the SQL
+  (or what is missing to see it) and the database's message when it failed, Cancel and the
+  action, which is off until the SQL is there. Every drop and truncate opens
+  `ConfirmDeleteDialog` with the SQL in a `CodeBlock`, checkboxes for CASCADE and RESTART
+  IDENTITY where the engine has them, and the name to type.
+- **Tooltips in a list** open to the side (`TooltipIconButton side="right"`): above, they cover the
+  same button of the next row.
 - **Tabs:** a table tab has the table icon, a query tab the file-code icon and the title
   "Query N", a diagram tab the workflow icon and the title "<Connection> Diagram", a structure
   tab the network icon and the title "<Connection> Structure". The plus next
@@ -264,7 +271,7 @@ regardless of theme.
   the menu text of every menu (see Menu text). Both open and close with the chevron row and can be
   dragged.
 - **Selection:** the sidebar highlights only the table of the active tab. Clicks do not leave
-  other rows highlighted. Only tables open a tab; columns and folders are information. Schema nodes
+  other rows highlighted. Tables open a tab and functions their source; columns and folders are information. Schema nodes
   carry a `kind` (folder, table, view, function, column, key) and menus branch on it, never on the
   icon.
 - **Settings:** one dialog with a searchable nav on the left (pages, then projects, About at the

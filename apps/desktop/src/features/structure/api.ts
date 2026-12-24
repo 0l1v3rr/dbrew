@@ -1,17 +1,23 @@
 import { isTauri } from "@tauri-apps/api/core";
 import {
   commands,
+  type SchemaObjects_Serialize,
   type SchemaStructure_Serialize,
   type StructureChange,
   type TableStructure_Serialize,
 } from "@/bindings.gen.ts";
 import {
   demoChangeSql,
+  demoSchemaObjects,
   demoSchemaStructure,
   demoTableStructure,
 } from "@/features/structure/demo-structure.ts";
 
 export type SchemaStructure = SchemaStructure_Serialize;
+export type SchemaObjects = SchemaObjects_Serialize;
+export type Routine = NonNullable<SchemaObjects["routines"]>[number];
+export type Trigger = SchemaObjects["triggers"][number];
+export type EnumType = NonNullable<SchemaObjects["enums"]>[number];
 export type TableStructure = TableStructure_Serialize;
 export type StructureSupport = SchemaStructure["support"];
 export type RelationSummary = SchemaStructure["relations"][number];
@@ -23,6 +29,16 @@ export async function loadSchemaStructure(
   return isTauri()
     ? commands.loadSchemaStructure(connectionId, schemaId)
     : demoSchemaStructure(schemaId);
+}
+
+/** The functions, triggers and enum types of a schema, with their source. */
+export async function loadSchemaObjects(
+  connectionId: string,
+  schemaId: string,
+): Promise<SchemaObjects> {
+  return isTauri()
+    ? commands.loadSchemaObjects(connectionId, schemaId)
+    : demoSchemaObjects(schemaId);
 }
 
 export async function loadTableStructure(

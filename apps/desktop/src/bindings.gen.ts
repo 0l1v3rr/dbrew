@@ -30,6 +30,7 @@ export const commands = {
 	loadForeignKeys: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ForeignKey[]>("load_foreign_keys", { id }, options),
 	loadTableDetails: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<TableDetails_Serialize[]>("load_table_details", { id }, options),
 	loadSchemaStructure: (id: string, schema: string, options?: InvokeOptions) => __TAURI_INVOKE<SchemaStructure_Serialize>("load_schema_structure", { id, schema }, options),
+	loadSchemaObjects: (id: string, schema: string, options?: InvokeOptions) => __TAURI_INVOKE<SchemaObjects_Serialize>("load_schema_objects", { id, schema }, options),
 	loadTableStructure: (id: string, table: string, options?: InvokeOptions) => __TAURI_INVOKE<TableStructure_Serialize>("load_table_structure", { id, table }, options),
 	/** The SQL of a change to the structure, for the user to read. `run_query` runs it. */
 	structureChangeSql: (id: string, change: StructureChange_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("structure_change_sql", { id, change }, options),
@@ -205,6 +206,8 @@ export type ColumnStructure_Deserialize = {
 	key?: ColumnKey | null,
 	/**  The database computes the value from an expression. */
 	generated: boolean,
+	/**  The values the column can take, when its type lists them (an enum or a set). */
+	values?: string[] | null,
 };
 
 export type ColumnStructure_Serialize = {
@@ -219,6 +222,15 @@ export type ColumnStructure_Serialize = {
 	key: ColumnKey | null,
 	/**  The database computes the value from an expression. */
 	generated: boolean,
+	/**  The values the column can take, when its type lists them (an enum or a set). */
+	values: string[] | null,
+};
+
+/**  A column by the id of the schema node of its table. */
+export type ColumnUse = {
+	table: string,
+	tableName: string,
+	column: string,
 };
 
 export type CommandError = {
@@ -364,6 +376,24 @@ export type EngineSpec_Serialize = {
 	fields: Field_Serialize[],
 	authMethods: AuthMethod_Serialize[],
 	comingSoon: boolean,
+};
+
+export type EnumType = EnumType_Serialize | EnumType_Deserialize;
+
+export type EnumType_Deserialize = {
+	name: string,
+	comment?: string | null,
+	/**  In the order the database sorts them. */
+	values: string[],
+	usedBy: ColumnUse[],
+};
+
+export type EnumType_Serialize = {
+	name: string,
+	comment: string | null,
+	/**  In the order the database sorts them. */
+	values: string[],
+	usedBy: ColumnUse[],
 };
 
 export type Environment = "development" | "testing" | "production";
@@ -868,6 +898,41 @@ export type RelationSummary_Serialize = {
 	canAlter: boolean,
 };
 
+/**  A function or procedure of a schema. `id` is the id of its schema node. */
+export type Routine = Routine_Serialize | Routine_Deserialize;
+
+export type RoutineKind = "function" | "procedure";
+
+/**  A function or procedure of a schema. `id` is the id of its schema node. */
+export type Routine_Deserialize = {
+	id: string,
+	name: string,
+	kind: RoutineKind,
+	/**  As SQL writes them, without the parentheses. */
+	arguments: string,
+	returns?: string | null,
+	language: string,
+	comment?: string | null,
+	properties: Property[],
+	/**  The statement that creates it; none when the user may not read it. */
+	source?: string | null,
+};
+
+/**  A function or procedure of a schema. `id` is the id of its schema node. */
+export type Routine_Serialize = {
+	id: string,
+	name: string,
+	kind: RoutineKind,
+	/**  As SQL writes them, without the parentheses. */
+	arguments: string,
+	returns: string | null,
+	language: string,
+	comment: string | null,
+	properties: Property[],
+	/**  The statement that creates it; none when the user may not read it. */
+	source: string | null,
+};
+
 /**
  *  One change to a table. Values are text, like the ones a page returns; a column that is left
  *  out of an insert gets its default.
@@ -893,8 +958,10 @@ hiddenTables: string[]; keysOnly: boolean;
 positions: { [key in string]: DiagramPoint } } | { kind: "structure"; id: string; title: string; connectionId: string; 
 /**  The id of the node of the schema it shows; none shows the first one. */
 schemaId?: string | null; 
-/**  The id of the node of the table it is opened on; none shows the list. */
-tableId?: string | null };
+/**  The id of the node of the table it is opened on; none shows the schema. */
+tableId?: string | null; section?: SchemaSection; 
+/**  The function or trigger that is open in its section. */
+itemId?: string | null };
 
 /**
  *  A tab of the main panel, kept so the next start can open it again: a table, a query with
@@ -909,8 +976,10 @@ hiddenTables: string[]; keysOnly: boolean;
 positions: { [key in string]: DiagramPoint } } | { kind: "structure"; id: string; title: string; connectionId: string; 
 /**  The id of the node of the schema it shows; none shows the first one. */
 schemaId: string | null; 
-/**  The id of the node of the table it is opened on; none shows the list. */
-tableId: string | null };
+/**  The id of the node of the table it is opened on; none shows the schema. */
+tableId: string | null; section: SchemaSection; 
+/**  The function or trigger that is open in its section. */
+itemId: string | null };
 
 export type SavedTabs = SavedTabs_Serialize | SavedTabs_Deserialize;
 
@@ -952,6 +1021,26 @@ export type SchemaNode_Serialize = {
 	detail: string | null,
 	children: SchemaNode_Serialize[],
 };
+
+/**  What a schema holds besides its relations. A list the engine has nothing like is none. */
+export type SchemaObjects = SchemaObjects_Serialize | SchemaObjects_Deserialize;
+
+/**  What a schema holds besides its relations. A list the engine has nothing like is none. */
+export type SchemaObjects_Deserialize = {
+	routines?: Routine_Deserialize[] | null,
+	triggers: Trigger_Deserialize[],
+	enums?: EnumType_Deserialize[] | null,
+};
+
+/**  What a schema holds besides its relations. A list the engine has nothing like is none. */
+export type SchemaObjects_Serialize = {
+	routines: Routine_Serialize[] | null,
+	triggers: Trigger_Serialize[],
+	enums: EnumType_Serialize[] | null,
+};
+
+/**  What a structure tab lists of its schema. */
+export type SchemaSection = "relations" | "functions" | "triggers" | "types";
 
 export type SchemaStructure = SchemaStructure_Serialize | SchemaStructure_Deserialize;
 
@@ -1186,6 +1275,56 @@ export type TestOutcome_Deserialize = { status: "passed"; test: ConnectionTest }
 export type TestOutcome_Serialize = { status: "passed"; test: ConnectionTest } | { status: "secretsNeeded"; fields: Field_Serialize[] } | { status: "hostKeyNeeded"; hostKey: HostKey };
 
 export type Theme = "light" | "dark" | "system";
+
+/**
+ *  A trigger of a table or view. `table` is the id of the schema node of that relation; the
+ *  words are SQL's own: "BEFORE", "INSERT".
+ */
+export type Trigger = Trigger_Serialize | Trigger_Deserialize;
+
+/**  The function a trigger runs, for an engine where that is a function of its own. */
+export type TriggerFunction = {
+	/**  The id of its schema node. */
+	id: string,
+	name: string,
+	source: string,
+};
+
+/**
+ *  A trigger of a table or view. `table` is the id of the schema node of that relation; the
+ *  words are SQL's own: "BEFORE", "INSERT".
+ */
+export type Trigger_Deserialize = {
+	/**  Unique within the schema. */
+	id: string,
+	name: string,
+	table: string,
+	tableName: string,
+	timing: string,
+	events: string[],
+	enabled: boolean,
+	/**  The statement that creates it. */
+	source: string,
+	function?: TriggerFunction | null,
+};
+
+/**
+ *  A trigger of a table or view. `table` is the id of the schema node of that relation; the
+ *  words are SQL's own: "BEFORE", "INSERT".
+ */
+export type Trigger_Serialize = {
+	/**  Unique within the schema. */
+	id: string,
+	name: string,
+	table: string,
+	tableName: string,
+	timing: string,
+	events: string[],
+	enabled: boolean,
+	/**  The statement that creates it. */
+	source: string,
+	function: TriggerFunction | null,
+};
 
 /* Tauri Specta runtime */
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;

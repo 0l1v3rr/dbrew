@@ -30,11 +30,14 @@ pub use query::{QueryColumn, QueryResult};
 pub use schema::{
     ColumnDetails, ColumnKey, DataKind, ForeignKey, SchemaNode, SchemaNodeKind, TableDetails,
 };
-pub use settings::{DiagramPoint, Preferences, SavedTab, SavedTabs, Theme, UnknownTheme};
+pub use settings::{
+    DiagramPoint, Preferences, SavedTab, SavedTabs, SchemaSection, Theme, UnknownTheme,
+};
 pub use structure::{
-    CheckStructure, ColumnInput, ColumnStructure, ForeignKeyInput, ForeignKeyStructure, IndexInput,
-    IndexKind, IndexStructure, Property, ReferentialAction, RelationKind, RelationSummary,
-    SchemaStructure, StructureChange, StructureSupport, TableStructure,
+    CheckStructure, ColumnInput, ColumnStructure, ColumnUse, EnumType, ForeignKeyInput,
+    ForeignKeyStructure, IndexInput, IndexKind, IndexStructure, Property, ReferentialAction,
+    RelationKind, RelationSummary, Routine, RoutineKind, SchemaObjects, SchemaStructure,
+    StructureChange, StructureSupport, TableStructure, Trigger, TriggerFunction,
 };
 pub use table::{
     ReadOnlyReason, RowChange, TableColumn, TablePage, TableQuery, TableRow, TableSort,

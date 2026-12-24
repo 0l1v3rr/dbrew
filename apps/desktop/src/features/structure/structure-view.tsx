@@ -5,21 +5,16 @@ import {
   FileCodeIcon,
   FolderIcon,
   PencilIcon,
-  PlusIcon,
-  SearchXIcon,
-  Table2Icon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { StructureChange } from "@/bindings.gen.ts";
 import { OptionSelect } from "@/components/option-select.tsx";
 import { ProductionBadge } from "@/components/production-badge.tsx";
-import { SearchInput } from "@/components/search-input.tsx";
 import { StatusBar } from "@/components/status-bar.tsx";
 import { TooltipIconButton } from "@/components/tooltip-icon-button.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import {
   Empty,
-  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -30,10 +25,11 @@ import { Spinner } from "@/components/ui/spinner.tsx";
 import { toast } from "@/components/ui/toast.tsx";
 import { NotConnected } from "@/features/connections/not-connected.tsx";
 import { schemaIcons } from "@/features/connections/schema-icons.ts";
-import { type Connection, connectionName } from "@/features/connections/types.ts";
+import { type Connection, connectionName, type SchemaNode } from "@/features/connections/types.ts";
 import { runQuery } from "@/features/query/api.ts";
 import { loadSchemaStructure, type RelationSummary } from "@/features/structure/api.ts";
 import { RelationList } from "@/features/structure/relation-list.tsx";
+import { RowCount } from "@/features/structure/row-count.tsx";
 import { RelationMenuItems } from "@/features/structure/relation-menu-items.tsx";
 import { StructureChangeDialog } from "@/features/structure/structure-change-dialog.tsx";
 import {
@@ -45,16 +41,21 @@ import { StructureForms } from "@/features/structure/structure-forms.tsx";
 import {
   type ChangeRequest,
   describeChange,
+  findNode,
   formatBytes,
   listRelations,
   nextSort,
   propertyLabels,
   type RelationSort,
+  schemaOf,
   type StructureLocation,
+  type StructureTarget,
   totalBytes,
 } from "@/features/structure/structure-model.ts";
 import { StructureToolbar } from "@/features/structure/structure-toolbar.tsx";
-import { TableDetail } from "@/features/structure/table-detail.tsx";
+import { SchemaPage } from "@/features/structure/schema-page.tsx";
+import { TablePage, type TableSection } from "@/features/structure/table-page.tsx";
+import { useSchemaObjects } from "@/features/structure/use-schema-objects.ts";
 import { useStructureData } from "@/features/structure/use-structure-data.ts";
 import { TableError } from "@/features/table/table-error.tsx";
 import { useRowCounts } from "@/features/table/use-row-counts.ts";
@@ -63,7 +64,7 @@ import { errorMessage } from "@/lib/error-message.ts";
 export type StructureViewProps = {
   connection: Connection;
   location: StructureLocation;
-  onNavigate: (location: StructureLocation) => void;
+  onNavigate: (target: StructureTarget) => void;
   onOpenTable: (table: { id: string; label: string }) => void;
   onNewQuery: (tableId: string) => void;
   onConnect: () => void;
@@ -71,6 +72,7 @@ export type StructureViewProps = {
 };
 
 const noRelations: readonly RelationSummary[] = [];
+const noNodes: readonly SchemaNode[] = [];
 const nothingSelected: ReadonlySet<string> = new Set();
 
 function count(value: number, one: string, many: string): string {
@@ -103,6 +105,17 @@ export function StructureView({
     reloads,
     status === "connected",
   );
+  const { objects, error: objectsError } = useSchemaObjects(
+    connection.id,
+    schema,
+    schemaId,
+    reloads,
+    status === "connected",
+  );
+  const [tableSection, setTableSection] = useState<{
+    tableId: string | null;
+    section: TableSection;
+  }>({ tableId: null, section: "columns" });
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<RelationSort>({ key: "name", descending: false });
   const [selected, setSelected] = useState(nothingSelected);
@@ -122,7 +135,12 @@ export function StructureView({
   const opened = tableId === null ? undefined : relations.find((entry) => entry.id === tableId);
   const targets = opened ? [opened] : listed.filter((relation) => selected.has(relation.id));
 
-  const navigate = (next: StructureLocation): void => {
+  const triggers = useMemo(
+    () => objects?.triggers.filter((trigger) => trigger.table === tableId) ?? null,
+    [objects, tableId],
+  );
+
+  const navigate = (next: StructureTarget): void => {
     setSelectedColumns(nothingSelected);
     onNavigate(next);
   };
@@ -205,7 +223,22 @@ export function StructureView({
 
   const Icon = opened ? schemaIcons[opened.kind] : null;
   const size = relations.reduce((sum, relation) => sum + (totalBytes(relation) ?? 0), 0);
+  const openedSize = opened ? totalBytes(opened) : null;
   const tables = relations.filter((relation) => relation.kind === "table").length;
+  const inRelations = tableId === null && location.section === "relations";
+
+  // A table or function can be in another schema than the one that is open.
+  const goTo = (target: StructureTarget): void => {
+    const id = target.tableId ?? target.itemId ?? null;
+    const home = target.schemaId ?? (id === null ? null : (schemaOf(schema, id)?.id ?? null));
+    navigate({ ...target, schemaId: home ?? schemaId });
+  };
+  const openTable = (id: string): void => {
+    goTo({ schemaId: null, tableId: id });
+  };
+  const openFunction = (id: string): void => {
+    goTo({ schemaId: null, tableId: null, section: "functions", itemId: id });
+  };
 
   return (
     <div className="flex h-full flex-col">
@@ -213,6 +246,7 @@ export function StructureView({
         targets={targets}
         readOnly={relations.length > 0 && relations.every((relation) => !relation.canDrop)}
         loading={loading || running}
+        changes={inRelations || opened !== undefined}
         onTruncate={() => {
           setRequest({ kind: "truncate", relations: targets });
         }}
@@ -223,46 +257,48 @@ export function StructureView({
           counts.clear();
           setReloads((value) => value + 1);
         }}
-      >
-        {tableId === null ? (
-          <>
-            <SearchInput
-              value={search}
-              onValueChange={setSearch}
-              placeholder="Search tables and views"
-              label="Search structure"
-              className="h-7 w-60 shrink"
-            />
-            {schemas.length > 1 && (
-              <>
-                {divider}
-                <OptionSelect
-                  label="Schema"
-                  icon={<FolderIcon className="text-muted-foreground" />}
-                  className="min-w-0 gap-1 border-transparent px-1.5 text-xs shadow-none data-[size=sm]:h-6 dark:bg-transparent"
-                  options={schemas.map((node) => ({ label: node.label, value: node.id }))}
-                  value={current.id}
-                  onValueChange={(next) => {
-                    setSelected(nothingSelected);
-                    navigate({ schemaId: next, tableId: null });
+        actions={
+          opened && (
+            <>
+              {opened.kind === "table" && (
+                <TooltipIconButton
+                  label="Edit Table"
+                  size="xs"
+                  disabled={!opened.canAlter}
+                  onClick={() => {
+                    setForm({ kind: "editTable", table: opened });
                   }}
-                />
-              </>
-            )}
-            {divider}
-            <TooltipIconButton
-              label="New Table"
-              size="xs"
-              disabled={!structure?.canCreate}
-              onClick={() => {
-                setForm({ kind: "createTable", schemaId: current.id });
-              }}
-            >
-              <PlusIcon data-icon="inline-start" />
-              <span className="@max-2xl:hidden">New Table</span>
-            </TooltipIconButton>
-          </>
-        ) : (
+                >
+                  <PencilIcon data-icon="inline-start" />
+                  <span className="@max-3xl:hidden">Edit</span>
+                </TooltipIconButton>
+              )}
+              <TooltipIconButton
+                label="Open Data"
+                size="xs"
+                onClick={() => {
+                  onOpenTable({ id: opened.id, label: opened.name });
+                }}
+              >
+                <EyeIcon data-icon="inline-start" />
+                <span className="@max-3xl:hidden">Open</span>
+              </TooltipIconButton>
+              <TooltipIconButton
+                label="New Query"
+                size="xs"
+                onClick={() => {
+                  onNewQuery(opened.id);
+                }}
+              >
+                <FileCodeIcon data-icon="inline-start" />
+                <span className="@max-3xl:hidden">New Query</span>
+              </TooltipIconButton>
+              {divider}
+            </>
+          )
+        }
+      >
+        {tableId !== null ? (
           <>
             <Button
               size="xs"
@@ -285,164 +321,145 @@ export function StructureView({
                 )}
               </span>
             )}
-            {opened && (
-              <>
-                {divider}
-                {opened.kind === "table" && (
-                  <TooltipIconButton
-                    label="Edit Table"
-                    size="xs"
-                    disabled={!opened.canAlter}
-                    onClick={() => {
-                      setForm({ kind: "editTable", table: opened });
-                    }}
-                  >
-                    <PencilIcon data-icon="inline-start" />
-                    <span className="@max-3xl:hidden">Edit</span>
-                  </TooltipIconButton>
-                )}
-                <TooltipIconButton
-                  label="Open Data"
-                  size="xs"
-                  onClick={() => {
-                    onOpenTable({ id: opened.id, label: opened.name });
-                  }}
-                >
-                  <EyeIcon data-icon="inline-start" />
-                  <span className="@max-3xl:hidden">Open</span>
-                </TooltipIconButton>
-                <TooltipIconButton
-                  label="New Query"
-                  size="xs"
-                  onClick={() => {
-                    onNewQuery(opened.id);
-                  }}
-                >
-                  <FileCodeIcon data-icon="inline-start" />
-                  <span className="@max-3xl:hidden">New Query</span>
-                </TooltipIconButton>
-              </>
-            )}
           </>
+        ) : schemas.length > 1 ? (
+          <OptionSelect
+            label="Schema"
+            icon={<FolderIcon className="text-muted-foreground" />}
+            className="min-w-0 gap-1.5 border-transparent px-1.5 text-[13px] font-medium shadow-none data-[size=sm]:h-6 dark:bg-transparent"
+            options={schemas.map((node) => ({ label: node.label, value: node.id }))}
+            value={current.id}
+            onValueChange={(next) => {
+              setSelected(nothingSelected);
+              navigate({ schemaId: next, tableId: null, itemId: null });
+            }}
+          />
+        ) : (
+          <span className="flex min-w-0 items-center gap-1.5 px-1.5 text-[13px] font-medium">
+            <FolderIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+            <span className="truncate">{current.label}</span>
+          </span>
         )}
       </StructureToolbar>
       {error !== null && <TableError title="Could Not Load the Structure" message={error} />}
       {structure && opened && table ? (
-        <TableDetail
+        <TablePage
+          key={opened.id}
           relation={opened}
           table={table}
+          section={tableSection.tableId === opened.id ? tableSection.section : "columns"}
+          nodes={findNode(schema, opened.id)?.children ?? noNodes}
           names={names}
-          selected={selectedColumns}
-          onSelectedChange={setSelectedColumns}
+          triggers={triggers}
           support={structure.support}
           counts={counts}
+          selected={selectedColumns}
+          onSectionChange={(section) => {
+            setTableSection({ tableId: opened.id, section });
+          }}
+          onSelectedChange={setSelectedColumns}
           onEdit={setForm}
           onDrop={setRequest}
-          onOpenReference={(id) => {
-            navigate({ schemaId, tableId: id });
-          }}
+          onOpenTable={openTable}
+          onOpenFunction={openFunction}
         />
       ) : tableId !== null || structure === null ? (
         <div className="flex min-h-0 flex-1 items-center justify-center">
           {loading && <Spinner aria-label="Loading structure" />}
         </div>
-      ) : listed.length === 0 ? (
-        <Empty className="min-h-0 flex-1">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              {relations.length === 0 ? <Table2Icon /> : <SearchXIcon />}
-            </EmptyMedia>
-            <EmptyTitle>{relations.length === 0 ? "No Tables" : "No Matches"}</EmptyTitle>
-            <EmptyDescription>
-              {relations.length === 0
-                ? "This schema has no tables or views."
-                : "No table or view matches the search."}
-            </EmptyDescription>
-          </EmptyHeader>
-          {relations.length > 0 && (
-            <EmptyContent>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setSearch("");
-                }}
-              >
-                Clear Search
-              </Button>
-            </EmptyContent>
-          )}
-        </Empty>
       ) : (
-        <RelationList
-          relations={listed}
-          propertyLabels={labels}
-          counts={counts}
-          sort={sort}
-          selected={selected}
-          onSort={(key) => {
-            setSort((value) => nextSort(value, key));
+        <SchemaPage
+          schemaId={current.id}
+          section={location.section}
+          itemId={location.itemId}
+          relations={relations}
+          objects={objects}
+          objectsError={objectsError}
+          search={search}
+          canCreate={structure.canCreate}
+          onSearchChange={setSearch}
+          onNavigate={goTo}
+          onNewTable={() => {
+            setForm({ kind: "createTable", schemaId: current.id });
           }}
-          onSelectedChange={setSelected}
-          onOpen={(relation) => {
-            navigate({ schemaId, tableId: relation.id });
-          }}
-          menu={(relation) => (
-            <RelationMenuItems
-              relation={relation}
-              onOpenStructure={(entry) => {
-                navigate({ schemaId, tableId: entry.id });
-              }}
-              onOpenData={(entry) => {
-                onOpenTable({ id: entry.id, label: entry.name });
-              }}
-              onNewQuery={(entry) => {
-                onNewQuery(entry.id);
-              }}
-              onCount={(entry) => {
-                counts.start(entry.id);
-              }}
-              onEdit={(entry) => {
-                setForm({ kind: "editTable", table: entry });
-              }}
-              onTruncate={(entry) => {
-                setRequest({ kind: "truncate", relations: [entry] });
-              }}
-              onDrop={(entry) => {
-                setRequest({ kind: "drop", relations: [entry] });
-              }}
-            />
-          )}
-        />
+        >
+          <RelationList
+            relations={listed}
+            propertyLabels={labels}
+            counts={counts}
+            sort={sort}
+            selected={selected}
+            onSort={(key) => {
+              setSort((value) => nextSort(value, key));
+            }}
+            onSelectedChange={setSelected}
+            onOpen={(relation) => {
+              navigate({ schemaId, tableId: relation.id });
+            }}
+            menu={(relation) => (
+              <RelationMenuItems
+                relation={relation}
+                onOpenStructure={(entry) => {
+                  navigate({ schemaId, tableId: entry.id });
+                }}
+                onOpenData={(entry) => {
+                  onOpenTable({ id: entry.id, label: entry.name });
+                }}
+                onNewQuery={(entry) => {
+                  onNewQuery(entry.id);
+                }}
+                onCount={(entry) => {
+                  counts.start(entry.id);
+                }}
+                onEdit={(entry) => {
+                  setForm({ kind: "editTable", table: entry });
+                }}
+                onTruncate={(entry) => {
+                  setRequest({ kind: "truncate", relations: [entry] });
+                }}
+                onDrop={(entry) => {
+                  setRequest({ kind: "drop", relations: [entry] });
+                }}
+              />
+            )}
+          />
+        </SchemaPage>
       )}
       <StatusBar>
         {connection.environment === "production" && <ProductionBadge />}
-        {tableId === null &&
+        {opened ? (
+          <>
+            <span className="flex items-center gap-1.5">
+              Rows
+              <span className="text-foreground">
+                <RowCount relation={opened} counts={counts} />
+              </span>
+            </span>
+            {openedSize !== null && (
+              <span>
+                Size <span className="text-foreground">{formatBytes(openedSize)}</span>
+              </span>
+            )}
+          </>
+        ) : (
           structure?.properties.map((property) => (
             <span key={property.label} className="min-w-0 truncate">
               {property.label} <span className="text-foreground">{property.value}</span>
             </span>
-          ))}
-        <span className="ml-auto flex shrink-0 items-center gap-4">
-          {opened && table ? (
-            <>
-              <span>{count(table.columns.length, "column", "columns")}</span>
-              <span>{count(table.indexes.length, "index", "indexes")}</span>
-              <span>{count(table.foreignKeys.length, "foreign key", "foreign keys")}</span>
-            </>
-          ) : (
-            <>
-              {tableId === null && targets.length > 0 && (
-                <span>{targets.length.toLocaleString("en-US")} selected</span>
-              )}
-              <span>{count(tables, "table", "tables")}</span>
-              {relations.length > tables && (
-                <span>{count(relations.length - tables, "view", "views")}</span>
-              )}
-              {size > 0 && <span>{formatBytes(size)}</span>}
-            </>
-          )}
-        </span>
+          ))
+        )}
+        {tableId === null && (
+          <span className="ml-auto flex shrink-0 items-center gap-4">
+            {inRelations && targets.length > 0 && (
+              <span>{targets.length.toLocaleString("en-US")} selected</span>
+            )}
+            <span>{count(tables, "table", "tables")}</span>
+            {relations.length > tables && (
+              <span>{count(relations.length - tables, "view", "views")}</span>
+            )}
+            {size > 0 && <span>{formatBytes(size)}</span>}
+          </span>
+        )}
       </StatusBar>
       <StructureChangeDialog
         connectionId={connection.id}

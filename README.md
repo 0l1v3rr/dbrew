@@ -29,8 +29,9 @@ its own is the update check, which you can turn off.
   Production is always marked in red.
 - **Schema tree:** schemas, tables, views, functions and columns with their types and keys.
 - **Structure:** the tables and views of a schema with their rows, sizes and comments, and for a
-  table its columns, indexes and foreign keys. Create and rename tables, add, change and drop
-  columns, indexes, foreign keys and checks, count rows exactly, truncate or drop tables, with the SQL shown before it runs.
+  table its columns, indexes, foreign keys and checks. Create and rename tables, add, change and
+  drop their parts, count rows exactly, truncate or drop tables, with the SQL shown before it
+  runs. Read functions and triggers with their source, and see the values of an enum.
 - **Data grid:** filter with a SQL `WHERE`, sort by several columns, pick columns, page through
   large tables, auto refresh every few seconds. Edit, add, duplicate and delete rows, saved in one
   transaction; a tab with unsaved edits shows a dot and asks before it closes. Count, Sum and

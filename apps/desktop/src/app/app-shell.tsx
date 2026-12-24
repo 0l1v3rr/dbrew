@@ -20,7 +20,7 @@ import { useMcpApprovals } from "@/features/mcp/use-mcp-approvals.ts";
 import { useMcpConnectionDrafts } from "@/features/mcp/use-mcp-connection-drafts.ts";
 import { useMcpDiagrams } from "@/features/mcp/use-mcp-diagrams.ts";
 import { SettingsDialog } from "@/features/settings/settings-dialog.tsx";
-import { locationOf, type StructureLocation } from "@/features/structure/structure-model.ts";
+import { locationOf, type StructureTarget } from "@/features/structure/structure-model.ts";
 import { useUpdateCheck } from "@/features/updates/use-update-check.ts";
 import type { SettingsPageId } from "@/features/settings/settings-items.tsx";
 import { useHotkey } from "@/hooks/use-hotkey.ts";
@@ -117,7 +117,7 @@ export function AppShell(): React.JSX.Element {
   function openStructure(
     structureConnectionId: string,
     name: string,
-    location?: StructureLocation,
+    location?: StructureTarget,
   ): void {
     const id = `${structureConnectionId}:structure`;
     setTabs((current) => ({
@@ -134,6 +134,8 @@ export function AppShell(): React.JSX.Element {
               connectionId: structureConnectionId,
               schemaId: null,
               tableId: null,
+              section: "relations",
+              itemId: null,
               ...location,
             },
           ],

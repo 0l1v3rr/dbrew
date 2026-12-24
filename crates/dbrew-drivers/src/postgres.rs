@@ -1,8 +1,8 @@
 use async_trait::async_trait;
 use dbrew_core::{
     ColumnDetails, ColumnKey, ConnectionConfig, ConnectionSecrets, DataKind, Endpoint, ForeignKey,
-    QueryResult, RowChange, SchemaNode, SchemaNodeKind, SchemaStructure, StructureChange,
-    TableDetails, TablePage, TableQuery, TableStructure,
+    QueryResult, RowChange, SchemaNode, SchemaNodeKind, SchemaObjects, SchemaStructure,
+    StructureChange, TableDetails, TablePage, TableQuery, TableStructure,
 };
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions, PgSslMode};
 use sqlx::{ConnectOptions, Connection, PgPool};
@@ -10,6 +10,7 @@ use sqlx::{ConnectOptions, Connection, PgPool};
 use crate::sql::{self, Catalog, Dialect, Escapes, connect_error};
 use crate::{CONNECT_TIMEOUT, Driver, DriverError};
 
+mod objects;
 mod query;
 mod structure;
 mod table;
@@ -275,6 +276,10 @@ impl Driver for Postgres {
 
     async fn schema_structure(&self, schema: &str) -> Result<SchemaStructure, DriverError> {
         structure::schema(&self.pool, schema).await
+    }
+
+    async fn schema_objects(&self, schema: &str) -> Result<SchemaObjects, DriverError> {
+        objects::load(&self.pool, schema).await
     }
 
     async fn table_structure(&self, table: &str) -> Result<TableStructure, DriverError> {

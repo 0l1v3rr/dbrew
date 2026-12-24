@@ -2,7 +2,7 @@
   "unreleased": [
     {
       "type": "added",
-      "text": "Structure tab: right-click a connection, a schema or a table and pick Structure. It lists the tables and views of a schema with their rows, data and index sizes, comments and what the engine knows about them (owner, engine, collation), with search and sort. Click a table for its columns, indexes, foreign keys and information."
+      "text": "Structure tab: right-click a connection, a schema or a table and pick Structure. It lists the tables and views of a schema with their rows, data and index sizes, comments and what the engine knows about them (owner, engine, collation), with search and sort. Click a table for its columns, indexes, foreign keys, checks, triggers and information, each in a section of its own."
     },
     {
       "type": "added",
@@ -18,7 +18,15 @@
     },
     {
       "type": "added",
-      "text": "Exact row counts when you ask for them: click the row range in the bottom bar of a table (it counts what the filter leaves), or the rows of a table or view in the Structure tab. Click again to stop. Works for views and SQLite too, which have no estimate."
+      "text": "Exact row counts when you ask for them: the calculator button next to the row range in the bottom bar of a table (it counts what the filter leaves), or next to the rows of a table or view in the Structure tab. Click again to stop. Works for views and SQLite too, which have no estimate."
+    },
+    {
+      "type": "added",
+      "text": "Functions and triggers with their source: the Structure tab of a schema lists them, with a search that also looks into the source. A trigger shows its table, when it runs and the function it calls. Click a function in the sidebar to read it. Read only."
+    },
+    {
+      "type": "added",
+      "text": "See the values of an enum: a button next to the type of a column lists them (also for MySQL and MariaDB enum and set columns), and on PostgreSQL the Types section of a schema shows every enum type with the columns that use it."
     },
     {
       "type": "added",

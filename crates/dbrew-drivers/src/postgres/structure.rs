@@ -84,6 +84,8 @@ const COLUMNS: &str = "SELECT a.attname::text AS name, \
             pg_get_expr(d.adbin, d.adrelid) AS default_value, \
             a.attidentity::text AS identity, a.attgenerated::text AS generated, \
             col_description(a.attrelid, a.attnum) AS comment, \
+            ARRAY(SELECT e.enumlabel::text FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid \
+                  WHERE a.atttypid IN (t.oid, t.typarray) ORDER BY e.enumsortorder) AS labels, \
             EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conrelid = a.attrelid \
                     AND k.contype = 'p' AND a.attnum = ANY (k.conkey)) AS primary_key, \
             EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conrelid = a.attrelid \
@@ -178,6 +180,7 @@ struct ColumnRow {
     identity: String,
     generated: String,
     comment: Option<String>,
+    labels: Vec<String>,
     primary_key: bool,
     foreign_key: bool,
 }
@@ -290,6 +293,7 @@ fn column(row: ColumnRow) -> ColumnStructure {
         _ => None,
     };
     ColumnStructure {
+        values: Some(row.labels).filter(|labels| !labels.is_empty()),
         generated: !row.generated.is_empty(),
         name: row.name,
         data_type: row.data_type,
@@ -565,6 +569,7 @@ mod tests {
             identity: identity.to_owned(),
             generated: generated.to_owned(),
             comment: None,
+            labels: Vec::new(),
             primary_key: false,
             foreign_key: false,
         };

@@ -18,7 +18,9 @@ export type StructureData = {
   loading: boolean;
 };
 
-type Loaded = StructureLocation & {
+type Place = Pick<StructureLocation, "schemaId" | "tableId">;
+
+type Loaded = Place & {
   schema: readonly SchemaNode[];
   reloads: number;
   structure: SchemaStructure | null;
@@ -33,7 +35,7 @@ type Loaded = StructureLocation & {
 export function useStructureData(
   connectionId: string,
   schema: readonly SchemaNode[],
-  { schemaId, tableId }: StructureLocation,
+  { schemaId, tableId }: Place,
   reloads: number,
   enabled: boolean,
 ): StructureData {

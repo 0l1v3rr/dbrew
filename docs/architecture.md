@@ -69,7 +69,7 @@ update it when the spec or the stored config changes.
   the spec; the UI builds the same rules with Zod in `connection-draft.ts`.
 - Drivers implement one `Driver` trait (D-016, D-031): `server_version`, `schema`, `table_page`,
   `count_rows`, `apply_changes`, `run_query`, `run_read_only`, `foreign_keys`, `table_details`,
-  `schema_structure`, `table_structure`, `structure_sql`, `close`. The
+  `schema_structure`, `schema_objects`, `table_structure`, `structure_sql`, `close`. The
   factory `dbrew_drivers::connect(engine, config, secrets)` is the one place that maps an `Engine`
   to its driver; commands and the MCP server only use the trait. A driver reads `values` into its
   own settings. PostgreSQL, MySQL (D-044) and SQLite (D-047) have one, MariaDB shares MySQL's (D-046); the others are `coming_soon` in their spec, so the
@@ -257,12 +257,14 @@ release; a Vitest test enforces it.
   the connection with `features/structure/structure-view.tsx` (D-050). `load_schema_structure`
   returns a `SchemaStructure` (`dbrew-core/src/structure.rs`): the relations of one schema with
   sizes, comment, engine properties as label and value pairs, and what the user may do;
+  `load_schema_objects` its functions, triggers and enum types with their source (D-053,
+  `<engine>/objects.rs`);
   `load_table_structure` the columns, indexes, foreign keys and checks of one table. `useRowCounts`
   (`features/table`) keeps the exact counts for this tab and the table view (`count_rows`, D-052). A change is a
   `StructureChange`: `structure_change_sql` returns its SQL, built in the driver from names it
   looked up in the catalog (`<engine>/structure.rs` implements the `Structures` trait of
   `sql/structure.rs`, which writes most of it from the engine's `Ddl`), the dialog shows it,
-  and `run_query` runs exactly that text. The tab saves only where it is (schema, table).
+  and `run_query` runs exactly that text. The tab saves only where it is (schema, table, section and the open function).
 - New Connection (sidebar menu, a project's menu or `Cmd/Ctrl+Shift+N`) opens a two-step dialog in
   `features/connection-dialog`: pick the engine, then the settings (Main and SSH tabs). Edit
   Connection (right-click a connection) opens the same dialog on the settings step. The form is a

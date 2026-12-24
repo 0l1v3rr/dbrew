@@ -5,8 +5,12 @@ import type { RelationSummary, TableStructure } from "@/features/structure/api.t
 
 export type StructureTab = Extract<SavedTab, { kind: "structure" }>;
 
-/** Where a structure tab is: a schema, and the table it is opened on, if any. */
-export type StructureLocation = Pick<StructureTab, "schemaId" | "tableId">;
+/** Where a structure tab is: a schema and what it lists of it, or a table. */
+export type StructureLocation = Pick<StructureTab, "schemaId" | "tableId" | "section" | "itemId">;
+
+/** Where to go; a section that is left out stays, so leaving a table leads back to it. */
+export type StructureTarget = Pick<StructureTab, "schemaId" | "tableId"> &
+  Partial<Pick<StructureTab, "section" | "itemId">>;
 
 export type SortKey = "name" | "rows" | "dataBytes" | "indexBytes" | "totalBytes";
 
@@ -39,16 +43,29 @@ function contains(node: SchemaNode, id: string): boolean {
   return node.id === id || (node.children ?? []).some((child) => contains(child, id));
 }
 
+export function findNode(nodes: readonly SchemaNode[], id: string): SchemaNode | undefined {
+  for (const node of nodes) {
+    const found = node.id === id ? node : findNode(node.children ?? [], id);
+    if (found) {
+      return found;
+    }
+  }
+  return undefined;
+}
+
 /** The schema a node belongs to: the top node of the tree that is it or holds it. */
 export function schemaOf(schema: readonly SchemaNode[], nodeId: string): SchemaNode | undefined {
   return schema.find((node) => contains(node, nodeId));
 }
 
-/** Where the Structure item of a node of the sidebar leads: its schema, and the node when it is a table or view. */
-export function locationOf(schema: readonly SchemaNode[], node: SchemaNode): StructureLocation {
+/** Where a node of the sidebar leads: a table or view, a function in its section, or a schema. */
+export function locationOf(schema: readonly SchemaNode[], node: SchemaNode): StructureTarget {
+  const isFunction = node.kind === "function";
   return {
     schemaId: schemaOf(schema, node.id)?.id ?? null,
     tableId: node.kind === "table" || node.kind === "view" ? node.id : null,
+    section: isFunction ? "functions" : "relations",
+    itemId: isFunction ? node.id : null,
   };
 }
 
@@ -115,6 +132,12 @@ export function formatBytes(bytes: number): string {
   }
   const digits = unit === 0 || value >= 100 ? 0 : 1;
   return `${value.toFixed(digits)} ${units[unit] ?? "B"}`;
+}
+
+/** The type of a column without the values it lists, which MySQL writes into it. */
+export function shortType(dataType: string, values: readonly string[] | null): string {
+  const list = values === null ? -1 : dataType.indexOf("(");
+  return list === -1 ? dataType : dataType.slice(0, list);
 }
 
 /** A row estimate as the table view shows it: "~48,210". */

@@ -31,7 +31,8 @@ export function MenuRow({
         }
       >
         {children}
-        <TableCell className="w-8 py-0">
+        <TableCell />
+        <TableCell className="w-9">
           <RowActionsMenu label={`Actions for ${name}`}>{menu}</RowActionsMenu>
         </TableCell>
       </ContextMenuTrigger>

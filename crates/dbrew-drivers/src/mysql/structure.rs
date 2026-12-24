@@ -10,7 +10,7 @@ use sqlx::MySqlPool;
 use super::{DIALECT, Flavor, Mysql, error_number, quote, split_table_id, table_id};
 use crate::DriverError;
 use crate::sql::structure::{self, Comments, Ddl, IndexColumn, KeyColumn, Structures, Target};
-use crate::sql::{unquote, unwrapped};
+use crate::sql::{take_quoted, unquote, unwrapped};
 
 // MySQL has no CASCADE that does anything, and it truncates one table per statement.
 const DDL: Ddl = Ddl {
@@ -376,6 +376,19 @@ async fn target(pool: &MySqlPool, id: &str) -> Result<(Target, String, String), 
     Ok((target, schema, name))
 }
 
+/// The values in `enum('a','b')` or `set('a','b')`.
+fn listed_values(data_type: &str) -> Option<Vec<String>> {
+    let mut rest = data_type
+        .strip_prefix("enum(")
+        .or_else(|| data_type.strip_prefix("set("))?;
+    let mut values = Vec::new();
+    while let Some((value, after)) = take_quoted(rest, '\'') {
+        values.push(value);
+        rest = after.trim_start_matches(',');
+    }
+    Some(values)
+}
+
 /// The default of a column as SQL. MariaDB says it that way (and NULL for none); MySQL gives the
 /// bare value, and marks an expression in `extra`.
 fn default_sql(row: &ColumnRow, flavor: Flavor) -> Option<String> {
@@ -417,6 +430,7 @@ fn column(row: ColumnRow, flavor: Flavor) -> ColumnStructure {
     // MySQL 8 marks a default that is an expression; the default itself says as much.
     let extra = row.extra.replace("DEFAULT_GENERATED", "");
     ColumnStructure {
+        values: listed_values(&row.data_type),
         generated: extra.to_ascii_uppercase().contains("GENERATED"),
         name: row.name,
         data_type: row.data_type,
@@ -822,5 +836,20 @@ mod tests {
             ],
             [" COLLATE utf8mb4_bin", "", "", ""]
         );
+    }
+
+    #[test]
+    fn reads_the_values_of_an_enum_and_a_set() {
+        let cases = [
+            ("enum('a','it''s','b,c')", Some(vec!["a", "it's", "b,c"])),
+            ("set('x')", Some(vec!["x"])),
+            ("varchar(20)", None),
+        ];
+
+        for (data_type, expected) in cases {
+            let expected =
+                expected.map(|values| values.into_iter().map(str::to_owned).collect::<Vec<_>>());
+            assert_eq!(listed_values(data_type), expected, "{data_type}");
+        }
     }
 }

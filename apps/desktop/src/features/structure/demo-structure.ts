@@ -1,4 +1,6 @@
 import type {
+  Property,
+  SchemaObjects_Serialize,
   SchemaStructure_Serialize,
   StructureChange,
   TableStructure_Serialize,
@@ -69,6 +71,95 @@ export function demoSchemaStructure(schemaId: string): SchemaStructure_Serialize
   };
 }
 
+const orderStatus = ["pending", "paid", "shipped", "cancelled"];
+
+const priceFunction = `CREATE OR REPLACE FUNCTION public.log_price_change()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+BEGIN
+  -- Only a real change is worth a row.
+  IF NEW.price IS DISTINCT FROM OLD.price THEN
+    INSERT INTO audit.events (actor, payload)
+    VALUES (current_user, jsonb_build_object('product', NEW.id, 'from', OLD.price, 'to', NEW.price));
+  END IF;
+  RETURN NEW;
+END;
+$function$`;
+
+const totalFunction = `CREATE OR REPLACE FUNCTION public.order_total(order_id uuid)
+ RETURNS numeric
+ LANGUAGE sql
+ STABLE
+AS $function$
+  SELECT coalesce(sum(quantity * unit_price), 0)
+  FROM order_items
+  WHERE order_items.order_id = $1
+$function$`;
+
+export function demoSchemaObjects(schemaId: string): SchemaObjects_Serialize {
+  if (schemaId !== "public") {
+    return { routines: [], triggers: [], enums: [] };
+  }
+  const facts = (volatility: string): Property[] => [
+    { label: "Volatility", value: volatility },
+    { label: "Security", value: "Invoker" },
+    { label: "Owner", value: "shop" },
+  ];
+  return {
+    routines: [
+      {
+        id: "public.log_price_change",
+        name: "log_price_change",
+        kind: "function",
+        arguments: "",
+        returns: "trigger",
+        language: "plpgsql",
+        comment: "Keeps every price a product ever had.",
+        properties: facts("Volatile"),
+        source: priceFunction,
+      },
+      {
+        id: "public.order_total",
+        name: "order_total",
+        kind: "function",
+        arguments: "order_id uuid",
+        returns: "numeric",
+        language: "sql",
+        comment: null,
+        properties: facts("Stable"),
+        source: totalFunction,
+      },
+    ],
+    triggers: [
+      {
+        id: "public.products/products_price_history",
+        name: "products_price_history",
+        table: "public.products",
+        tableName: "products",
+        timing: "AFTER",
+        events: ["UPDATE"],
+        enabled: true,
+        source:
+          "CREATE TRIGGER products_price_history AFTER UPDATE OF price ON products FOR EACH ROW EXECUTE FUNCTION log_price_change()",
+        function: {
+          id: "public.log_price_change",
+          name: "log_price_change",
+          source: priceFunction,
+        },
+      },
+    ],
+    enums: [
+      {
+        name: "order_status",
+        comment: null,
+        values: orderStatus,
+        usedBy: [{ table: "public.orders", tableName: "orders", column: "status" }],
+      },
+    ],
+  };
+}
+
 export function demoTableStructure(tableId: string): TableStructure_Serialize {
   const node = find(tableId);
   if (!node) {
@@ -89,6 +180,7 @@ export function demoTableStructure(tableId: string): TableStructure_Serialize {
       comment: null,
       key: column.key ?? null,
       generated: false,
+      values: column.detail === "order_status" ? orderStatus : null,
     })),
     indexes: columns.flatMap(({ column, details: found }) => {
       const primary = column.key === "primary";

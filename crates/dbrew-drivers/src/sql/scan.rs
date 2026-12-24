@@ -158,6 +158,28 @@ pub(crate) fn single_statement<'a>(
     }
 }
 
+/// The words outside strings, quoted names and comments, in upper case.
+pub(crate) fn words(sql: &str, dialect: &Dialect) -> Vec<String> {
+    let mut words = Vec::new();
+    let mut end = None;
+    for (index, token) in tokens(sql, dialect) {
+        let Token::Code(character) = token else {
+            end = None;
+            continue;
+        };
+        if !is_word(character) {
+            end = None;
+            continue;
+        }
+        match words.last_mut() {
+            Some(word) if end == Some(index) => String::push(word, character.to_ascii_uppercase()),
+            _ => words.push(character.to_ascii_uppercase().to_string()),
+        }
+        end = Some(index + character.len_utf8());
+    }
+    words
+}
+
 /// Where the parenthesis at `open` closes.
 fn closing(tokens: &[(usize, Token)], open: usize) -> Option<usize> {
     let mut depth = 0_u32;
@@ -312,6 +334,16 @@ mod tests {
     fn checks_a_filter_by_the_common_rules() {
         cases::accepts(&PLAIN, &[]);
         cases::refuses(&PLAIN, &[]);
+    }
+
+    #[test]
+    fn splits_sql_into_words_without_strings_names_and_comments() {
+        let sql = "create trigger \"the after\" -- after\n on t1(a_b) 'x' when";
+
+        assert_eq!(
+            words(sql, &PLAIN),
+            ["CREATE", "TRIGGER", "ON", "T1", "A_B", "WHEN"]
+        );
     }
 
     #[test]

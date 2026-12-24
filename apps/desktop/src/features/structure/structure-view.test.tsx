@@ -1,10 +1,15 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Toaster } from "@/components/ui/toast.tsx";
 import { TooltipProvider } from "@/components/ui/tooltip.tsx";
 import type { Connection, SchemaNode } from "@/features/connections/types.ts";
-import type { RelationSummary, SchemaStructure, TableStructure } from "@/features/structure/api.ts";
+import type {
+  RelationSummary,
+  SchemaObjects,
+  SchemaStructure,
+  TableStructure,
+} from "@/features/structure/api.ts";
 import type { StructureLocation } from "@/features/structure/structure-model.ts";
 import { StructureView } from "@/features/structure/structure-view.tsx";
 import { mockCommands } from "@/test/tauri.ts";
@@ -81,6 +86,7 @@ const orders: TableStructure = {
       comment: null,
       key: "primary",
       generated: false,
+      values: null,
     },
     {
       name: "customer_id",
@@ -91,6 +97,7 @@ const orders: TableStructure = {
       comment: null,
       key: "foreign",
       generated: false,
+      values: null,
     },
     {
       name: "note",
@@ -101,6 +108,7 @@ const orders: TableStructure = {
       comment: "Shown on the invoice.",
       key: null,
       generated: false,
+      values: null,
     },
   ],
   indexes: [
@@ -126,6 +134,56 @@ const orders: TableStructure = {
   ],
 };
 
+const source = "CREATE FUNCTION log_price_change() ...";
+
+const objects: SchemaObjects = {
+  routines: [
+    {
+      id: "public.order_total(uuid)",
+      name: "order_total",
+      kind: "function",
+      arguments: "id uuid",
+      returns: "numeric",
+      language: "sql",
+      comment: "What the customer pays.",
+      properties: [{ label: "Volatility", value: "Stable" }],
+      source: "CREATE FUNCTION order_total(id uuid) ...",
+    },
+    {
+      id: "public.log_price_change()",
+      name: "log_price_change",
+      kind: "function",
+      arguments: "",
+      returns: "trigger",
+      language: "plpgsql",
+      comment: null,
+      properties: [],
+      source: null,
+    },
+  ],
+  triggers: [
+    {
+      id: "public.orders/log_it",
+      name: "log_it",
+      table: "public.orders",
+      tableName: "orders",
+      timing: "AFTER",
+      events: ["INSERT", "UPDATE"],
+      enabled: true,
+      source: "CREATE TRIGGER log_it ...",
+      function: { id: "public.log_price_change()", name: "log_price_change", source },
+    },
+  ],
+  enums: [
+    {
+      name: "order_status",
+      comment: null,
+      values: ["pending", "paid"],
+      usedBy: [{ table: "public.orders", tableName: "orders", column: "status" }],
+    },
+  ],
+};
+
 type Handlers = Parameters<typeof mockCommands>[0];
 
 function renderView(
@@ -136,6 +194,7 @@ function renderView(
   mockCommands({
     load_schema_structure: () => structure,
     load_table_structure: () => orders,
+    load_schema_objects: () => objects,
     ...handlers,
   });
   const onNavigate = vi.fn();
@@ -158,8 +217,15 @@ function renderView(
   return { onNavigate, onRefreshConnection };
 }
 
-const list: StructureLocation = { schemaId: "public", tableId: null };
-const onOrders: StructureLocation = { schemaId: "public", tableId: "public.orders" };
+const list: StructureLocation = {
+  schemaId: "public",
+  tableId: null,
+  section: "relations",
+  itemId: null,
+};
+const onOrders: StructureLocation = { ...list, tableId: "public.orders" };
+const toList = { schemaId: "public", tableId: null };
+const toOrders = { schemaId: "public", tableId: "public.orders" };
 
 async function row(name: string): Promise<HTMLElement> {
   const cell = await screen.findByRole("button", { name });
@@ -171,6 +237,19 @@ async function row(name: string): Promise<HTMLElement> {
 }
 
 describe("StructureView", () => {
+  beforeEach(() => {
+    // jsdom has neither, and the panels and scroll areas need both.
+    Element.prototype.getAnimations = () => [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe = vi.fn();
+        unobserve = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
+  });
+
   it("lists the tables and views of the schema with their rows and sizes", async () => {
     renderView(list);
 
@@ -186,7 +265,7 @@ describe("StructureView", () => {
 
   it("shows the first schema when the tab names none", async () => {
     const load = vi.fn(() => structure);
-    renderView({ schemaId: null, tableId: null }, { load_schema_structure: load });
+    renderView({ ...list, schemaId: null }, { load_schema_structure: load });
 
     await row("orders");
 
@@ -198,14 +277,14 @@ describe("StructureView", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "orders" }));
 
-    expect(onNavigate).toHaveBeenCalledWith(onOrders);
+    expect(onNavigate).toHaveBeenCalledWith(toOrders);
   });
 
   it("finds tables by the search text", async () => {
     renderView(list);
     await row("orders");
 
-    fireEvent.change(screen.getByRole("textbox", { name: "Search structure" }), {
+    fireEvent.change(screen.getByRole("textbox", { name: "Search tables and views" }), {
       target: { value: "cust" },
     });
 
@@ -339,17 +418,20 @@ describe("StructureView", () => {
     expect(columns.getByText("identity always")).toBeInTheDocument();
     expect(columns.getByText("''::text")).toBeInTheDocument();
     expect(columns.getByText("Shown on the invoice.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Indexes 1" }));
     expect(
       within(screen.getByRole("table", { name: "Indexes" })).getByText("Primary"),
     ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Foreign Keys 1" }));
     expect(
       within(screen.getByRole("table", { name: "Foreign keys" })).getByText("CASCADE"),
     ).toBeInTheDocument();
-    expect(screen.getByText("3 columns")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Columns 3" })).toBeInTheDocument();
   });
 
   it("goes to the table a foreign key points to, and back to the list", async () => {
     const { onNavigate } = renderView(onOrders);
+    fireEvent.click(await screen.findByRole("tab", { name: /Foreign Keys/ }));
     const keys = within(await screen.findByRole("table", { name: "Foreign keys" }));
 
     fireEvent.click(keys.getByRole("button", { name: "customers" }));
@@ -357,7 +439,7 @@ describe("StructureView", () => {
 
     expect(onNavigate.mock.calls).toEqual([
       [{ schemaId: "public", tableId: "public.customers" }],
-      [list],
+      [toList],
     ]);
   });
 
@@ -392,7 +474,7 @@ describe("StructureView", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Drop Table" }));
 
     await waitFor(() => {
-      expect(onNavigate).toHaveBeenCalledWith(list);
+      expect(onNavigate).toHaveBeenCalledWith(toList);
     });
   });
 
@@ -547,6 +629,7 @@ describe("StructureView", () => {
   it("drops an index from its menu", async () => {
     const sql = vi.fn(() => "ALTER TABLE public.orders DROP CONSTRAINT orders_pkey;");
     renderView(onOrders, { structure_change_sql: sql });
+    fireEvent.click(await screen.findByRole("tab", { name: /Indexes/ }));
     const indexes = within(await screen.findByRole("table", { name: "Indexes" }));
 
     fireEvent.contextMenu(indexes.getByText("orders_pkey"));
@@ -587,6 +670,7 @@ describe("StructureView", () => {
     mockCommands({
       load_schema_structure: () => structure,
       load_table_structure: () => orders,
+      load_schema_objects: () => objects,
       structure_change_sql: () => "ALTER TABLE public.orders RENAME TO sales;",
       run_query: () => done,
     });
@@ -632,6 +716,7 @@ describe("StructureView", () => {
   it("adds a check and drops one", async () => {
     const sql = vi.fn(() => "ALTER TABLE public.orders ...;");
     renderView(onOrders, { structure_change_sql: sql });
+    fireEvent.click(await screen.findByRole("tab", { name: /Checks/ }));
     const checks = within(await screen.findByRole("table", { name: "Checks" }));
     expect(checks.getByText("total >= 0")).toBeInTheDocument();
 
@@ -681,5 +766,133 @@ describe("StructureView", () => {
     expect(count).toHaveBeenCalledWith(
       expect.objectContaining({ id: "c1", table: "public.orders", filter: "" }),
     );
+  });
+
+  it("shows what a function is and says when its source is hidden", async () => {
+    const { onNavigate } = renderView({
+      ...list,
+      section: "functions",
+      itemId: "public.log_price_change()",
+    });
+
+    const shown = within(await screen.findByRole("article", { name: "log_price_change" }));
+    expect(shown.getByText("plpgsql")).toBeInTheDocument();
+    expect(shown.getByText("No Source")).toBeInTheDocument();
+    expect(shown.getByRole("button", { name: "Copy Source" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: /order_total/ }));
+
+    expect(onNavigate).toHaveBeenCalledWith({
+      schemaId: "public",
+      tableId: null,
+      itemId: "public.order_total(uuid)",
+    });
+  });
+
+  it("finds a function by its source", async () => {
+    renderView({ ...list, section: "functions" });
+    await screen.findByRole("button", { name: /log_price_change/ });
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Search functions and source" }), {
+      target: { value: "id uuid" },
+    });
+
+    expect(screen.queryByRole("button", { name: /log_price_change/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("article", { name: "order_total" })).toBeInTheDocument();
+  });
+
+  it("shows when a trigger runs and leads to its table and its function", async () => {
+    const { onNavigate } = renderView({ ...list, section: "triggers" });
+    const shown = within(await screen.findByRole("article", { name: "log_it" }));
+
+    expect(shown.getByText("AFTER INSERT OR UPDATE")).toBeInTheDocument();
+    fireEvent.click(shown.getByRole("button", { name: "orders" }));
+    fireEvent.click(shown.getByRole("button", { name: "log_price_change" }));
+
+    expect(onNavigate.mock.calls).toEqual([
+      [{ schemaId: "public", tableId: "public.orders" }],
+      [
+        {
+          schemaId: "public",
+          tableId: null,
+          section: "functions",
+          itemId: "public.log_price_change()",
+        },
+      ],
+    ]);
+  });
+
+  it("lists the values of the enum types and the columns that use them", async () => {
+    renderView({ ...list, section: "types" });
+
+    const types = within(await screen.findByRole("table", { name: "Types" }));
+
+    expect(types.getByText("pending")).toBeInTheDocument();
+    expect(types.getByRole("button", { name: "orders.status" })).toBeInTheDocument();
+  });
+
+  it("lists the values a column can take next to its type", async () => {
+    const [id] = orders.columns;
+    renderView(onOrders, {
+      load_table_structure: () => ({
+        ...orders,
+        columns: [
+          { ...id, name: "status", dataType: "enum('new','done')", values: ["new", "done"] },
+        ],
+      }),
+    });
+    const columns = within(await screen.findByRole("table", { name: "Columns" }));
+
+    fireEvent.click(columns.getByRole("button", { name: "Values of status" }));
+
+    expect(columns.getByText("enum")).toBeInTheDocument();
+    expect(await screen.findByText("done")).toBeInTheDocument();
+  });
+
+  it("hides the sections an engine has nothing for", async () => {
+    renderView(list, {
+      load_schema_objects: () => ({ routines: null, triggers: [], enums: null }),
+    });
+
+    await screen.findByRole("tab", { name: "Triggers 0" });
+
+    expect(screen.queryByRole("tab", { name: /Functions/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: /Types/ })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["relations", false],
+    ["triggers", true],
+  ] as const)("shows in %s that the functions cannot be read: %s", async (section, shown) => {
+    renderView(
+      { ...list, section },
+      {
+        load_schema_objects: () => {
+          throw new Error("permission denied for table pg_proc");
+        },
+      },
+    );
+    await screen.findByRole("tab", { name: "Tables and Views 3" });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(screen.queryAllByText("permission denied for table pg_proc")).toHaveLength(
+      shown ? 1 : 0,
+    );
+  });
+
+  it("stays in the section of the table after a change there", async () => {
+    renderView(onOrders, { structure_change_sql: () => "DROP;", run_query: () => done });
+    fireEvent.click(await screen.findByRole("tab", { name: /Checks/ }));
+    fireEvent.contextMenu(screen.getByText("orders_total_check"));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Drop Check" }));
+    const dialog = within(await screen.findByRole("dialog", { name: /Drop orders_total_check/ }));
+    await dialog.findByText("DROP;");
+    fireEvent.change(dialog.getByRole("textbox"), { target: { value: "orders_total_check" } });
+
+    fireEvent.click(dialog.getByRole("button", { name: "Drop Check" }));
+
+    await screen.findByText("Dropped orders_total_check");
+    expect(screen.getByRole("tab", { name: /Checks/ })).toHaveAttribute("aria-selected", "true");
   });
 });

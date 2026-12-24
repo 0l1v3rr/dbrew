@@ -15,6 +15,7 @@
   --color-primary-key: var(--primary-key);
   --color-foreign-key: var(--foreign-key);
   --color-unique-key: var(--unique-key);
+  --color-grid-header: color-mix(in srgb, var(--muted) 45%, var(--background));
   --color-brand: var(--brand);
   --color-inset: var(--inset);
   --color-syntax-plain: var(--syntax-plain);

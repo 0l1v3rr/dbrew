@@ -3,10 +3,10 @@
 use std::sync::Arc;
 
 use dbrew_core::{
-    AiAccess, ColumnInput, ColumnKey, Connection, DataKind, Engine, ForeignKeyInput, IndexInput,
-    IndexKind, Property, QueryResult, ReadOnlyReason, ReferentialAction, RelationKind,
-    RelationSummary, RowChange, SchemaNodeKind, SchemaStructure, StructureChange, TableQuery,
-    TableSort,
+    AiAccess, ColumnInput, ColumnKey, ColumnUse, Connection, DataKind, Engine, ForeignKeyInput,
+    IndexInput, IndexKind, Property, QueryResult, ReadOnlyReason, ReferentialAction, RelationKind,
+    RelationSummary, RoutineKind, RowChange, SchemaNodeKind, SchemaStructure, StructureChange,
+    TableQuery, TableSort,
 };
 use dbrew_drivers::{Driver, DriverError, Sessions, test};
 
@@ -1650,4 +1650,86 @@ async fn adds_a_check_that_holds_and_drops_it() {
         [(Some("build_positive"), true)]
     );
     assert!(dropped.is_empty(), "{dropped:?}");
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn lists_functions_and_triggers_with_their_source() {
+    let driver = DB.driver(&DB.shop()).await;
+
+    let schema = driver.schema().await.unwrap();
+    let objects = driver.schema_objects("public").await.unwrap();
+
+    driver.close().await;
+    let routines = objects.routines.unwrap();
+    let function = routines
+        .iter()
+        .find(|routine| routine.name == "log_price_change")
+        .unwrap();
+    let tree = child(&child(&schema, "public").children, "Functions");
+    assert_eq!(function.id, child(&tree.children, "log_price_change").id);
+    assert_eq!(
+        (
+            function.kind,
+            function.returns.as_deref(),
+            function.language.as_str()
+        ),
+        (RoutineKind::Function, Some("trigger"), "plpgsql")
+    );
+    let trigger = objects
+        .triggers
+        .iter()
+        .find(|trigger| trigger.name == "products_price_history")
+        .unwrap();
+    assert_eq!(
+        (
+            trigger.table.as_str(),
+            trigger.timing.as_str(),
+            trigger.events.join(", "),
+            trigger.enabled
+        ),
+        ("public.products", "AFTER", "UPDATE".to_owned(), true)
+    );
+    assert!(
+        trigger
+            .source
+            .starts_with("CREATE TRIGGER products_price_history")
+    );
+    let runs = trigger.function.as_ref().unwrap();
+    assert_eq!(
+        (Some(&runs.id), Some(&runs.source)),
+        (Some(&function.id), function.source.as_ref())
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn lists_the_values_of_an_enum_and_the_columns_that_use_it() {
+    let driver = DB.driver(&DB.shop()).await;
+
+    let objects = driver.schema_objects("public").await.unwrap();
+    let orders = driver.table_structure("public.orders").await.unwrap();
+
+    driver.close().await;
+    let enums = objects.enums.unwrap();
+    let status = enums
+        .iter()
+        .find(|entry| entry.name == "order_status")
+        .unwrap();
+    let values = strings(&["pending", "paid", "shipped", "cancelled"]);
+    assert_eq!(status.values, values);
+    assert_eq!(
+        status.used_by,
+        [ColumnUse {
+            table: "public.orders".to_owned(),
+            table_name: "orders".to_owned(),
+            column: "status".to_owned()
+        }]
+    );
+    let listed: Vec<_> = orders
+        .columns
+        .into_iter()
+        .filter_map(|column| Some((column.name, column.values?)))
+        .collect();
+    assert_eq!(listed, [("status".to_owned(), values)]);
 }

@@ -54,7 +54,7 @@ use AI coding tools such as Claude Code.
 - Structure tab (below).
 - Data view with sorting, filtering and paging: a raw SQL filter (what comes after WHERE), sort
   by several columns, hide, reorder and pin columns, a row limit per tab. The total is the
-  database's estimate; a click on it counts the rows the filter leaves (D-052).
+  database's estimate; the button next to it counts the rows the filter leaves (D-052).
 - Auto refresh per tab (Off, 5, 10, 30 or 60 s, not saved): the next reload starts that long after
   the last one finished, and it pauses while there are pending changes.
 
@@ -67,6 +67,13 @@ use AI coding tools such as Claude Code.
   comment and what only its engine knows (PostgreSQL: owner, tablespace, row security; MySQL and
   MariaDB: engine, collation, auto increment, created, updated; SQLite: strict, without rowid).
   Search by name or comment, sort by name, rows or a size.
+- A schema has sections (D-053): Tables and Views, Functions, Triggers and Types; a table has
+  Columns, Indexes, Foreign Keys, Checks, Triggers and Information. Each shows its count.
+- Functions and triggers are read only: a list, and the source with what it is (arguments, what
+  it returns, language; for a trigger its table, when it runs and the function it calls). The
+  search looks into the source too. A click on a function in the sidebar opens it here.
+- The values of an enum are listed by a button next to the column's type, and in Types with the
+  columns that use them (PostgreSQL; in MySQL an enum belongs to its column).
 - A click on a name opens the table: its columns (type, nullable, default, extra such as
   `auto_increment` or `identity always`, comment, key), its indexes (columns, primary or unique,
   method), its foreign keys (a click goes to the referenced table; the rules on update and
@@ -89,8 +96,8 @@ use AI coding tools such as Claude Code.
   only, and there is no Add Foreign Key or primary key after the table was created.
 - Checks: the conditions every row must meet, with Add Check (condition, optional name) and Drop
   Check. SQLite only lists them.
-- Count Rows: a click on the rows of a table or view, or its right-click menu, counts them
-  exactly (D-052). Another click stops it.
+- Count Rows: the calculator button next to the rows of a table or view, or its right-click
+  menu, counts them exactly (D-052). Another click stops it.
 - Not built yet, on purpose: see Structure extras in [ideas.md](ideas.md).
 
 ### Data Grid

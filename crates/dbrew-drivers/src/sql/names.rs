@@ -19,7 +19,7 @@ pub(crate) fn unquote(id: &str, mark: char) -> Option<String> {
     rest.is_empty().then_some(name)
 }
 
-fn take_quoted(text: &str, mark: char) -> Option<(String, &str)> {
+pub(crate) fn take_quoted(text: &str, mark: char) -> Option<(String, &str)> {
     let mut rest = text.strip_prefix(mark)?;
     let mut name = String::new();
     loop {

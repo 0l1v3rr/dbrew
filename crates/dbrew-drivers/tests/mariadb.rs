@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use dbrew_core::{
     ColumnInput, ColumnKey, DataKind, Engine, ForeignKeyInput, IndexInput, IndexKind, Property,
-    QueryResult, ReadOnlyReason, ReferentialAction, RelationKind, RelationSummary, RowChange,
-    SchemaNodeKind, SchemaStructure, StructureChange, TableQuery, TableSort,
+    QueryResult, ReadOnlyReason, ReferentialAction, RelationKind, RelationSummary, RoutineKind,
+    RowChange, SchemaNodeKind, SchemaStructure, StructureChange, TableQuery, TableSort,
 };
 use dbrew_drivers::{Driver, DriverError, test};
 
@@ -1680,4 +1680,84 @@ async fn adds_a_check_that_holds_and_drops_it() {
         [(Some("build_positive"), true)]
     );
     assert!(dropped.is_empty(), "{dropped:?}");
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn lists_procedures_and_triggers_with_their_source() {
+    let driver = DB.driver(&DB.shop()).await;
+    driver
+        .run_query("setup", "DROP PROCEDURE IF EXISTS build_total")
+        .await
+        .unwrap();
+    driver
+        .run_query(
+            "setup",
+            "CREATE PROCEDURE build_total(IN customer bigint, OUT total int) COMMENT 'Orders' \
+             READS SQL DATA SELECT count(*) INTO total FROM orders WHERE customer_id = customer",
+        )
+        .await
+        .unwrap();
+
+    let schema = driver.schema().await.unwrap();
+    let objects = driver.schema_objects("`shop`").await.unwrap();
+    driver
+        .run_query("teardown", "DROP PROCEDURE build_total")
+        .await
+        .unwrap();
+
+    driver.close().await;
+    let routines = objects.routines.unwrap();
+    let total = routines
+        .iter()
+        .find(|routine| routine.name == "build_total")
+        .unwrap();
+    let tree = child(&child(&schema, "shop").children, "Functions");
+    assert_eq!(total.id, child(&tree.children, "build_total").id);
+    assert_eq!(
+        (total.kind, total.comment.as_deref()),
+        (RoutineKind::Procedure, Some("Orders"))
+    );
+    let source = total.source.as_deref().unwrap();
+    assert!(
+        source.starts_with("CREATE PROCEDURE `build_total`(IN customer bigint"),
+        "{source}"
+    );
+    assert!(source.ends_with("WHERE customer_id = customer"), "{source}");
+    let trigger = objects
+        .triggers
+        .iter()
+        .find(|trigger| trigger.name == "products_price_history")
+        .unwrap();
+    assert_eq!(
+        (
+            trigger.table.as_str(),
+            trigger.timing.as_str(),
+            trigger.events.join(", ")
+        ),
+        ("`shop`.`products`", "AFTER", "UPDATE".to_owned())
+    );
+    assert!(trigger.source.contains("INSERT INTO price_history"));
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn lists_the_values_of_an_enum_column() {
+    let driver = DB.driver(&DB.shop()).await;
+
+    let orders = driver.table_structure("`shop`.`orders`").await.unwrap();
+
+    driver.close().await;
+    let listed: Vec<_> = orders
+        .columns
+        .into_iter()
+        .filter_map(|column| Some((column.name, column.values?)))
+        .collect();
+    assert_eq!(
+        listed,
+        [(
+            "status".to_owned(),
+            strings(&["pending", "paid", "shipped", "cancelled"])
+        )]
+    );
 }

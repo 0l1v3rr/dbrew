@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use dbrew_core::{
     ConnectionConfig, ConnectionSecrets, ConnectionTest, Endpoint, Engine, Field, ForeignKey,
-    QueryResult, RowChange, SSH_PASSPHRASE, SchemaNode, SchemaStructure, ServerEndpoint, SshAuth,
-    StructureChange, TableDetails, TablePage, TableQuery, TableStructure,
+    QueryResult, RowChange, SSH_PASSPHRASE, SchemaNode, SchemaObjects, SchemaStructure,
+    ServerEndpoint, SshAuth, StructureChange, TableDetails, TablePage, TableQuery, TableStructure,
 };
 
 use crate::tunnel::Tunnel;
@@ -75,6 +75,8 @@ pub trait Driver: Send + Sync {
     /// What the Structure tab lists for a schema: its tables and views with their sizes and what
     /// the user may do to them. `schema` is the id of its node.
     async fn schema_structure(&self, schema: &str) -> Result<SchemaStructure, DriverError>;
+    /// The functions, triggers and enum types of a schema, with their source.
+    async fn schema_objects(&self, schema: &str) -> Result<SchemaObjects, DriverError>;
     /// The columns, indexes and foreign keys of a table or view. `table` is the id of its node.
     async fn table_structure(&self, table: &str) -> Result<TableStructure, DriverError>;
     /// The SQL that makes a change to the structure. It runs nothing: the user reads the SQL
@@ -127,6 +129,10 @@ impl Driver for Tunneled {
 
     async fn schema_structure(&self, schema: &str) -> Result<SchemaStructure, DriverError> {
         self.driver.schema_structure(schema).await
+    }
+
+    async fn schema_objects(&self, schema: &str) -> Result<SchemaObjects, DriverError> {
+        self.driver.schema_objects(schema).await
     }
 
     async fn table_structure(&self, table: &str) -> Result<TableStructure, DriverError> {

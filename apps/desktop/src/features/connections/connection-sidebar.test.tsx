@@ -179,6 +179,22 @@ describe("ConnectionSidebar", () => {
     );
   });
 
+  it("opens the source of a function from the schema tree", async () => {
+    const onViewStructure = vi.fn();
+    await renderSidebar({ onViewStructure });
+    fireEvent.click(screen.getByRole("button", { name: /Local Postgres/ }));
+    const tree = within(screen.getByRole("tree", { name: "Local Postgres schema" }));
+    fireEvent.click(tree.getByRole("treeitem", { name: "public" }));
+    fireEvent.click(tree.getByRole("treeitem", { name: "Functions" }));
+
+    fireEvent.click(tree.getByRole("treeitem", { name: /^order_total/ }));
+
+    expect(onViewStructure).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "local-postgres" }),
+      expect.objectContaining({ kind: "function", label: "order_total" }),
+    );
+  });
+
   it("offers no structure for a folder of views", async () => {
     await renderSidebar();
     fireEvent.click(screen.getByRole("button", { name: /Local Postgres/ }));

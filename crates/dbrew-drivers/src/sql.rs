@@ -20,12 +20,12 @@ mod tree;
 pub(crate) use details::{
     DetailRow, ForeignKeyPart, IndexPart, Indexes, foreign_keys, table_details,
 };
-pub(crate) use names::{quote, split_table_id, unquote};
+pub(crate) use names::{quote, split_table_id, take_quoted, unquote};
 pub(crate) use relation::{Bind, Column, Encode, Relation};
 pub(crate) use results::{Results, Runs};
 #[cfg(test)]
 pub(crate) use scan::cases as filter_cases;
-pub(crate) use scan::{check_filter, checks, single_statement, unwrapped};
+pub(crate) use scan::{check_filter, checks, single_statement, unwrapped, words};
 pub(crate) use tree::{Catalog, tree};
 
 /// How a quoted string treats a backslash.

@@ -94,6 +94,8 @@ pub struct ColumnStructure {
     pub key: Option<ColumnKey>,
     /// The database computes the value from an expression.
     pub generated: bool,
+    /// The values the column can take, when its type lists them (an enum or a set).
+    pub values: Option<Vec<String>>,
 }
 
 /// An index of a table. A part that is an expression is written as the engine shows it.
@@ -140,6 +142,86 @@ pub struct CheckStructure {
     pub condition: String,
     /// It can go on its own: not one that belongs to a column or to a parent table.
     pub can_drop: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum RoutineKind {
+    Function,
+    Procedure,
+}
+
+/// A function or procedure of a schema. `id` is the id of its schema node.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Routine {
+    pub id: String,
+    pub name: String,
+    pub kind: RoutineKind,
+    /// As SQL writes them, without the parentheses.
+    pub arguments: String,
+    pub returns: Option<String>,
+    pub language: String,
+    pub comment: Option<String>,
+    pub properties: Vec<Property>,
+    /// The statement that creates it; none when the user may not read it.
+    pub source: Option<String>,
+}
+
+/// The function a trigger runs, for an engine where that is a function of its own.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TriggerFunction {
+    /// The id of its schema node.
+    pub id: String,
+    pub name: String,
+    pub source: String,
+}
+
+/// A trigger of a table or view. `table` is the id of the schema node of that relation; the
+/// words are SQL's own: "BEFORE", "INSERT".
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Trigger {
+    /// Unique within the schema.
+    pub id: String,
+    pub name: String,
+    pub table: String,
+    pub table_name: String,
+    pub timing: String,
+    pub events: Vec<String>,
+    pub enabled: bool,
+    /// The statement that creates it.
+    pub source: String,
+    pub function: Option<TriggerFunction>,
+}
+
+/// A column by the id of the schema node of its table.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ColumnUse {
+    pub table: String,
+    pub table_name: String,
+    pub column: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct EnumType {
+    pub name: String,
+    pub comment: Option<String>,
+    /// In the order the database sorts them.
+    pub values: Vec<String>,
+    pub used_by: Vec<ColumnUse>,
+}
+
+/// What a schema holds besides its relations. A list the engine has nothing like is none.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SchemaObjects {
+    pub routines: Option<Vec<Routine>>,
+    pub triggers: Vec<Trigger>,
+    pub enums: Option<Vec<EnumType>>,
 }
 
 /// A column as the user fills it in. `data_type` and `default` are SQL, written as they are.

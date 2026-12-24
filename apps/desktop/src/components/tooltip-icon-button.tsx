@@ -7,12 +7,15 @@ export type TooltipIconButtonProps = Omit<React.ComponentProps<typeof Button>, "
   /** What the action does, on a second line of the tooltip. */
   description?: string;
   shortcut?: ShortcutKey[];
+  /** Where the tooltip opens; to the side in a dense list, where above it is the next button. */
+  side?: "top" | "right";
 };
 
 export function TooltipIconButton({
   label,
   description,
   shortcut,
+  side = "top",
   variant = "ghost",
   size = "icon-sm",
   children,
@@ -33,7 +36,7 @@ export function TooltipIconButton({
       >
         {children}
       </TooltipTrigger>
-      <TooltipContent>
+      <TooltipContent side={side}>
         {description === undefined ? (
           label
         ) : (
