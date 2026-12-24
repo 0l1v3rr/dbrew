@@ -4,6 +4,8 @@ import {
   events,
   type McpApproval_Serialize,
   type McpConnectionDraft_Serialize,
+  type McpDiagram_Serialize,
+  type McpDrawing,
   type McpLogEntry_Serialize,
   type McpStatus_Serialize,
 } from "@/bindings.gen.ts";
@@ -12,6 +14,8 @@ export type McpStatus = McpStatus_Serialize;
 export type McpLogEntry = McpLogEntry_Serialize;
 export type McpApproval = McpApproval_Serialize;
 export type McpConnectionDraft = McpConnectionDraft_Serialize;
+export type McpDiagram = McpDiagram_Serialize;
+export type { McpDrawing };
 
 const demoStatus: McpStatus = {
   name: "dbrew",
@@ -93,6 +97,16 @@ export async function loadMcpConnectionDrafts(): Promise<McpConnectionDraft[]> {
 export async function answerMcpConnectionDraft(id: number, saved: string | null): Promise<void> {
   if (isTauri()) {
     await commands.answerMcpConnectionDraft(id, saved);
+  }
+}
+
+export async function loadMcpDiagrams(): Promise<McpDiagram[]> {
+  return isTauri() ? commands.listMcpDiagrams() : [];
+}
+
+export async function answerMcpDiagram(id: number, drawing: McpDrawing | null): Promise<void> {
+  if (isTauri()) {
+    await commands.answerMcpDiagram(id, drawing);
   }
 }
 

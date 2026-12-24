@@ -7,6 +7,10 @@
     {
       "type": "added",
       "text": "AI clients can list, create and update projects through the MCP server, with an icon from an image file or from the project's website. A second project with the same name is refused."
+    },
+    {
+      "type": "added",
+      "text": "AI clients can ask for the ER diagram of a connection through the MCP server: get_diagram draws all tables or some, with every column or only the keys, and gives back the image and the path of a full-size PNG. It looks like the diagram tab and uses your layout when you have one open. It needs Schema Only access."
     }
   ],
   "releases": [

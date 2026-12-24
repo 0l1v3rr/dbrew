@@ -1,17 +1,27 @@
 import { type Scene, sceneBounds } from "@/features/diagram/diagram-scene.ts";
 import { type DiagramTheme, paintDiagram } from "@/features/diagram/paint-diagram.ts";
+import type { Size } from "@/features/diagram/viewport.ts";
 
 const MARGIN = 40;
-const MAX_SIDE = 8192;
+export const MAX_SIDE = 8192;
+
+/** How large a diagram is drawn when no side of the image may be longer than `maxSide`. */
+export function imageScale(bounds: Size, maxSide: number): number {
+  return Math.min(2, maxSide / (bounds.width + MARGIN * 2), maxSide / (bounds.height + MARGIN * 2));
+}
 
 /** The whole diagram as a PNG, whatever part of it is on screen. */
-export async function renderDiagramImage(scene: Scene, theme: DiagramTheme): Promise<Blob> {
+export async function renderDiagramImage(
+  scene: Scene,
+  theme: DiagramTheme,
+  maxSide = MAX_SIDE,
+): Promise<Blob> {
   const bounds = sceneBounds(scene.tables);
   if (bounds === null) {
     throw new Error("The diagram has no tables to save.");
   }
   const size = { width: bounds.width + MARGIN * 2, height: bounds.height + MARGIN * 2 };
-  const ratio = Math.min(2, MAX_SIDE / size.width, MAX_SIDE / size.height);
+  const ratio = imageScale(bounds, maxSide);
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(size.width * ratio);
   canvas.height = Math.round(size.height * ratio);

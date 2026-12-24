@@ -18,6 +18,7 @@ import { McpApprovalDialog } from "@/features/mcp/mcp-approval-dialog.tsx";
 import { firstDialogRequest } from "@/features/mcp/first-dialog-request.ts";
 import { useMcpApprovals } from "@/features/mcp/use-mcp-approvals.ts";
 import { useMcpConnectionDrafts } from "@/features/mcp/use-mcp-connection-drafts.ts";
+import { useMcpDiagrams } from "@/features/mcp/use-mcp-diagrams.ts";
 import { SettingsDialog } from "@/features/settings/settings-dialog.tsx";
 import { useUpdateCheck } from "@/features/updates/use-update-check.ts";
 import type { SettingsPageId } from "@/features/settings/settings-items.tsx";
@@ -35,6 +36,7 @@ export function AppShell(): React.JSX.Element {
   const [settingsPage, setSettingsPage] = useState<SettingsPageId | null>(null);
   const [activeConnectionId, setActiveConnectionId] = useState<string | null>("shop-dev");
   const [savedTabs, setTabs] = useSavedTabs();
+  useMcpDiagrams(savedTabs.tabs);
   const tabs = useMemo(
     () =>
       store.loaded

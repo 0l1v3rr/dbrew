@@ -20,6 +20,11 @@ fn relations<'a>(nodes: &'a [SchemaNode], found: &mut Vec<&'a SchemaNode>) {
     }
 }
 
+/// Whether an AI client means this table or view: by its id, or by its name in any case.
+pub(crate) fn is_named(node: &SchemaNode, name: &str) -> bool {
+    name == node.id || name.eq_ignore_ascii_case(&node.label)
+}
+
 fn heading(node: &SchemaNode) -> String {
     let kind = if node.kind == SchemaNodeKind::View {
         "view"
@@ -70,13 +75,8 @@ pub(crate) fn schema_text(
     let mut all = Vec::new();
     relations(schema, &mut all);
 
-    let asked = |node: &&SchemaNode| {
-        only.is_none_or(|names| {
-            names
-                .iter()
-                .any(|name| *name == node.id || name.eq_ignore_ascii_case(&node.label))
-        })
-    };
+    let asked =
+        |node: &&SchemaNode| only.is_none_or(|names| names.iter().any(|name| is_named(node, name)));
     let shown: Vec<&SchemaNode> = all.into_iter().filter(asked).collect();
 
     let mut text = String::new();

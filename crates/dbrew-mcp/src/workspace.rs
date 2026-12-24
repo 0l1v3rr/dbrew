@@ -163,6 +163,7 @@ impl Mcp {
                 .map(project_json)
                 .collect::<Value>()
                 .to_string(),
+            image: None,
         })
     }
 
@@ -182,6 +183,7 @@ impl Mcp {
         Ok(Done {
             summary: "created".to_owned(),
             text: project_json(&project).to_string(),
+            image: None,
         })
     }
 
@@ -206,6 +208,7 @@ impl Mcp {
         Ok(Done {
             summary: format!("changed {}", project.name),
             text: project_json(&project).to_string(),
+            image: None,
         })
     }
 
@@ -307,6 +310,7 @@ impl Mcp {
         let done = Done {
             summary: "saved by the user".to_owned(),
             text: connection_json(&connection, &projects).to_string(),
+            image: None,
         };
         Ok((connection, done))
     }
@@ -340,13 +344,13 @@ mod tests {
     use std::sync::atomic::{AtomicU32, Ordering};
 
     use async_trait::async_trait;
-    use dbrew_core::{AiAccess, ConnectionSecrets, McpLogEntry};
+    use dbrew_core::{AiAccess, ConnectionSecrets, McpDrawing, McpLogEntry};
     use dbrew_drivers::Sessions;
     use dbrew_store::{MemorySecrets, Store};
     use tokio::sync::Mutex;
 
     use super::*;
-    use crate::tools::{AppUi, ApprovalRequest};
+    use crate::tools::{AppUi, ApprovalRequest, DiagramRequest};
 
     /// A user who saves every form as it is, with a password, or closes it.
     struct User {
@@ -383,6 +387,10 @@ mod tests {
             DraftAnswer::Saved(saved.unwrap().id)
         }
 
+        async fn draw_diagram(&self, _request: DiagramRequest) -> Result<McpDrawing, McpError> {
+            Err(McpError::NotDrawn)
+        }
+
         fn projects_changed(&self) {
             self.projects_changed.fetch_add(1, Ordering::Relaxed);
         }
@@ -404,7 +412,12 @@ mod tests {
             asked: Mutex::default(),
             projects_changed: AtomicU32::new(0),
         });
-        let mcp = Mcp::new(store.clone(), Sessions::default(), user.clone());
+        let mcp = Mcp::new(
+            store.clone(),
+            Sessions::default(),
+            user.clone(),
+            PathBuf::new(),
+        );
         Setup { mcp, store, user }
     }
 

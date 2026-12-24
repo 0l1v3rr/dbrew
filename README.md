@@ -39,7 +39,7 @@ its own is the update check, which you can turn off.
   tables, hide some, search, save the whole diagram as an image.
 - **MCP server:** let Claude Code, Cursor, Codex or any MCP client list connections, read schemas and run
   queries, with AI access set per connection and your approval before any change on production. It
-  can also create projects and fill in new connections for you to save.
+  can also draw the ER diagram, create projects and fill in new connections for you to save.
 - **Comfort:** light and dark themes, tabs that come back at the next start, automatic updates.
 
 The full picture, and what is planned, is in [docs/product.md](docs/product.md).
@@ -99,6 +99,7 @@ you approve it in DBrew. Then just ask:
 - "How many orders per month did we get this year? Use the shop-dev connection."
 - "Find customers on shop-dev who have not ordered in the last 90 days."
 - "Are there duplicate emails in the customers table?"
+- "Show me the ER diagram of shop-dev, only the tables around orders."
 - "Create a DBrew project for this repo with its logo, and add its local database." DBrew opens the
   filled-in form, and you type the password there: the AI never sees it.
 - "Add an index on orders(customer_id) on shop-test." (needs Read and Write)

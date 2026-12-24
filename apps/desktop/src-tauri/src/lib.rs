@@ -29,9 +29,9 @@ fn on_mcp_event(app: &AppHandle, event: McpEvent) {
         McpEvent::ProjectsChanged => {
             let _ = ProjectsChanged.emit(app);
         }
-        McpEvent::WaitingChanged { added } => {
+        McpEvent::WaitingChanged { ask_user } => {
             let _ = McpApprovalsChanged.emit(app);
-            if added && let Some(window) = app.get_webview_window("main") {
+            if ask_user && let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
                 let _ = window.show();
                 let _ = window.set_focus();
@@ -100,9 +100,14 @@ pub fn run() {
             let sessions = Sessions::default();
             let (name, port) = mcp_flavor();
             let handle = app.handle().clone();
-            let mcp = McpService::new(store.clone(), sessions.clone(), name, port, move |event| {
-                on_mcp_event(&handle, event);
-            });
+            let mcp = McpService::new(
+                store.clone(),
+                sessions.clone(),
+                name,
+                port,
+                data_dir.join("diagrams"),
+                move |event| on_mcp_event(&handle, event),
+            );
             // A server that cannot start (a taken port) does not stop the app: its status says why.
             tauri::async_runtime::block_on(mcp.apply())?;
             app.manage(store);

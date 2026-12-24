@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
@@ -6,14 +7,15 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use dbrew_core::{
     AiAccess, Connection, ConnectionConfig, ConnectionInput, ConnectionSecrets, Endpoint, Engine,
-    Environment, FaviconError, IconFileError, InvalidConnection, McpCall, McpFieldChange, Project,
-    QueryResult,
+    Environment, FaviconError, ForeignKey, IconFileError, InvalidConnection, McpCall, McpDrawing,
+    McpFieldChange, Project, QueryResult, SchemaNode, TableDetails,
 };
 use dbrew_drivers::{Driver, DriverError, Sessions};
 use dbrew_store::{Store, StoreError};
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
 
+use crate::diagram::{count_tables, diagram_text, pick_tables, save_image};
 use crate::result_text::{DEFAULT_ROWS, MAX_ROWS, result_text};
 use crate::schema_text::schema_text;
 
@@ -65,6 +67,18 @@ pub enum McpError {
         "the user has not saved the connection yet, and the form may still be open in DBrew: ask them, and check list_connections before you try again"
     )]
     NotSavedYet,
+    #[error("no table is named {0:?}: call describe_schema for the names")]
+    UnknownTable(String),
+    #[error("the database has no tables to draw")]
+    NothingToDraw,
+    #[error(
+        "DBrew did not draw the diagram in time: ask the user to bring its window to the front, then try again"
+    )]
+    DrawingTimeout,
+    #[error("DBrew could not draw the diagram")]
+    NotDrawn,
+    #[error("could not save the diagram: {0}")]
+    SaveDiagram(#[source] std::io::Error),
     #[error(transparent)]
     Favicon(#[from] FaviconError),
     #[error(transparent)]
@@ -104,6 +118,24 @@ pub enum DraftAnswer {
     NoAnswer,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct DiagramRequest {
+    pub connection_id: String,
+    pub schema: Vec<SchemaNode>,
+    pub keys: Vec<ForeignKey>,
+    pub details: Vec<TableDetails>,
+    pub all_tables: bool,
+    pub keys_only: Option<bool>,
+}
+
+/// What `get_diagram` gives back.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Diagram {
+    pub text: String,
+    /// A PNG image as base64.
+    pub image: String,
+}
+
 /// The app around the tools, with the user in front of it.
 #[async_trait]
 pub trait AppUi: Send + Sync {
@@ -111,6 +143,7 @@ pub trait AppUi: Send + Sync {
     async fn approve(&self, request: ApprovalRequest) -> bool;
     /// Opens the connection form with the draft and waits for what the user does with it.
     async fn save_connection(&self, request: DraftRequest) -> DraftAnswer;
+    async fn draw_diagram(&self, request: DiagramRequest) -> Result<McpDrawing, McpError>;
     fn projects_changed(&self);
 }
 
@@ -121,15 +154,27 @@ struct Opened {
 }
 
 enum Request {
-    Describe { tables: Option<Vec<String>> },
-    Query { sql: String, max_rows: Option<u32> },
-    Execute { sql: String },
+    Describe {
+        tables: Option<Vec<String>>,
+    },
+    Diagram {
+        tables: Option<Vec<String>>,
+        keys_only: Option<bool>,
+    },
+    Query {
+        sql: String,
+        max_rows: Option<u32>,
+    },
+    Execute {
+        sql: String,
+    },
 }
 
 impl Request {
     const fn tool(&self) -> &'static str {
         match self {
             Request::Describe { .. } => "describe_schema",
+            Request::Diagram { .. } => "get_diagram",
             Request::Query { .. } => "query",
             Request::Execute { .. } => "execute",
         }
@@ -137,7 +182,7 @@ impl Request {
 
     const fn needs(&self) -> AiAccess {
         match self {
-            Request::Describe { .. } => AiAccess::Schema,
+            Request::Describe { .. } | Request::Diagram { .. } => AiAccess::Schema,
             Request::Query { .. } => AiAccess::Read,
             Request::Execute { .. } => AiAccess::Write,
         }
@@ -145,7 +190,9 @@ impl Request {
 
     fn statement(&self) -> Option<String> {
         match self {
-            Request::Describe { tables } => tables.as_ref().map(|tables| tables.join(", ")),
+            Request::Describe { tables } | Request::Diagram { tables, .. } => {
+                tables.as_ref().map(|tables| tables.join(", "))
+            }
             Request::Query { sql, .. } | Request::Execute { sql } => Some(sql.clone()),
         }
     }
@@ -155,6 +202,7 @@ impl Request {
 pub(crate) struct Done {
     pub(crate) text: String,
     pub(crate) summary: String,
+    pub(crate) image: Option<String>,
 }
 
 pub(crate) fn count(number: usize, one: &str, many: &str) -> String {
@@ -199,6 +247,8 @@ pub struct Mcp {
     store: Store,
     app_sessions: Sessions,
     ui: Arc<dyn AppUi>,
+    /// Where the images of diagrams go.
+    diagrams: PathBuf,
     opened: Arc<Mutex<HashMap<String, Opened>>>,
     runs: Arc<AtomicU64>,
 }
@@ -206,11 +256,17 @@ pub struct Mcp {
 impl Mcp {
     /// `app_sessions` are the connections open in the app: a tool uses one of those when there
     /// is one, and otherwise opens the connection itself.
-    pub fn new(store: Store, app_sessions: Sessions, ui: Arc<dyn AppUi>) -> Self {
+    pub fn new(
+        store: Store,
+        app_sessions: Sessions,
+        ui: Arc<dyn AppUi>,
+        diagrams: PathBuf,
+    ) -> Self {
         Self {
             store,
             app_sessions,
             ui,
+            diagrams,
             opened: Arc::default(),
             runs: Arc::default(),
         }
@@ -248,6 +304,28 @@ impl Mcp {
         let tables = tables.map(<[String]>::to_vec);
         self.on_connection(client, connection_id, Request::Describe { tables })
             .await
+            .map(|done| done.text)
+    }
+
+    pub async fn get_diagram(
+        &self,
+        client: Option<&str>,
+        connection_id: &str,
+        tables: Option<&[String]>,
+        keys_only: Option<bool>,
+    ) -> Result<Diagram, McpError> {
+        let tables = tables.map(<[String]>::to_vec);
+        let done = self
+            .on_connection(
+                client,
+                connection_id,
+                Request::Diagram { tables, keys_only },
+            )
+            .await?;
+        Ok(Diagram {
+            text: done.text,
+            image: done.image.ok_or(McpError::NotDrawn)?,
+        })
     }
 
     pub async fn query(
@@ -260,6 +338,7 @@ impl Mcp {
         let sql = sql.to_owned();
         self.on_connection(client, connection_id, Request::Query { sql, max_rows })
             .await
+            .map(|done| done.text)
     }
 
     pub async fn execute(
@@ -271,6 +350,7 @@ impl Mcp {
         let sql = sql.to_owned();
         self.on_connection(client, connection_id, Request::Execute { sql })
             .await
+            .map(|done| done.text)
     }
 
     async fn connections(&self) -> Result<Done, McpError> {
@@ -283,6 +363,7 @@ impl Mcp {
         Ok(Done {
             summary: count(listed.len(), "connection", "connections"),
             text: Value::Array(listed).to_string(),
+            image: None,
         })
     }
 
@@ -302,7 +383,7 @@ impl Mcp {
         client: Option<&str>,
         connection_id: &str,
         request: Request,
-    ) -> Result<String, McpError> {
+    ) -> Result<Done, McpError> {
         let started = Instant::now();
         let tool = request.tool();
         let statement = request.statement();
@@ -310,13 +391,13 @@ impl Mcp {
             Ok(connection) => connection,
             Err(error) => {
                 return self
-                    .record(client, tool, None, statement, started, Err(error))
+                    .log(client, tool, None, statement, started, Err(error))
                     .await;
             }
         };
         if let Err(error) = self.permit(client, &connection, &request).await {
             return self
-                .record(
+                .log(
                     client,
                     tool,
                     Some(&connection),
@@ -334,7 +415,7 @@ impl Mcp {
         let client = client.map(str::to_owned);
         tokio::spawn(async move {
             let result = mcp.perform(&connection, request).await;
-            mcp.record(
+            mcp.log(
                 client.as_deref(),
                 tool,
                 Some(&connection),
@@ -383,7 +464,37 @@ impl Mcp {
                 Ok(Done {
                     summary: count(described.tables, "table", "tables"),
                     text: described.text,
+                    image: None,
                 })
+            }
+            Request::Diagram { tables, keys_only } => {
+                let schema = pick_tables(driver.schema().await?, tables.as_deref())?;
+                let total = count_tables(&schema);
+                let drawing = self
+                    .ui
+                    .draw_diagram(DiagramRequest {
+                        connection_id: connection.id.clone(),
+                        schema,
+                        keys: driver.foreign_keys().await?,
+                        details: driver.table_details().await?,
+                        all_tables: tables.is_none(),
+                        keys_only,
+                    })
+                    .await?;
+                let folder = self.diagrams.clone();
+                let label = connection.label().to_owned();
+                tokio::task::spawn_blocking(move || {
+                    let file =
+                        save_image(&folder, &label, &drawing).map_err(McpError::SaveDiagram)?;
+                    let drawn = usize::try_from(drawing.tables).unwrap_or(total);
+                    Ok(Done {
+                        summary: count(drawn, "table", "tables"),
+                        text: diagram_text(&label, &drawing, total, &file),
+                        image: Some(drawing.preview),
+                    })
+                })
+                .await
+                .map_err(|_| McpError::Interrupted)?
             }
             Request::Query { sql, max_rows } => {
                 let result = self.run(&driver, &sql, true).await?;
@@ -399,6 +510,7 @@ impl Mcp {
                         rows
                     },
                     text: shown.text,
+                    image: None,
                 })
             }
             Request::Execute { sql } => {
@@ -407,6 +519,7 @@ impl Mcp {
                 Ok(Done {
                     summary: format!("{} affected", count(affected, "row", "rows")),
                     text: result_text(&result, DEFAULT_ROWS, true).text,
+                    image: None,
                 })
             }
         }
@@ -502,6 +615,21 @@ impl Mcp {
         started: Instant,
         result: Result<Done, McpError>,
     ) -> Result<String, McpError> {
+        self.log(client, tool, connection, statement, started, result)
+            .await
+            .map(|done| done.text)
+    }
+
+    /// Writes the call to the activity log and hands the result on.
+    async fn log(
+        &self,
+        client: Option<&str>,
+        tool: &'static str,
+        connection: Option<&Connection>,
+        statement: Option<String>,
+        started: Instant,
+        result: Result<Done, McpError>,
+    ) -> Result<Done, McpError> {
         let (ok, outcome) = match &result {
             Ok(done) => (true, done.summary.clone()),
             Err(error) => (false, error.to_string()),
@@ -517,7 +645,7 @@ impl Mcp {
         };
         // A log that cannot be written must not fail the call.
         let _ = self.store.log_mcp_call(&call).await;
-        result.map(|done| done.text)
+        result
     }
 }
 
@@ -547,6 +675,10 @@ mod tests {
             DraftAnswer::NoAnswer
         }
 
+        async fn draw_diagram(&self, _request: DiagramRequest) -> Result<McpDrawing, McpError> {
+            Err(McpError::NotDrawn)
+        }
+
         fn projects_changed(&self) {}
     }
 
@@ -564,7 +696,12 @@ mod tests {
             approve,
             asked: Mutex::default(),
         });
-        let mcp = Mcp::new(store.clone(), Sessions::default(), answer.clone());
+        let mcp = Mcp::new(
+            store.clone(),
+            Sessions::default(),
+            answer.clone(),
+            PathBuf::new(),
+        );
         Setup { mcp, store, answer }
     }
 
@@ -661,6 +798,7 @@ mod tests {
     async fn refuses_what_the_access_of_the_connection_does_not_cover() {
         let cases = [
             (AiAccess::None, "describe_schema"),
+            (AiAccess::None, "get_diagram"),
             (AiAccess::None, "query"),
             (AiAccess::None, "execute"),
             (AiAccess::Schema, "query"),
@@ -673,6 +811,11 @@ mod tests {
 
             let result = match tool {
                 "describe_schema" => setup.mcp.describe_schema(None, &id, None).await,
+                "get_diagram" => setup
+                    .mcp
+                    .get_diagram(None, &id, None, None)
+                    .await
+                    .map(|diagram| diagram.text),
                 "query" => setup.mcp.query(None, &id, "SELECT 1", None).await,
                 _ => setup.mcp.execute(None, &id, "DELETE FROM orders").await,
             };
@@ -688,6 +831,7 @@ mod tests {
     async fn lets_through_what_the_access_covers() {
         let cases = [
             (AiAccess::Schema, "describe_schema"),
+            (AiAccess::Schema, "get_diagram"),
             (AiAccess::Read, "describe_schema"),
             (AiAccess::Read, "query"),
             (AiAccess::Write, "query"),
@@ -699,6 +843,11 @@ mod tests {
 
             let result = match tool {
                 "describe_schema" => setup.mcp.describe_schema(None, &id, None).await,
+                "get_diagram" => setup
+                    .mcp
+                    .get_diagram(None, &id, None, None)
+                    .await
+                    .map(|diagram| diagram.text),
                 "query" => setup.mcp.query(None, &id, "SELECT 1", None).await,
                 _ => setup.mcp.execute(None, &id, "DELETE FROM orders").await,
             };

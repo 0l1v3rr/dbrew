@@ -115,6 +115,9 @@ use AI coding tools such as Claude Code.
 - Tools: list the connections, describe a schema (columns, types, primary and foreign keys), run
   a read-only query, run a change. So "take product 1234 from Shop Production and create it in my
   local database" is one prompt: a query on one connection, an insert on the other.
+- The ER diagram as an image (D-049): "show me the diagram of the shop database". All tables or
+  some, every column or only the keys, drawn like the diagram tab. The AI gets the image and the
+  path of a full-size PNG for the user.
 - Tools for the workspace (D-048): list, create and update projects, with an icon, and create and
   update connections, in a project or not. A connection opens in the connection form, filled in:
   the user checks it, types the password and saves.

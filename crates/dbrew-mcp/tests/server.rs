@@ -8,10 +8,13 @@ use std::time::Duration;
 use async_trait::async_trait;
 use dbrew_core::{
     AiAccess, ConnectionConfig, ConnectionInput, ConnectionSecrets, Endpoint, Engine, Environment,
-    FieldValue, ServerEndpoint,
+    FieldValue, McpDrawing, ServerEndpoint,
 };
 use dbrew_drivers::Sessions;
-use dbrew_mcp::{AppUi, ApprovalRequest, DraftAnswer, DraftRequest, Mcp, ServerHandle, serve};
+use dbrew_mcp::{
+    AppUi, ApprovalRequest, DiagramRequest, DraftAnswer, DraftRequest, Mcp, McpError, ServerHandle,
+    serve,
+};
 use dbrew_store::{MemorySecrets, Store};
 use rmcp::model::CallToolRequestParams;
 use rmcp::service::RunningService;
@@ -19,6 +22,7 @@ use rmcp::transport::StreamableHttpClientTransport;
 use rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig;
 use rmcp::{RoleClient, ServiceExt};
 use serde_json::{Value, json};
+use tempfile::TempDir;
 
 const INITIALIZE: &str = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"test","version":"1.0"}}}"#;
 
@@ -34,11 +38,26 @@ impl AppUi for Answer {
         DraftAnswer::Closed
     }
 
+    /// Draws nothing, but says how many tables and keys it was given.
+    async fn draw_diagram(&self, request: DiagramRequest) -> Result<McpDrawing, McpError> {
+        Ok(McpDrawing {
+            image: "cG5n".to_owned(),
+            preview: format!(
+                "{} schemas, {} keys",
+                request.schema.len(),
+                request.keys.len()
+            ),
+            readable: true,
+            tables: 2,
+        })
+    }
+
     fn projects_changed(&self) {}
 }
 
 struct Server {
     store: Store,
+    diagrams: TempDir,
     handle: ServerHandle,
     token: String,
 }
@@ -51,14 +70,17 @@ impl Server {
             .await
             .unwrap();
         let token = store.mcp_token().await.unwrap();
+        let diagrams = tempfile::tempdir().unwrap();
         let mcp = Mcp::new(
             store.clone(),
             Sessions::default(),
             Arc::new(Answer(approve)),
+            diagrams.path().to_owned(),
         );
         let handle = serve(Arc::new(mcp), 0).await.unwrap();
         Self {
             store,
+            diagrams,
             handle,
             token,
         }
@@ -213,6 +235,7 @@ async fn offers_its_tools_to_a_client() {
             "create_project",
             "describe_schema",
             "execute",
+            "get_diagram",
             "list_connections",
             "list_projects",
             "query",
@@ -481,6 +504,35 @@ async fn describes_a_table_with_the_tables_it_points_to() {
 
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
+async fn gives_back_a_diagram_as_an_image_and_as_a_file() {
+    let server = Server::start(true).await;
+    let id = server.shop(AiAccess::Schema, None).await;
+    let client = server.client().await;
+    let arguments = json!({ "connection": id, "tables": ["public.products", "categories"] });
+
+    let result = client
+        .call_tool(
+            CallToolRequestParams::new("get_diagram")
+                .with_arguments(arguments.as_object().cloned().unwrap()),
+        )
+        .await
+        .unwrap();
+
+    let text = &result.content[0].as_text().unwrap().text;
+    let image = result.content[1].as_image().unwrap();
+    let files: Vec<_> = std::fs::read_dir(server.diagrams.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    assert!(text.starts_with("Diagram of Shop: 2 tables. "), "{text}");
+    assert!(text.contains(files[0].to_str().unwrap()), "{text}");
+    assert_eq!(std::fs::read(&files[0]).unwrap(), b"png");
+    assert_eq!(image.mime_type, "image/png");
+    assert!(image.data.starts_with("1 schemas, "), "{}", image.data);
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
 async fn logs_the_statement_and_what_came_of_it() {
     let server = Server::start(true).await;
     let id = server.shop(AiAccess::Read, None).await;
@@ -519,6 +571,7 @@ async fn a_call_the_client_gave_up_on_still_finishes_and_is_logged() {
         server.store.clone(),
         Sessions::default(),
         Arc::new(Answer(true)),
+        server.diagrams.path().to_owned(),
     );
     let slow = mcp.query(None, &id, "SELECT pg_sleep(0.5)", None);
 

@@ -4,6 +4,7 @@
 
 mod approvals;
 mod connection_draft;
+mod diagram;
 mod result_text;
 mod schema_text;
 mod server;
@@ -15,5 +16,8 @@ pub use approvals::{APPROVAL_TIMEOUT, Approvals, McpEvent};
 pub use connection_draft::ConnectionFields;
 pub use server::{ServerHandle, serve};
 pub use service::McpService;
-pub use tools::{AppUi, ApprovalRequest, DraftAnswer, DraftRequest, Mcp, McpError, QUERY_TIMEOUT};
+pub use tools::{
+    AppUi, ApprovalRequest, Diagram, DiagramRequest, DraftAnswer, DraftRequest, Mcp, McpError,
+    QUERY_TIMEOUT,
+};
 pub use workspace::ProjectFields;

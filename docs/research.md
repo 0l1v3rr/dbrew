@@ -242,6 +242,9 @@ Takeaways for the form model:
   the specs. `#[serde(flatten)]` merges shared parameters into one schema.
 - Clients stop a tool call after a time of their own, some after a minute. A tool that waits for
   the user must keep working without its caller.
+- A minimized window on macOS still draws on a canvas: 0.3 s for a diagram right away, 1.8 s
+  after 8 minutes (measured 2026-12-24). Windows and Linux are not measured. Tauri has
+  `backgroundThrottling` for macOS 14+ should it ever be suspended.
 - The client for tests (`transport-streamable-http-client-reqwest`) builds a reqwest client, so
   the test process must install a rustls provider first (see below).
 - PostgreSQL: a read-only transaction plus the extended protocol's parse step (one statement

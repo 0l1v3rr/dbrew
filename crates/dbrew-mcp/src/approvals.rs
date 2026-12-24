@@ -3,19 +3,23 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use dbrew_core::{McpApproval, McpConnectionDraft};
+use dbrew_core::{McpApproval, McpConnectionDraft, McpDiagram, McpDrawing};
 use tokio::sync::oneshot;
 
-use crate::tools::{AppUi, ApprovalRequest, DraftAnswer, DraftRequest};
+use crate::tools::{AppUi, ApprovalRequest, DiagramRequest, DraftAnswer, DraftRequest, McpError};
 
 /// How long a question waits for the user: a change then counts as not approved.
 pub const APPROVAL_TIMEOUT: Duration = Duration::from_secs(300);
 
+/// How long the UI may take to draw a diagram.
+const DRAWING_TIMEOUT: Duration = Duration::from_secs(30);
+
 /// What the app has to know about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum McpEvent {
-    /// The questions that wait for the user are others now. `added` is true for a new one.
-    WaitingChanged { added: bool },
+    /// What waits for the UI is something else now. `ask_user` is true for a new question only
+    /// the user can answer.
+    WaitingChanged { ask_user: bool },
     /// An AI client created or changed a project.
     ProjectsChanged,
 }
@@ -28,12 +32,14 @@ struct Waiting<Q, A> {
     answer: oneshot::Sender<A>,
 }
 
-/// The questions of one kind that wait for the user. The app shows them and brings the answer
-/// back.
+/// The questions of one kind that wait for the UI. It shows them to the user, or answers them
+/// itself, and brings the answer back.
 struct Questions<Q, A> {
     waiting: Mutex<Vec<Waiting<Q, A>>>,
     next_id: AtomicU32,
     timeout: Duration,
+    /// The user answers, not the UI on its own.
+    for_user: bool,
     notify: Notify,
 }
 
@@ -47,17 +53,18 @@ struct Listed<'a, Q, A> {
 impl<Q, A> Drop for Listed<'_, Q, A> {
     fn drop(&mut self) {
         if self.questions.take(self.id).is_some() {
-            (self.questions.notify)(McpEvent::WaitingChanged { added: false });
+            (self.questions.notify)(McpEvent::WaitingChanged { ask_user: false });
         }
     }
 }
 
 impl<Q, A> Questions<Q, A> {
-    fn new(timeout: Duration, notify: Notify) -> Self {
+    fn new(timeout: Duration, for_user: bool, notify: Notify) -> Self {
         Self {
             waiting: Mutex::default(),
             next_id: AtomicU32::new(1),
             timeout,
+            for_user,
             notify,
         }
     }
@@ -76,7 +83,7 @@ impl<Q, A> Questions<Q, A> {
     fn answer(&self, id: u32, answer: A) {
         if let Some(waiting) = self.take(id) {
             let _ = waiting.answer.send(answer);
-            (self.notify)(McpEvent::WaitingChanged { added: false });
+            (self.notify)(McpEvent::WaitingChanged { ask_user: false });
         }
     }
 
@@ -93,7 +100,9 @@ impl<Q, A> Questions<Q, A> {
             questions: self,
             id,
         };
-        (self.notify)(McpEvent::WaitingChanged { added: true });
+        (self.notify)(McpEvent::WaitingChanged {
+            ask_user: self.for_user,
+        });
         tokio::time::timeout(self.timeout, answered)
             .await
             .ok()?
@@ -111,10 +120,12 @@ impl<Q, A> Questions<Q, A> {
     }
 }
 
-/// What waits for the user: changes on production to approve, and connections to save.
+/// What waits for the user, changes on production to approve and connections to save, and for
+/// the UI, diagrams to draw.
 pub struct Approvals {
     changes: Questions<McpApproval, bool>,
     drafts: Questions<McpConnectionDraft, DraftAnswer>,
+    diagrams: Questions<McpDiagram, Option<McpDrawing>>,
     notify: Notify,
 }
 
@@ -122,8 +133,9 @@ impl Approvals {
     pub fn new(timeout: Duration, notify: impl Fn(McpEvent) + Send + Sync + 'static) -> Self {
         let notify: Notify = Arc::new(notify);
         Self {
-            changes: Questions::new(timeout, Arc::clone(&notify)),
-            drafts: Questions::new(timeout, Arc::clone(&notify)),
+            changes: Questions::new(timeout, true, Arc::clone(&notify)),
+            drafts: Questions::new(timeout, true, Arc::clone(&notify)),
+            diagrams: Questions::new(DRAWING_TIMEOUT, false, Arc::clone(&notify)),
             notify,
         }
     }
@@ -144,6 +156,15 @@ impl Approvals {
     pub fn answer_draft(&self, id: u32, saved: Option<String>) {
         let answer = saved.map_or(DraftAnswer::Closed, DraftAnswer::Saved);
         self.drafts.answer(id, answer);
+    }
+
+    pub fn diagrams(&self) -> Vec<McpDiagram> {
+        self.diagrams.pending()
+    }
+
+    /// `drawing` is `None` when the UI could not draw the diagram.
+    pub fn answer_diagram(&self, id: u32, drawing: Option<McpDrawing>) {
+        self.diagrams.answer(id, drawing);
     }
 }
 
@@ -173,6 +194,22 @@ impl AppUi for Approvals {
             })
             .await
             .unwrap_or(DraftAnswer::NoAnswer)
+    }
+
+    async fn draw_diagram(&self, request: DiagramRequest) -> Result<McpDrawing, McpError> {
+        self.diagrams
+            .ask(|id| McpDiagram {
+                id,
+                connection_id: request.connection_id,
+                schema: request.schema,
+                keys: request.keys,
+                details: request.details,
+                all_tables: request.all_tables,
+                keys_only: request.keys_only,
+            })
+            .await
+            .ok_or(McpError::DrawingTimeout)?
+            .ok_or(McpError::NotDrawn)
     }
 
     fn projects_changed(&self) {
@@ -284,7 +321,7 @@ mod tests {
 
         assert_eq!(
             added.recv().await,
-            Some(McpEvent::WaitingChanged { added: true })
+            Some(McpEvent::WaitingChanged { ask_user: true })
         );
     }
 
@@ -324,6 +361,38 @@ mod tests {
 
             assert_eq!(asking.await.unwrap(), expected);
         }
+    }
+
+    #[tokio::test]
+    async fn a_diagram_is_drawn_without_asking_the_user() {
+        let (told, mut events) = tokio::sync::mpsc::unbounded_channel();
+        let approvals = Arc::new(Approvals::new(APPROVAL_TIMEOUT, move |event| {
+            let _ = told.send(event);
+        }));
+        let drawing = McpDrawing {
+            image: "cG5n".to_owned(),
+            preview: "cG5n".to_owned(),
+            readable: true,
+            tables: 1,
+        };
+        let asking = tokio::spawn({
+            let approvals = Arc::clone(&approvals);
+            let request = DiagramRequest {
+                connection_id: "c1".to_owned(),
+                schema: Vec::new(),
+                keys: Vec::new(),
+                details: Vec::new(),
+                all_tables: true,
+                keys_only: None,
+            };
+            async move { approvals.draw_diagram(request).await }
+        });
+        let event = events.recv().await;
+
+        approvals.answer_diagram(approvals.diagrams()[0].id, Some(drawing.clone()));
+
+        assert_eq!(event, Some(McpEvent::WaitingChanged { ask_user: false }));
+        assert_eq!(asking.await.unwrap().unwrap(), drawing);
     }
 
     #[tokio::test]

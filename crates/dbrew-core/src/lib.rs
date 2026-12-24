@@ -21,8 +21,8 @@ pub use engine::{
 pub use favicon::{FaviconError, fetch_favicon};
 pub use icon_file::{IconFileError, read_icon_file};
 pub use mcp::{
-    AiAccess, McpApproval, McpCall, McpConnectionDraft, McpFieldChange, McpLogEntry, McpSettings,
-    McpStatus, UnknownAiAccess,
+    AiAccess, McpApproval, McpCall, McpConnectionDraft, McpDiagram, McpDrawing, McpFieldChange,
+    McpLogEntry, McpSettings, McpStatus, UnknownAiAccess,
 };
 pub use project::{ConnectionGroup, EmptyProjectName, Project, project_name};
 pub use query::{QueryColumn, QueryResult};

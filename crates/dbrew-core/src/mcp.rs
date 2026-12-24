@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use crate::connection::ConnectionInput;
+use crate::schema::{ForeignKey, SchemaNode, TableDetails};
 
 /// What an AI client may do on a connection through the MCP server (D-041). Each level includes
 /// the ones before it.
@@ -112,6 +113,33 @@ pub struct McpFieldChange {
     pub label: String,
     pub before: Option<String>,
     pub after: Option<String>,
+}
+
+/// A diagram an AI client asked for. The UI draws it, with the code of the diagram tab.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct McpDiagram {
+    pub id: u32,
+    pub connection_id: String,
+    /// The schema tree with the tables to draw.
+    pub schema: Vec<SchemaNode>,
+    pub keys: Vec<ForeignKey>,
+    pub details: Vec<TableDetails>,
+    /// Every table of the database: the layout of the user's own diagram then applies.
+    pub all_tables: bool,
+    /// `None` leaves it to the user's own diagram.
+    pub keys_only: Option<bool>,
+}
+
+/// A drawn diagram: PNG images as base64.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+pub struct McpDrawing {
+    pub image: String,
+    /// Small enough for an AI client.
+    pub preview: String,
+    /// The text in the preview is large enough to read.
+    pub readable: bool,
+    pub tables: u32,
 }
 
 /// One tool call of an AI client, as the activity log keeps it.

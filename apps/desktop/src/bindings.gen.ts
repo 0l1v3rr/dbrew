@@ -54,6 +54,9 @@ export const commands = {
 	listMcpConnectionDrafts: (options?: InvokeOptions) => __TAURI_INVOKE<McpConnectionDraft_Serialize[]>("list_mcp_connection_drafts", undefined, options),
 	/** `saved` is the id of the connection the user saved, or `None` when they closed the form. */
 	answerMcpConnectionDraft: (id: number, saved: string | null, options?: InvokeOptions) => __TAURI_INVOKE<void>("answer_mcp_connection_draft", { id, saved }, options),
+	listMcpDiagrams: (options?: InvokeOptions) => __TAURI_INVOKE<McpDiagram_Serialize[]>("list_mcp_diagrams", undefined, options),
+	/** `drawing` is `None` when the diagram could not be drawn. */
+	answerMcpDiagram: (id: number, drawing: McpDrawing | null, options?: InvokeOptions) => __TAURI_INVOKE<void>("answer_mcp_diagram", { id, drawing }, options),
 	getDiagnostics: (options?: InvokeOptions) => __TAURI_INVOKE<Diagnostics>("get_diagnostics", undefined, options),
 	/** Writes a file the UI made (an exported image) to the path the user picked in the save dialog. */
 	saveFile: (path: string, contents: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("save_file", { path, contents }, options),
@@ -368,8 +371,8 @@ export type McpApproval_Serialize = {
 };
 
 /**
- *  What waits for the user (changes to approve, connections to save) is no longer what the UI
- *  knows: it asks for the lists.
+ *  What waits for the UI (changes to approve, connections to save, diagrams to draw) is no longer
+ *  what it knows: it asks for the lists.
  */
 export type McpApprovalsChanged = null;
 
@@ -396,6 +399,47 @@ export type McpConnectionDraft_Serialize = {
 	connection: ConnectionInput_Serialize,
 	/**  What differs from the saved connection. Empty for a new one. */
 	changes: McpFieldChange_Serialize[],
+};
+
+/**  A diagram an AI client asked for. The UI draws it, with the code of the diagram tab. */
+export type McpDiagram = McpDiagram_Serialize | McpDiagram_Deserialize;
+
+/**  A diagram an AI client asked for. The UI draws it, with the code of the diagram tab. */
+export type McpDiagram_Deserialize = {
+	id: number,
+	connectionId: string,
+	/**  The schema tree with the tables to draw. */
+	schema: SchemaNode_Deserialize[],
+	keys: ForeignKey[],
+	details: TableDetails_Deserialize[],
+	/**  Every table of the database: the layout of the user's own diagram then applies. */
+	allTables: boolean,
+	/**  `None` leaves it to the user's own diagram. */
+	keysOnly?: boolean | null,
+};
+
+/**  A diagram an AI client asked for. The UI draws it, with the code of the diagram tab. */
+export type McpDiagram_Serialize = {
+	id: number,
+	connectionId: string,
+	/**  The schema tree with the tables to draw. */
+	schema: SchemaNode_Serialize[],
+	keys: ForeignKey[],
+	details: TableDetails_Serialize[],
+	/**  Every table of the database: the layout of the user's own diagram then applies. */
+	allTables: boolean,
+	/**  `None` leaves it to the user's own diagram. */
+	keysOnly: boolean | null,
+};
+
+/**  A drawn diagram: PNG images as base64. */
+export type McpDrawing = {
+	image: string,
+	/**  Small enough for an AI client. */
+	preview: string,
+	/**  The text in the preview is large enough to read. */
+	readable: boolean,
+	tables: number,
 };
 
 export type McpFieldChange = McpFieldChange_Serialize | McpFieldChange_Deserialize;

@@ -36,6 +36,7 @@ function renderShell(drafts: () => McpConnectionDraft[], answer: (args: unknown)
     connections_to_reconnect: () => [],
     list_mcp_approvals: () => [],
     list_mcp_connection_drafts: drafts,
+    list_mcp_diagrams: () => [],
     answer_mcp_connection_draft: answer,
     create_connection: () => ({ ...connection, id: "c1" }),
   });

@@ -1,4 +1,6 @@
-use dbrew_core::{McpApproval, McpConnectionDraft, McpLogEntry, McpSettings, McpStatus};
+use dbrew_core::{
+    McpApproval, McpConnectionDraft, McpDiagram, McpDrawing, McpLogEntry, McpSettings, McpStatus,
+};
 use dbrew_mcp::McpService;
 use dbrew_store::Store;
 use serde::{Deserialize, Serialize};
@@ -10,8 +12,8 @@ use crate::commands::error::CommandError;
 
 const LOG_ROWS: u32 = 200;
 
-/// What waits for the user (changes to approve, connections to save) is no longer what the UI
-/// knows: it asks for the lists.
+/// What waits for the UI (changes to approve, connections to save, diagrams to draw) is no longer
+/// what it knows: it asks for the lists.
 #[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
 pub struct McpApprovalsChanged;
 
@@ -72,4 +74,15 @@ pub fn list_mcp_connection_drafts(mcp: State<'_, McpService>) -> Vec<McpConnecti
 #[tauri::command]
 pub fn answer_mcp_connection_draft(mcp: State<'_, McpService>, id: u32, saved: Option<String>) {
     mcp.approvals().answer_draft(id, saved);
+}
+
+#[tauri::command]
+pub fn list_mcp_diagrams(mcp: State<'_, McpService>) -> Vec<McpDiagram> {
+    mcp.approvals().diagrams()
+}
+
+/// `drawing` is `None` when the diagram could not be drawn.
+#[tauri::command]
+pub fn answer_mcp_diagram(mcp: State<'_, McpService>, id: u32, drawing: Option<McpDrawing>) {
+    mcp.approvals().answer_diagram(id, drawing);
 }

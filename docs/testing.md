@@ -18,7 +18,8 @@ does, not how it does it.
 MCP server.
 `crates/dbrew-mcp/tests/server.rs` starts the real HTTP server on a free port and talks to it
 with the `rmcp` client, as an AI client would: the tests of the token, the `Origin` check and the
-tool list always run, the ones that reach a database are `#[ignore]`d.
+tool list always run, the ones that reach a database are `#[ignore]`d. A diagram for an AI client
+is drawn on a canvas, so check `get_diagram` in the running app, also with the window minimized.
 
 ## Rules
 

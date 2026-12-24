@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { readDataUrl } from "@/lib/read-data-url.ts";
 
 const maxIconBytes = 512 * 1024;
 
@@ -13,19 +14,5 @@ export async function readIconFile(file: File): Promise<string> {
     throw new Error(checked.error.issues[0]?.message ?? "Invalid icon file.");
   }
 
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = z.string().safeParse(reader.result);
-      if (result.success) {
-        resolve(result.data);
-      } else {
-        reject(new Error("Could not read the icon file."));
-      }
-    };
-    reader.onerror = () => {
-      reject(new Error("Could not read the icon file."));
-    };
-    reader.readAsDataURL(file);
-  });
+  return readDataUrl(file);
 }

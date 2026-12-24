@@ -200,16 +200,17 @@ release; a Vitest test enforces it.
 - `dbrew-mcp` is the MCP server (D-041). `tools.rs` has the database tools on `Mcp` (access check,
   approval, driver lookup, activity log) with no HTTP in it; `workspace.rs` has the tools for
   projects and connections (D-048) and `connection_draft.rs` turns their fields into a
-  `ConnectionInput`; `server.rs` wraps them with `rmcp`
+  `ConnectionInput`; `diagram.rs` picks the tables of a diagram and keeps the images (D-049); `server.rs` wraps them with `rmcp`
   and the token check; `service.rs` (`McpService`, managed Tauri state) starts, stops and moves
   the server when the settings change; `approvals.rs` holds what waits for the user:
-  changes to approve and connections to save. The tools reach the app through the `AppUi` trait.
+  changes to approve and connections to save, and diagrams the UI draws. The tools reach the app through the `AppUi` trait.
   The shell passes a callback for `McpEvent`: it emits the typed event `mcp-approvals-changed` and
   brings the window to the front, or emits `projects-changed`, on which `useConnectionStore` loads
   the projects again. `Sessions` is cheap to clone, so the commands and the MCP server share the
   open drivers. In the UI, `features/mcp` has the Settings > MCP page, `McpApprovalDialog`,
   mounted in the app shell, and `useMcpConnectionDrafts`, from which the app shell opens the
-  `ConnectionDialog` with a `proposal`.
+  `ConnectionDialog` with a `proposal`, and `useMcpDiagrams`, which draws with
+  `features/diagram/draw-mcp-diagram.ts`.
 - Test databases for driver work: `compose.yaml` (see [development.md](development.md));
   `pnpm test:db` runs the driver and MCP tests against them.
 - The desktop app opens on the app shell: a resizable, collapsible sidebar (`Cmd/Ctrl+B`) with

@@ -12,6 +12,7 @@ dbrew-core.workspace = true
 dbrew-drivers.workspace = true
 dbrew-store.workspace = true
 async-trait = "0.1"
+base64 = "0.22"
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 rmcp = { version = "3.16", default-features = false, features = [
   "macros",

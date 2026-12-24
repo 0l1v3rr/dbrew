@@ -9,7 +9,7 @@ use axum::response::{IntoResponse, Response};
 use dbrew_store::{Store, hash_token};
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
-use rmcp::model::{ServerCapabilities, ServerConfig};
+use rmcp::model::{CallToolResult, ContentBlock, ServerCapabilities, ServerConfig};
 use rmcp::service::RequestContext;
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
@@ -40,6 +40,17 @@ struct DescribeSchemaParams {
     /// The tables or views to describe, by name ("products") or id ("public.products"). Leave
     /// out to see all of them; a big database then lists only the names.
     tables: Option<Vec<String>>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct GetDiagramParams {
+    /// The connection id from list_connections.
+    connection: String,
+    /// The tables to draw, by name ("orders") or id ("public.orders"). Leave out for all of them,
+    /// arranged as in the user's own diagram when they have it open.
+    tables: Option<Vec<String>>,
+    /// Draw only the key columns: smaller tables, for a big database.
+    keys_only: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -148,6 +159,31 @@ impl Handler {
             )
             .await
             .map_err(|error| error.to_string())
+    }
+
+    #[tool(
+        description = "Draws the ER diagram of a connection: its tables with their columns and keys, and lines for the foreign keys. Returns the image, and the path of a full-size PNG file for the user. Call it when the user asks to see a diagram; for the schema as text call describe_schema. Needs schema access.",
+        annotations(title = "Get Diagram", read_only_hint = true)
+    )]
+    async fn get_diagram(
+        &self,
+        Parameters(params): Parameters<GetDiagramParams>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, String> {
+        let diagram = self
+            .mcp
+            .get_diagram(
+                client(&context).as_deref(),
+                &params.connection,
+                params.tables.as_deref(),
+                params.keys_only,
+            )
+            .await
+            .map_err(|error| error.to_string())?;
+        Ok(CallToolResult::success(vec![
+            ContentBlock::text(diagram.text),
+            ContentBlock::image(diagram.image, "image/png"),
+        ]))
     }
 
     #[tool(

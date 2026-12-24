@@ -52,6 +52,8 @@ pub fn builder() -> Builder<tauri::Wry> {
             commands::mcp::answer_mcp_approval,
             commands::mcp::list_mcp_connection_drafts,
             commands::mcp::answer_mcp_connection_draft,
+            commands::mcp::list_mcp_diagrams,
+            commands::mcp::answer_mcp_diagram,
             commands::diagnostics::get_diagnostics,
             commands::files::save_file,
         ])

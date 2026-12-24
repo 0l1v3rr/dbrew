@@ -528,6 +528,20 @@ D-041, refines D-027).** Approved by Oliver on 2026-12-24.
   comes first; drafts wait their turn.
 - **No delete tools.** Deleting stays in the app.
 
+**D-049: The app window draws the diagrams AI clients ask for (extends D-041 and D-045).**
+Approved by Oliver on 2026-12-24.
+
+- **One renderer.** `get_diagram` reads the schema in Rust and hands it to the UI, which draws it
+  with the code of Save Image and answers with the PNG. A second renderer in Rust would drift from
+  the diagram tab. Nothing opens and the window does not come to the front. The UI has 30 seconds.
+- **Access.** Schema, like `describe_schema`: a diagram shows no data.
+- **Layout.** A drawing of all tables uses the layout, hidden tables and mode of the user's diagram
+  tab when there is one, and says how many tables are hidden. A drawing of some tables is laid out
+  on its own.
+- **Two images.** The client gets one of at most 2,000 px a side, because clients shrink or refuse
+  larger ones. The full size goes to `diagrams/` in the app data folder, and the answer has its
+  path: many clients show an image to the AI but not to the user. The newest 20 are kept.
+
 ## Proposed
 
 **D-P06: Frontend state.** TanStack Query for anything loaded through IPC, Zustand only if shared

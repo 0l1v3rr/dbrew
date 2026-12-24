@@ -1,4 +1,5 @@
 use std::io::ErrorKind;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use dbrew_core::{McpSettings, McpStatus};
@@ -30,16 +31,18 @@ pub struct McpService {
 
 impl McpService {
     /// `name` and `default_port` differ between the installed app and a dev build, so both can
-    /// run side by side. `notify` tells the app what it has to show.
+    /// run side by side. The images of diagrams go to `diagrams`. `notify` tells the app what it
+    /// has to show.
     pub fn new(
         store: Store,
         app_sessions: Sessions,
         name: &'static str,
         default_port: u16,
+        diagrams: PathBuf,
         notify: impl Fn(McpEvent) + Send + Sync + 'static,
     ) -> Self {
         let approvals = Arc::new(Approvals::new(APPROVAL_TIMEOUT, notify));
-        let mcp = Mcp::new(store.clone(), app_sessions, approvals.clone());
+        let mcp = Mcp::new(store.clone(), app_sessions, approvals.clone(), diagrams);
         Self {
             name,
             default_port,
@@ -146,7 +149,14 @@ mod tests {
         let store = Store::in_memory(Arc::new(MemorySecrets::default()))
             .await
             .unwrap();
-        McpService::new(store, Sessions::default(), "dbrew-test", 0, |_| ())
+        McpService::new(
+            store,
+            Sessions::default(),
+            "dbrew-test",
+            0,
+            PathBuf::new(),
+            |_| (),
+        )
     }
 
     async fn reachable(port: u16) -> bool {
