@@ -43,7 +43,7 @@ export function EnumValues({ column, values }: EnumValuesProps): React.JSX.Eleme
                 <span className="w-5 text-right text-[11px] leading-5 text-muted-foreground tabular-nums">
                   {index + 1}
                 </span>
-                {value}
+                <span className="text-syntax-string">{value}</span>
               </li>
             ))}
           </ol>

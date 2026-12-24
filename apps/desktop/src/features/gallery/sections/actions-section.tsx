@@ -98,7 +98,7 @@ export function ActionsSection(): React.JSX.Element {
             <TooltipIconButton label="Refresh" shortcut={["mod", "r"]}>
               <RefreshCwIcon />
             </TooltipIconButton>
-            <TooltipIconButton label="Delete Rows">
+            <TooltipIconButton label="Delete Rows" className="hover:text-destructive">
               <Trash2Icon />
             </TooltipIconButton>
           </div>

@@ -8,6 +8,8 @@ export type CodeBrowserItem = {
   name: string;
   hint: string;
   icon: React.ComponentType<{ className?: string }>;
+  /** The text color of the icon. */
+  color: string;
   /** It does nothing at the moment. */
   dimmed?: boolean;
 };
@@ -47,7 +49,7 @@ export function CodeBrowser({
                     item.dimmed && "opacity-60",
                   )}
                 >
-                  <item.icon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                  <item.icon className={cn("mt-0.5 size-3.5 shrink-0", item.color)} />
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate font-mono text-[13px]">{item.name}</span>
                     <span className="truncate text-[11px] text-muted-foreground">{item.hint}</span>

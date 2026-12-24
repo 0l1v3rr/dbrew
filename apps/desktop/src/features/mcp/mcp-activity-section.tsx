@@ -1,6 +1,7 @@
 import { RefreshCwIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button.tsx";
+import { SqlCode } from "@/components/sql-code.tsx";
 import { ScrollArea } from "@/components/ui/scroll-area.tsx";
 import { toast } from "@/components/ui/toast.tsx";
 import { clearMcpLog, loadMcpLog, type McpLogEntry } from "@/features/mcp/api.ts";
@@ -54,6 +55,7 @@ export function McpActivitySection(): React.JSX.Element {
         <Button
           variant="outline"
           size="sm"
+          className="hover:text-destructive"
           disabled={entries.length === 0}
           onClick={() => {
             clearMcpLog().then(
@@ -92,7 +94,7 @@ export function McpActivitySection(): React.JSX.Element {
                     className="truncate font-mono text-muted-foreground"
                     title={entry.statement}
                   >
-                    {entry.statement}
+                    <SqlCode>{entry.statement}</SqlCode>
                   </span>
                 )}
                 <span className={cn(!entry.ok && "text-destructive")}>{entry.outcome}</span>

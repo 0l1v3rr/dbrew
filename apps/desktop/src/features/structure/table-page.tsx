@@ -8,7 +8,6 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { TooltipIconButton } from "@/components/tooltip-icon-button.tsx";
-import { Button } from "@/components/ui/button.tsx";
 import type { SchemaNode } from "@/features/connections/types.ts";
 import type {
   RelationSummary,
@@ -73,6 +72,7 @@ export function TablePage({
   const { canAlter } = relation;
   const isTable = relation.kind === "table";
   const chosen = table.columns.filter((column) => selected.has(column.name));
+  const dropLabel = chosen.length > 1 ? `Drop ${String(chosen.length)} Columns` : "Drop Column";
   const sections: Section<TableSection>[] = [
     { id: "columns", label: "Columns", count: table.columns.length },
     ...(isTable || table.indexes.length > 0
@@ -222,11 +222,17 @@ export function TablePage({
         value={section}
         onValueChange={onSectionChange}
       >
-        {section === "columns" && chosen.length > 0 && (
-          <Button
+        {section === "columns" && isTable && (
+          <TooltipIconButton
+            label={dropLabel}
+            description={
+              chosen.length > 1
+                ? "Deletes the columns and everything in them."
+                : "Deletes the column and everything in it."
+            }
             size="xs"
-            variant="ghost"
-            disabled={!canAlter}
+            className="hover:text-destructive"
+            disabled={!canAlter || chosen.length === 0}
             onClick={() => {
               onDrop({
                 kind: "dropColumns",
@@ -236,8 +242,8 @@ export function TablePage({
             }}
           >
             <Trash2Icon data-icon="inline-start" />
-            {chosen.length === 1 ? "Drop Column" : `Drop ${String(chosen.length)} Columns`}
-          </Button>
+            <span className="@max-2xl:hidden">{dropLabel}</span>
+          </TooltipIconButton>
         )}
         {add()}
       </SectionTabs>

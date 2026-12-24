@@ -1,6 +1,7 @@
 import { TableBody, TableCell, TableHead } from "@/components/ui/table.tsx";
 import { schemaIcons } from "@/features/connections/schema-icons.ts";
 import type { RelationSummary } from "@/features/structure/api.ts";
+import { MenuHead } from "@/features/structure/menu-head.tsx";
 import { MenuRow } from "@/features/structure/menu-row.tsx";
 import { RowCount } from "@/features/structure/row-count.tsx";
 import { SelectCell } from "@/features/structure/select-cell.tsx";
@@ -60,6 +61,7 @@ export function RelationList({
             onSelectedChange(new Set(all ? relations.map((entry) => entry.id) : []));
           }}
         />
+        <MenuHead />
         <SortHeader label="Name" sortKey="name" {...sortable} />
         <SortHeader label="Rows" sortKey="rows" numeric {...sortable} />
         {sized && (
@@ -83,21 +85,23 @@ export function RelationList({
               name={relation.name}
               menu={menu(relation)}
               selected={selected.has(relation.id)}
+              lead={
+                <SelectCell
+                  name={relation.name}
+                  number={index + 1}
+                  selected={selected.has(relation.id)}
+                  onSelectedChange={(next) => {
+                    const ids = new Set(selected);
+                    if (next) {
+                      ids.add(relation.id);
+                    } else {
+                      ids.delete(relation.id);
+                    }
+                    onSelectedChange(ids);
+                  }}
+                />
+              }
             >
-              <SelectCell
-                name={relation.name}
-                number={index + 1}
-                selected={selected.has(relation.id)}
-                onSelectedChange={(next) => {
-                  const ids = new Set(selected);
-                  if (next) {
-                    ids.add(relation.id);
-                  } else {
-                    ids.delete(relation.id);
-                  }
-                  onSelectedChange(ids);
-                }}
-              />
               <TableCell>
                 <span className="flex items-center gap-2 pr-4">
                   <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />

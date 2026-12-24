@@ -45,7 +45,7 @@ export function SectionTabs<Id extends string>({
             <TabsTrigger
               key={section.id}
               value={section.id}
-              className="h-full flex-none rounded-none px-2 text-[13px] group-data-horizontal/tabs:after:bottom-0"
+              className="h-full flex-none rounded-none px-2 text-[13px] after:bg-primary group-data-horizontal/tabs:after:bottom-0"
             >
               {section.label}{" "}
               {section.count !== null && (

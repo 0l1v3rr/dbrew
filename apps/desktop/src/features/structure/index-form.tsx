@@ -104,7 +104,7 @@ export function IndexForm({
               <TooltipIconButton
                 type="button"
                 label={`Remove Column ${String(index + 1)}`}
-                className="text-muted-foreground"
+                className="text-muted-foreground hover:text-destructive"
                 disabled={columns.length === 1}
                 onClick={() => {
                   setColumns((current) => current.filter((_, position) => position !== index));

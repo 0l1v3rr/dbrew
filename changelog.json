@@ -18,7 +18,7 @@
     },
     {
       "type": "added",
-      "text": "Exact row counts when you ask for them: the calculator button next to the row range in the bottom bar of a table (it counts what the filter leaves), or next to the rows of a table or view in the Structure tab. Click again to stop. Works for views and SQLite too, which have no estimate."
+      "text": "Exact row counts when you ask for them: the calculator button next to the row range in the bottom bar of a table (it counts what the filter leaves), or next to the rows of a table or view in the Structure tab. The Information section of a table counts them by itself. Click again to stop. Works for views and SQLite too, which have no estimate."
     },
     {
       "type": "added",
@@ -27,6 +27,18 @@
     {
       "type": "added",
       "text": "See the values of an enum: a button next to the type of a column lists them (also for MySQL and MariaDB enum and set columns), and on PostgreSQL the Types section of a schema shows every enum type with the columns that use it."
+    },
+    {
+      "type": "changed",
+      "text": "SQL previews have the colors of the SQL editor: the changes of the Structure tab, the approval of an AI client's SQL and the MCP activity."
+    },
+    {
+      "type": "changed",
+      "text": "Buttons that delete, empty or throw something away turn red when you point at them."
+    },
+    {
+      "type": "fixed",
+      "text": "The header of a key column in the data grid uses the same font as the other headers."
     },
     {
       "type": "added",

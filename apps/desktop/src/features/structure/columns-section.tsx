@@ -1,19 +1,22 @@
 import { TableBody, TableCell, TableHead } from "@/components/ui/table.tsx";
-import { keyIcons } from "@/features/connections/schema-icons.ts";
+import { dataColors, dataIcons, keyIcons } from "@/features/connections/schema-icons.ts";
 import type { SchemaNode } from "@/features/connections/types.ts";
 import { EnumValues } from "@/features/structure/enum-values.tsx";
+import { MenuHead } from "@/features/structure/menu-head.tsx";
 import { MenuRow } from "@/features/structure/menu-row.tsx";
 import { PartMenuItems } from "@/features/structure/part-menu-items.tsx";
 import { SelectCell } from "@/features/structure/select-cell.tsx";
 import { SelectHead } from "@/features/structure/select-head.tsx";
 import type { TableColumn } from "@/features/structure/structure-form-model.ts";
+import { SqlText } from "@/features/structure/sql-text.tsx";
 import { StructureHeader } from "@/features/structure/structure-header.tsx";
 import { shortType } from "@/features/structure/structure-model.ts";
 import { StructureTable } from "@/features/structure/structure-table.tsx";
+import { cn } from "@/lib/utils.ts";
 
 export type ColumnsSectionProps = {
   columns: readonly TableColumn[];
-  /** The columns in the schema tree, for the icon of their type. */
+  /** The columns in the schema tree, for the icon and color of their type. */
   nodes: readonly SchemaNode[];
   canAlter: boolean;
   selected: ReadonlySet<string>;
@@ -31,7 +34,7 @@ export function ColumnsSection({
   onEdit,
   onDrop,
 }: ColumnsSectionProps): React.JSX.Element {
-  const icons = new Map(nodes.map((node) => [node.label, node.icon]));
+  const kinds = new Map(nodes.map((node) => [node.label, node.data ?? "other"]));
   const chosen = columns.filter((column) => selected.has(column.name)).length;
   // A column of the table that would be empty from top to bottom only takes space.
   const has = (key: "default" | "extra" | "comment"): boolean =>
@@ -49,6 +52,7 @@ export function ColumnsSection({
             onSelectedChange(new Set(all ? columns.map((column) => column.name) : []));
           }}
         />
+        <MenuHead />
         <TableHead>Name</TableHead>
         <TableHead>Type</TableHead>
         <TableHead>Nullable</TableHead>
@@ -58,7 +62,8 @@ export function ColumnsSection({
       </StructureHeader>
       <TableBody>
         {columns.map((column, index) => {
-          const Icon = column.key === null ? icons.get(column.name) : keyIcons[column.key];
+          const kind = kinds.get(column.name) ?? "other";
+          const Icon = column.key === null ? dataIcons[kind] : keyIcons[column.key];
           return (
             <MenuRow
               key={column.name}
@@ -78,28 +83,30 @@ export function ColumnsSection({
                   }}
                 />
               }
+              lead={
+                <SelectCell
+                  name={column.name}
+                  number={index + 1}
+                  selected={selected.has(column.name)}
+                  onSelectedChange={(next) => {
+                    const picked = new Set(selected);
+                    if (next) {
+                      picked.add(column.name);
+                    } else {
+                      picked.delete(column.name);
+                    }
+                    onSelectedChange(picked);
+                  }}
+                />
+              }
             >
-              <SelectCell
-                name={column.name}
-                number={index + 1}
-                selected={selected.has(column.name)}
-                onSelectedChange={(next) => {
-                  const picked = new Set(selected);
-                  if (next) {
-                    picked.add(column.name);
-                  } else {
-                    picked.delete(column.name);
-                  }
-                  onSelectedChange(picked);
-                }}
-              />
               <TableCell>
                 <span className="flex items-center gap-2 pr-4">
-                  {Icon && <Icon className="size-3.5 shrink-0 text-muted-foreground" />}
+                  <Icon className={cn("size-3.5 shrink-0", dataColors[kind])} />
                   {column.name}
                 </span>
               </TableCell>
-              <TableCell className="text-muted-foreground">
+              <TableCell className={dataColors[kind]}>
                 <span className="flex items-center gap-1">
                   {shortType(column.dataType, column.values)}
                   {column.values && <EnumValues column={column.name} values={column.values} />}
@@ -110,7 +117,7 @@ export function ColumnsSection({
               </TableCell>
               {shown.default && (
                 <TableCell className="max-w-72 truncate" title={column.default ?? undefined}>
-                  {column.default}
+                  {column.default !== null && <SqlText>{column.default}</SqlText>}
                 </TableCell>
               )}
               {shown.extra && (

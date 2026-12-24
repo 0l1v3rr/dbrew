@@ -73,6 +73,7 @@ export function ProjectSettings({
             <Button
               variant="ghost"
               size="icon-sm"
+              className="hover:text-destructive"
               aria-label="Remove Icon"
               onClick={() => {
                 store.updateProject(project.id, { icon: null });

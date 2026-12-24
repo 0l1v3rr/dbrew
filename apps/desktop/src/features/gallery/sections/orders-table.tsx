@@ -165,6 +165,7 @@ export function OrdersTable(): React.JSX.Element {
         <Button
           variant="ghost"
           size="sm"
+          className="hover:text-destructive"
           disabled={selection.rowKeys.length === 0}
           onClick={() => {
             pending.remove(selection.rowKeys);

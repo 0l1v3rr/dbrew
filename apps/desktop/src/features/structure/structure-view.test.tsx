@@ -416,7 +416,7 @@ describe("StructureView", () => {
     const columns = within(await screen.findByRole("table", { name: "Columns" }));
 
     expect(columns.getByText("identity always")).toBeInTheDocument();
-    expect(columns.getByText("''::text")).toBeInTheDocument();
+    expect(columns.getByRole("cell", { name: "''::text" })).toBeInTheDocument();
     expect(columns.getByText("Shown on the invoice.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "Indexes 1" }));
     expect(
@@ -458,6 +458,18 @@ describe("StructureView", () => {
         change: { kind: "dropColumns", table: "public.orders", columns: ["note"], cascade: false },
       });
     });
+  });
+
+  it("keeps Drop Column in place, off until a column is selected", async () => {
+    renderView(onOrders);
+    const columns = within(await screen.findByRole("table", { name: "Columns" }));
+    expect(screen.getByRole("button", { name: "Drop Column" })).toBeDisabled();
+
+    fireEvent.click(columns.getByRole("checkbox", { name: "Select note" }));
+    expect(screen.getByRole("button", { name: "Drop Column" })).toBeEnabled();
+    fireEvent.click(columns.getByRole("checkbox", { name: "Select id" }));
+
+    expect(screen.getByRole("button", { name: "Drop 2 Columns" })).toBeEnabled();
   });
 
   it("goes back to the list after dropping the table it is on", async () => {
@@ -718,7 +730,7 @@ describe("StructureView", () => {
     renderView(onOrders, { structure_change_sql: sql });
     fireEvent.click(await screen.findByRole("tab", { name: /Checks/ }));
     const checks = within(await screen.findByRole("table", { name: "Checks" }));
-    expect(checks.getByText("total >= 0")).toBeInTheDocument();
+    expect(checks.getByRole("cell", { name: "total >= 0" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Add Check" }));
     const form = within(await screen.findByRole("dialog", { name: "Add Check" }));
@@ -766,6 +778,45 @@ describe("StructureView", () => {
     expect(count).toHaveBeenCalledWith(
       expect.objectContaining({ id: "c1", table: "public.orders", filter: "" }),
     );
+  });
+
+  it("counts the rows by itself in Information, and again after a reload", async () => {
+    let rows = 48_213;
+    const count = vi.fn(() => rows);
+    renderView(onOrders, { count_rows: count });
+    await screen.findByRole("table", { name: "Columns" });
+    expect(count).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Information" }));
+    const information = within(screen.getByRole("table", { name: "Information" }));
+    expect(await information.findByText("48,213")).toBeInTheDocument();
+    rows = 48_214;
+    fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+
+    expect(await information.findByText("48,214")).toBeInTheDocument();
+    expect(count).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not start a count in Information again after it failed", async () => {
+    const count = vi.fn(() => {
+      throw new Error("permission denied for table orders");
+    });
+    renderView(onOrders, { count_rows: count });
+
+    fireEvent.click(await screen.findByRole("tab", { name: "Information" }));
+    await screen.findByText("permission denied for table orders");
+
+    expect(count).toHaveBeenCalledTimes(1);
+  });
+
+  it("names the function in the toast instead of its source", async () => {
+    vi.stubGlobal("navigator", { clipboard: { writeText: vi.fn(() => Promise.resolve()) } });
+    renderView({ ...list, section: "functions" });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Copy Source" }));
+
+    expect(await screen.findByText("Copied the source of order_total")).toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 
   it("shows what a function is and says when its source is hidden", async () => {

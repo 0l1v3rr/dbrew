@@ -135,7 +135,7 @@ export function ForeignKeyForm({
               <TooltipIconButton
                 type="button"
                 label={`Remove Column ${String(index + 1)}`}
-                className="text-muted-foreground"
+                className="text-muted-foreground hover:text-destructive"
                 disabled={pairs.length === 1}
                 onClick={() => {
                   setPairs((current) => current.filter((_, position) => position !== index));

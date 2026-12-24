@@ -29,6 +29,22 @@ export const keyIcons: Record<ColumnKey, Icon> = {
   foreign: ForeignKeyIcon,
 };
 
+/** The colors of the Structure tab. The ones of the types are those of the SQL editor. */
+export const schemaColors = {
+  function: "text-syntax-function",
+  procedure: "text-syntax-keyword",
+  trigger: "text-warning",
+};
+
+export const dataColors: Record<DataKind, string> = {
+  number: "text-syntax-number",
+  text: "text-syntax-string",
+  date: "text-syntax-operator",
+  bool: "text-syntax-keyword",
+  json: "text-syntax-type",
+  other: "text-syntax-function",
+};
+
 export const dataIcons: Record<DataKind, Icon> = {
   number: HashIcon,
   text: TypeIcon,

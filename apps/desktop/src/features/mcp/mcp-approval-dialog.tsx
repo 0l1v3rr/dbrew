@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { CodeBlock } from "@/components/code-block.tsx";
+import { SqlCode } from "@/components/sql-code.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import {
   Dialog,
@@ -47,7 +48,9 @@ export function McpApprovalDialog({
         </div>
         <div className="flex flex-col gap-1.5 border-t bg-inset p-6">
           <span className="text-sm font-medium">SQL</span>
-          <CodeBlock className="max-h-72">{shown?.sql}</CodeBlock>
+          <CodeBlock className="max-h-72">
+            <SqlCode>{shown?.sql ?? ""}</SqlCode>
+          </CodeBlock>
         </div>
         <DialogFooter className="border-t px-6 py-4">
           <Button

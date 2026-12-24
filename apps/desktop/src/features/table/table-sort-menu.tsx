@@ -97,7 +97,7 @@ export function TableSortMenu({
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  className="text-muted-foreground"
+                  className="text-muted-foreground hover:text-destructive"
                   aria-label={`Remove ${entry.column}`}
                   onClick={() => {
                     setDraft((current) => current.filter((_, position) => position !== index));

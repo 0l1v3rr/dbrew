@@ -24,6 +24,7 @@ function table(schema: string, name: string, columns: DemoColumn[]): SchemaNode 
       kind: "column",
       detail: type,
       key: columnKeys[kind],
+      data: kind === "pk" || kind === "fk" ? "other" : kind,
       icon: columnIcons[kind],
     })),
   };

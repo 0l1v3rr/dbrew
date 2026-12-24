@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { CodeBlock } from "@/components/code-block.tsx";
+import { SqlCode } from "@/components/sql-code.tsx";
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog.tsx";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
 import { Checkbox } from "@/components/ui/checkbox.tsx";
@@ -118,7 +119,9 @@ export function StructureChangeDialog({
       ) : sql === null ? (
         <Skeleton className="h-9" />
       ) : (
-        <CodeBlock className="max-h-40">{sql}</CodeBlock>
+        <CodeBlock className="max-h-40">
+          <SqlCode>{sql}</SqlCode>
+        </CodeBlock>
       )}
     </ConfirmDeleteDialog>
   );

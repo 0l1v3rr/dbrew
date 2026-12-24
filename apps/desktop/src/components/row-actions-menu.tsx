@@ -11,6 +11,8 @@ export type RowActionsMenuProps = {
   label: string;
   children: React.ReactNode;
   className?: string;
+  /** The side of the button the menu lines up with. */
+  align?: "start" | "end";
 };
 
 function stop(event: React.SyntheticEvent): void {
@@ -21,6 +23,7 @@ export function RowActionsMenu({
   label,
   children,
   className,
+  align = "end",
 }: RowActionsMenuProps): React.JSX.Element {
   return (
     <DropdownMenu>
@@ -41,7 +44,7 @@ export function RowActionsMenu({
       >
         <EllipsisIcon />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-48">
+      <DropdownMenuContent align={align} className="min-w-48">
         {children}
       </DropdownMenuContent>
     </DropdownMenu>

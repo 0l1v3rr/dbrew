@@ -149,6 +149,7 @@ export function TableFooter({
       <TooltipIconButton
         label="Cancel Changes"
         size="xs"
+        className="hover:text-destructive"
         disabled={pendingCount === 0 || saving}
         onClick={onCancel}
       >
@@ -177,6 +178,7 @@ export function TableFooter({
       <TooltipIconButton
         label={noSelection ? "Delete Rows" : `Delete ${selected}`}
         size="xs"
+        className="hover:text-destructive"
         disabled={noSelection}
         onClick={onDelete}
       >

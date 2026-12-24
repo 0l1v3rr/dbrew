@@ -1,5 +1,6 @@
 import { FunctionSquareIcon, SquareTerminalIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge.tsx";
+import { schemaColors } from "@/features/connections/schema-icons.ts";
 import type { Routine } from "@/features/structure/api.ts";
 import { CodeBrowser } from "@/features/structure/code-browser.tsx";
 import { SourceView } from "@/features/structure/source-view.tsx";
@@ -34,6 +35,7 @@ export function RoutinesSection({
         name: entry.name,
         hint: hint(entry),
         icon: entry.kind === "procedure" ? SquareTerminalIcon : FunctionSquareIcon,
+        color: schemaColors[entry.kind],
       }))}
       selectedId={routine.id}
       onSelect={onSelect}
@@ -41,7 +43,9 @@ export function RoutinesSection({
       <SourceView
         name={routine.name}
         badge={
-          <Badge variant="outline">{routine.kind === "procedure" ? "Procedure" : "Function"}</Badge>
+          <Badge variant="outline" className={schemaColors[routine.kind]}>
+            {routine.kind === "procedure" ? "Procedure" : "Function"}
+          </Badge>
         }
         comment={routine.comment}
         facts={[{ label: "Language", value: routine.language }, ...routine.properties]}

@@ -61,7 +61,7 @@ function readToken(name: string, alpha = 1): string {
   return `#${channels.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
 }
 
-const syntaxRules: [token: string, color: string, fontStyle?: string][] = [
+export const syntaxRules: [token: string, color: string, fontStyle?: string][] = [
   ["comment", "syntax-comment", "italic"],
   ["keyword", "syntax-keyword"],
   ["operator", "syntax-operator"],

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { StructureChange } from "@/bindings.gen.ts";
 import { CodeBlock } from "@/components/code-block.tsx";
+import { SqlCode } from "@/components/sql-code.tsx";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import {
@@ -125,7 +126,7 @@ export function StructureFormDialog({
               message === null && <p className="text-xs text-muted-foreground">{hint}</p>
             ) : (
               <CodeBlock className={cn("max-h-40", sql === null && "opacity-60")}>
-                {shown}
+                <SqlCode>{shown}</SqlCode>
               </CodeBlock>
             )}
           </div>

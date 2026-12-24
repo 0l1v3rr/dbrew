@@ -3,6 +3,7 @@ import type {
   ColumnKey,
   ConnectionConfig,
   ConnectionSecrets,
+  DataKind,
   Engine,
   Environment,
   Field,
@@ -19,6 +20,8 @@ export type SchemaNodeKind = "schema" | "folder" | "table" | "view" | "function"
 export type SchemaNode = Omit<TreeNode, "children"> & {
   kind: SchemaNodeKind;
   key?: ColumnKey;
+  /** What a column holds. */
+  data?: DataKind;
   children?: SchemaNode[];
 };
 

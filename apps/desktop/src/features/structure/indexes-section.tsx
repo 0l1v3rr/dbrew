@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/badge.tsx";
 import { TableBody, TableCell, TableHead } from "@/components/ui/table.tsx";
 import type { TableStructure } from "@/features/structure/api.ts";
+import { MenuHead } from "@/features/structure/menu-head.tsx";
 import { MenuRow } from "@/features/structure/menu-row.tsx";
 import { PartMenuItems } from "@/features/structure/part-menu-items.tsx";
 import { StructureHeader } from "@/features/structure/structure-header.tsx";
@@ -24,6 +25,7 @@ export function IndexesSection({
   return (
     <StructureTable aria-label="Indexes">
       <StructureHeader>
+        <MenuHead />
         <TableHead>Name</TableHead>
         <TableHead>Columns</TableHead>
         <TableHead>Kind</TableHead>
@@ -50,13 +52,9 @@ export function IndexesSection({
             <TableCell>{index.columns.join(", ")}</TableCell>
             <TableCell className="font-sans">
               {index.primary ? (
-                <Badge variant="outline" className="text-primary-key">
-                  Primary
-                </Badge>
+                <Badge className="bg-primary-key/15 text-primary-key">Primary</Badge>
               ) : index.unique ? (
-                <Badge variant="outline" className="text-unique-key">
-                  Unique
-                </Badge>
+                <Badge className="bg-unique-key/15 text-unique-key">Unique</Badge>
               ) : (
                 <span className="text-muted-foreground">Index</span>
               )}

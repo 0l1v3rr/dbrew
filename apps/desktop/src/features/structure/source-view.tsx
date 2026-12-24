@@ -42,7 +42,7 @@ export function SourceView({
             className="ml-auto"
             disabled={source === null}
             onClick={() => {
-              void copyText(source ?? "");
+              void copyText(source ?? "", `the source of ${name}`);
             }}
           >
             <CopyIcon data-icon="inline-start" />

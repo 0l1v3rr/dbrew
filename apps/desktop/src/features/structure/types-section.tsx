@@ -24,12 +24,12 @@ export function TypesSection({ enums, onOpenTable }: TypesSectionProps): React.J
       <TableBody>
         {enums.map((entry) => (
           <TableRow key={entry.name}>
-            <TableCell className="pr-6">{entry.name}</TableCell>
+            <TableCell className="pr-6 text-syntax-type">{entry.name}</TableCell>
             <TableCell className="max-w-xl whitespace-normal">
               <ul className="flex w-max max-w-xl flex-wrap gap-1">
                 {entry.values.map((value) => (
                   <li key={value}>
-                    <Badge variant="secondary" className="font-mono font-normal">
+                    <Badge className="bg-syntax-string/10 font-mono font-normal text-syntax-string">
                       {value}
                     </Badge>
                   </li>
@@ -61,7 +61,6 @@ export function TypesSection({ enums, onOpenTable }: TypesSectionProps): React.J
                 {entry.comment}
               </TableCell>
             )}
-            <TableCell />
             <TableCell />
           </TableRow>
         ))}

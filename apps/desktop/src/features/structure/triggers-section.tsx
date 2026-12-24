@@ -1,9 +1,11 @@
 import { ArrowRightIcon, FunctionSquareIcon, TableIcon, ZapIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
+import { schemaColors } from "@/features/connections/schema-icons.ts";
 import type { Trigger } from "@/features/structure/api.ts";
 import { CodeBrowser } from "@/features/structure/code-browser.tsx";
 import { SourceView } from "@/features/structure/source-view.tsx";
+import { cn } from "@/lib/utils.ts";
 
 export type TriggersSectionProps = {
   /** At least one. */
@@ -48,6 +50,7 @@ export function TriggersSection({
         name: entry.name,
         hint: `${moment(entry).toLowerCase()} on ${entry.tableName}`,
         icon: ZapIcon,
+        color: schemaColors.trigger,
         dimmed: !entry.enabled,
       }))}
       selectedId={trigger.id}
@@ -57,9 +60,11 @@ export function TriggersSection({
         name={trigger.name}
         badge={
           trigger.enabled ? (
-            <Badge variant="outline">Trigger</Badge>
+            <Badge variant="outline" className={schemaColors.trigger}>
+              Trigger
+            </Badge>
           ) : (
-            <Badge variant="outline" className="text-warning">
+            <Badge variant="outline" className="text-muted-foreground">
               Disabled
             </Badge>
           )
@@ -77,12 +82,12 @@ export function TriggersSection({
               onOpenTable(trigger.table);
             }}
           >
-            <TableIcon data-icon="inline-start" />
+            <TableIcon data-icon="inline-start" className="text-muted-foreground" />
             {trigger.tableName}
           </Button>
           {arrow}
           <span className="inline-flex h-6 items-center gap-1.5 rounded-md border px-2">
-            <ZapIcon aria-hidden className="size-3 text-warning" />
+            <ZapIcon aria-hidden className={cn("size-3", schemaColors.trigger)} />
             {moment(trigger)}
           </span>
           {arrow}
@@ -97,7 +102,7 @@ export function TriggersSection({
                 onOpenFunction(runs.id);
               }}
             >
-              <FunctionSquareIcon data-icon="inline-start" />
+              <FunctionSquareIcon data-icon="inline-start" className={schemaColors.function} />
               {runs.name}
             </Button>
           )}

@@ -56,6 +56,8 @@ Added with the table view (2026-12-17):
 - **Render strategy.** Glide picks `double-buffer` for Safari and `single-buffer` otherwise, and
   its Safari check does not match Tauri's WKWebView. `DataGrid` sets `double-buffer` for any
   WebKit without Chrome. Not measured in the desktop webview yet.
+- **Header fonts.** A column with a `themeOverride` gets its header drawn in the font of the cells
+  (`baseFontFull`). `drawHeader` sets the header font again before it draws.
 - **Right-click.** Glide calls `onCellContextMenu` first and then selects the clicked cell, which
   would undo a row selection made in the callback; `DataGrid` re-applies it in a microtask. A
   right-click on a header selects nothing by itself.

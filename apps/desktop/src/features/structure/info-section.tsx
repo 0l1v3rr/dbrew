@@ -1,3 +1,4 @@
+import { useEffect, useEffectEvent } from "react";
 import { TableBody, TableCell, TableHead, TableRow } from "@/components/ui/table.tsx";
 import type { RelationSummary } from "@/features/structure/api.ts";
 import { RowCount } from "@/features/structure/row-count.tsx";
@@ -32,7 +33,19 @@ function facts(relation: RelationSummary): [label: string, value: string][] {
   return found;
 }
 
+/** What is known about a relation. Its rows are counted exactly as soon as it is shown. */
 export function InfoSection({ relation, counts }: InfoSectionProps): React.JSX.Element {
+  const count = counts.get(relation.id);
+  const countRows = useEffectEvent(() => {
+    if (count === undefined) {
+      counts.start(relation.id);
+    }
+  });
+
+  useEffect(() => {
+    countRows();
+  }, [relation.id, counts.cleared]);
+
   return (
     <StructureTable aria-label="Information">
       <StructureHeader>
@@ -43,9 +56,12 @@ export function InfoSection({ relation, counts }: InfoSectionProps): React.JSX.E
         <TableRow>
           <TableCell className="pr-10 font-sans text-muted-foreground">Rows</TableCell>
           <TableCell>
-            <RowCount relation={relation} counts={counts} />
+            {count && "rows" in count ? (
+              count.rows.toLocaleString("en-US")
+            ) : (
+              <RowCount relation={relation} counts={counts} />
+            )}
           </TableCell>
-          <TableCell />
           <TableCell />
         </TableRow>
         {facts(relation).map(([label, value]) => (
@@ -54,7 +70,6 @@ export function InfoSection({ relation, counts }: InfoSectionProps): React.JSX.E
             <TableCell>
               <div className="w-max max-w-2xl whitespace-normal">{value}</div>
             </TableCell>
-            <TableCell />
             <TableCell />
           </TableRow>
         ))}

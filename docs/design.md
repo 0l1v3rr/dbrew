@@ -85,7 +85,7 @@ regardless of theme.
   `SqlDiffViewer`, `TreeView`, `WorkspaceTabs`, `EnvironmentBadge`, `EngineIcon`, `Shortcut`,
   `PasswordInput`, `FormField` (label, control, then error or hint), `TextField` (a `FormField`
   with an `Input`), `SelectField` (a `FormField` with a `Select`), `SuggestInput` (a text input that suggests values and takes any other: a column type), `NameCombobox` (picks one database name, a column or a table, from a list that can be searched), `SwitchField` (label and hint
-  left, `Switch` right), `SecretField` (a `PasswordInput` with its Save checkbox), `FormSection` (a title over a `bg-inset` card; each child is a row with a divider, like `SettingsSection`), `ConfirmDeleteDialog`, `CodeBlock` (text to read or copy as it is, in mono on `bg-background`: a fingerprint, a command, SQL to approve; long lines wrap), `BrandMark` (the glyph or tile that follows the theme), `ChoiceCardGroup`
+  left, `Switch` right), `SecretField` (a `PasswordInput` with its Save checkbox), `FormSection` (a title over a `bg-inset` card; each child is a row with a divider, like `SettingsSection`), `ConfirmDeleteDialog`, `CodeBlock` (text to read or copy as it is, in mono on `bg-background`: a fingerprint, a command, SQL to approve; long lines wrap), `SqlCode` (SQL to read in the colors of the Monaco editor; every SQL preview is a `CodeBlock` with a `SqlCode` in it), `BrandMark` (the glyph or tile that follows the theme), `ChoiceCardGroup`
   and `ChoiceCard` (big selectable cards: color scheme, engine picker; `disabled` dims one),
   `ComingSoonBadge` (a small secondary badge on something listed but not usable yet),
   `WindowHeader` (the 48 px
@@ -121,8 +121,15 @@ regardless of theme.
 - **Toolbars:** `size="sm"` buttons, `ghost` or `outline`, one `default` action (Run, Save). Icon-only
   buttons are a `TooltipIconButton`: the same Title Case label for the tooltip and the `aria-label`,
   plus the shortcut.
+- **Buttons that delete:** a button that deletes, truncates, drops, removes or discards something
+  has red text on hover: `className="hover:text-destructive"` on a `ghost` or `outline` button, or
+  it is a `destructive` button. Buttons that lose nothing stay neutral: Clear Filter, Clear Search,
+  Close, Stop. An action on a selection is always there and disabled while nothing is selected; it
+  never appears with the selection. `src/test/destructive-buttons.test.ts` fails on a button with a
+  trash or eraser icon that is not red.
 - **Copy:** every copy action calls `copyText` (`lib/copy-text.ts`): a success toast only after the
-  clipboard accepted the text, an error toast when it did not.
+  clipboard accepted the text, an error toast when it did not. The toast repeats only a short text
+  (a name); for anything longer pass a label ("the source of order_total").
 - **Shortcuts:** show them with `Shortcut keys={["mod", "enter"]}`. `mod` renders Command on macOS
   and Ctrl elsewhere; keys are icons or text, never typed symbols.
 - **Forms:** `FieldGroup` and `Field`, labels on top, hint below, the error under the field.
@@ -183,8 +190,16 @@ regardless of theme.
   30 px rows with mono 13 px values (comments and words of the app in the UI font) and a sticky
   header. The columns take the width of their content and the rest of the row stays free. A row
   that can be selected has its number, which turns into a checkbox on hover (`SelectCell`,
-  `SelectHead`). Its menu is on right-click and behind the three dots at the end (`MenuRow`). A
-  column that would be empty in every row is left out.
+  `SelectHead`). Its menu is on right-click and behind three dots that always show at the start of
+  the row (`MenuRow`, `MenuHead`): at the far end, or only on hover, nobody finds them. A column
+  that would be empty in every row is left out.
+- **Color in the Structure tab** says what a thing is, with the tokens other views use. Table
+  and view icons stay muted, as in the sidebar. Functions are `syntax-function`, procedures
+  `syntax-keyword`, triggers `warning` (`schemaColors`). A column's type and icon take the SQL editor's color of its
+  kind (`dataColors`: numbers orange, text green, dates cyan, booleans purple, JSON yellow, the
+  rest blue), keys keep gold and teal. Defaults and check conditions are a `SqlText`, enum values
+  `syntax-string`. Key badges are tinted (`bg-primary-key/15`), and ON DELETE CASCADE is
+  `warning` because it deletes rows elsewhere. Names, sizes and counts stay plain.
 - **Structure view:** two bars, the content and the `StatusBar`. The first bar (`h-9`) says where
   the tab is (the schema select, or a back button with the schema and the table) and on the right
   what can be done with it: Edit, Open, New Query, Truncate and Drop, Reload, and the Read-Only
@@ -200,7 +215,7 @@ regardless of theme.
   A form is a `StructureFormDialog`: title, one sentence, the fields, then on `bg-inset` the SQL
   (or what is missing to see it) and the database's message when it failed, Cancel and the
   action, which is off until the SQL is there. Every drop and truncate opens
-  `ConfirmDeleteDialog` with the SQL in a `CodeBlock`, checkboxes for CASCADE and RESTART
+  `ConfirmDeleteDialog` with the highlighted SQL, checkboxes for CASCADE and RESTART
   IDENTITY where the engine has them, and the name to type.
 - **Tooltips in a list** open to the side (`TooltipIconButton side="right"`): above, they cover the
   same button of the next row.
@@ -234,7 +249,7 @@ regardless of theme.
 - **Keys:** a primary key is `text-primary-key` (gold `KeyRoundIcon`), a foreign key
   `text-foreign-key` (teal `LinkIcon`), everywhere: tree, grid header, Columns menu, inspector.
   Use `PrimaryKeyIcon` and `ForeignKeyIcon`, never color a key icon by hand. A unique key is
-  `unique-key` (violet), an index muted (both only in the diagram so far).
+  `unique-key` (violet), an index muted (diagram and Structure tab).
 - **Menu text:** every context and dropdown menu has items at 13 px and labels at 11 px, the size
   of the sidebar. One unlayered rule in `globals.css` sets it; never set a text size on a menu or
   its items.

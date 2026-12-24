@@ -78,6 +78,7 @@ export function StructureToolbar({
                   : "Deletes all rows but keeps the table."
               }
               size="xs"
+              className="hover:text-destructive"
               disabled={!some || targets.some((target) => !target.canTruncate)}
               onClick={onTruncate}
             >
@@ -88,6 +89,7 @@ export function StructureToolbar({
               label={some ? `Drop ${name}` : "Drop"}
               description={dropDescription(targets)}
               size="xs"
+              className="hover:text-destructive"
               disabled={!some || targets.some((target) => !target.canDrop)}
               onClick={onDrop}
             >

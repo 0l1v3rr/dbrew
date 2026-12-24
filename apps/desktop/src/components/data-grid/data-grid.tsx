@@ -498,6 +498,8 @@ export function DataGrid({
 
   const drawHeader = useCallback<DrawHeaderCallback>(
     ({ ctx, column, rect, theme }, drawContent) => {
+      // The grid draws a header that has its own colors (a key column) in the font of the cells.
+      ctx.font = `${theme.headerFontStyle} ${theme.fontFamily}`;
       drawContent();
       const position = sort.findIndex((entry) => entry.columnId === column.id);
       const entry = sort[position];

@@ -1,5 +1,6 @@
 import { ClockIcon, FileCodeIcon } from "lucide-react";
 import { CodeBlock } from "@/components/code-block.tsx";
+import { SqlCode } from "@/components/sql-code.tsx";
 import { ForeignKeyIcon } from "@/components/foreign-key-icon.tsx";
 import { PrimaryKeyIcon } from "@/components/primary-key-icon.tsx";
 import { ConnectionSummary } from "@/components/connection-summary.tsx";
@@ -134,9 +135,11 @@ export function DataDisplaySection(): React.JSX.Element {
         <div className="flex flex-col gap-3">
           <CodeBlock>SHA256:nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8</CodeBlock>
           <CodeBlock className="max-h-24">
-            {
-              "UPDATE products\nSET price = 12.5, updated_at = now()\nWHERE id = 1234\nRETURNING id, name, price"
-            }
+            <SqlCode>
+              {
+                "UPDATE products\nSET price = 12.5, updated_at = now()\nWHERE id = 1234\nRETURNING id, name, price"
+              }
+            </SqlCode>
           </CodeBlock>
         </div>
       </GalleryExample>

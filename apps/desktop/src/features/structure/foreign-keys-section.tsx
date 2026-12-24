@@ -1,5 +1,6 @@
 import { TableBody, TableCell, TableHead } from "@/components/ui/table.tsx";
 import type { TableStructure } from "@/features/structure/api.ts";
+import { MenuHead } from "@/features/structure/menu-head.tsx";
 import { MenuRow } from "@/features/structure/menu-row.tsx";
 import { PartMenuItems } from "@/features/structure/part-menu-items.tsx";
 import { StructureHeader } from "@/features/structure/structure-header.tsx";
@@ -25,6 +26,7 @@ export function ForeignKeysSection({
   return (
     <StructureTable aria-label="Foreign keys">
       <StructureHeader>
+        <MenuHead />
         <TableHead>Name</TableHead>
         <TableHead>Columns</TableHead>
         <TableHead>References</TableHead>
@@ -69,7 +71,11 @@ export function ForeignKeysSection({
                 <span className="text-muted-foreground">({key.referencedColumns.join(", ")})</span>
               </TableCell>
               <TableCell className="text-muted-foreground">{key.onUpdate}</TableCell>
-              <TableCell className="text-muted-foreground">{key.onDelete}</TableCell>
+              <TableCell
+                className={key.onDelete === "CASCADE" ? "text-warning" : "text-muted-foreground"}
+              >
+                {key.onDelete}
+              </TableCell>
             </MenuRow>
           );
         })}

@@ -97,7 +97,7 @@ use AI coding tools such as Claude Code.
 - Checks: the conditions every row must meet, with Add Check (condition, optional name) and Drop
   Check. SQLite only lists them.
 - Count Rows: the calculator button next to the rows of a table or view, or its right-click
-  menu, counts them exactly (D-052). Another click stops it.
+  menu, counts them exactly (D-052). Another click stops it. Information counts by itself.
 - Not built yet, on purpose: see Structure extras in [ideas.md](ideas.md).
 
 ### Data Grid

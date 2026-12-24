@@ -603,7 +603,8 @@ after Oliver asked to create and change tables, columns, indexes and foreign key
   belongs to a column and a PostgreSQL one that comes from a parent table.
 
 **D-052: Exact row counts, only when asked (refines D-035).** Set on 2026-12-24, after Oliver asked
-for them.
+for them. Opening the Information section of a table counts as asking: it is the one place that
+counts by itself, once, and again after a reload. A count that failed or was stopped is not retried.
 
 - `Driver::count_rows(run_id, table, filter)` runs `SELECT count(*)` as a read-only run (D-041),
   checks the filter like a page does (D-036), and `stop_query` stops it. Every engine shares it.

@@ -1,7 +1,9 @@
 import { TableBody, TableCell, TableHead } from "@/components/ui/table.tsx";
 import type { TableStructure } from "@/features/structure/api.ts";
+import { MenuHead } from "@/features/structure/menu-head.tsx";
 import { MenuRow } from "@/features/structure/menu-row.tsx";
 import { PartMenuItems } from "@/features/structure/part-menu-items.tsx";
+import { SqlText } from "@/features/structure/sql-text.tsx";
 import { StructureHeader } from "@/features/structure/structure-header.tsx";
 import { StructureTable } from "@/features/structure/structure-table.tsx";
 
@@ -17,6 +19,7 @@ export function ChecksSection({ checks, canAlter, onDrop }: ChecksSectionProps):
   return (
     <StructureTable aria-label="Checks">
       <StructureHeader>
+        <MenuHead />
         {named && <TableHead>Name</TableHead>}
         <TableHead>Condition</TableHead>
       </StructureHeader>
@@ -39,7 +42,7 @@ export function ChecksSection({ checks, canAlter, onDrop }: ChecksSectionProps):
           >
             {named && <TableCell className="pr-6">{check.name}</TableCell>}
             <TableCell className="max-w-3xl truncate" title={check.condition}>
-              {check.condition}
+              <SqlText>{check.condition}</SqlText>
             </TableCell>
           </MenuRow>
         ))}

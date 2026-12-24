@@ -17,7 +17,7 @@ export function SelectCell({
   onSelectedChange,
 }: SelectCellProps): React.JSX.Element {
   return (
-    <TableCell className="relative min-w-10 px-0! text-center text-[11px] text-muted-foreground tabular-nums">
+    <TableCell className="relative min-w-10 border-r-0! px-0! text-center text-[11px] text-muted-foreground tabular-nums">
       <span aria-hidden className={cn("group-hover/row:opacity-0", selected && "opacity-0")}>
         {number}
       </span>

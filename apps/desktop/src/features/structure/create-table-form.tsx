@@ -161,7 +161,7 @@ export function CreateTableForm({
                 <TooltipIconButton
                   type="button"
                   label={`Remove ${label}`}
-                  className="text-muted-foreground"
+                  className="text-muted-foreground hover:text-destructive"
                   disabled={columns.length === 1}
                   onClick={() => {
                     setColumns((current) => current.filter((entry) => entry.id !== column.id));

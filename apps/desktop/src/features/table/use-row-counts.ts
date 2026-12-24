@@ -13,15 +13,18 @@ export type RowCounts = {
   stop: (table: string, filter?: string) => void;
   /** Forgets every count, because the rows may have changed, and stops the ones that run. */
   clear: () => void;
+  /** Goes up with every `clear`. */
+  cleared: number;
 };
 
 function countKey(table: string, filter: string): string {
   return `${table}\n${filter}`;
 }
 
-/** Exact row counts, which run only when the user asks: on a large table one can take minutes. */
+/** Exact row counts, which never run in the background: on a large table one can take minutes. */
 export function useRowCounts(connectionId: string): RowCounts {
   const [counts, setCounts] = useState<ReadonlyMap<string, CountState>>(new Map());
+  const [cleared, setCleared] = useState(0);
   const running = useRef(new Map<string, string>());
 
   const stopRun = useCallback(
@@ -101,6 +104,8 @@ export function useRowCounts(connectionId: string): RowCounts {
     clear: () => {
       stopAll();
       setCounts(new Map());
+      setCleared((value) => value + 1);
     },
+    cleared,
   };
 }

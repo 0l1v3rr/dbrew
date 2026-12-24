@@ -15,7 +15,7 @@ export function SelectHead({
   onSelectAll,
 }: SelectHeadProps): React.JSX.Element {
   return (
-    <TableHead className="min-w-10 px-0!">
+    <TableHead className="min-w-10 border-r-0! px-0!">
       <Checkbox
         aria-label={label}
         className="mx-auto"
