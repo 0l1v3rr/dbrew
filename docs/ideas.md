@@ -23,17 +23,19 @@ Format: `- **Name:** one sentence. (date, who)`
   Settings tab to manage them. Worth it only for a driver that is very large or needs a vendor
   client we may not ship (Oracle, DuckDB); it needs a download source, which D-013 does not allow
   today. (2026-12-15 and 2026-12-17, Oliver)
-- **Structure extras:** the DDL of a table (`SHOW CREATE TABLE`, `pg_get_viewdef`), foreign keys
-  and column comments in the New Table form (the only way to add a key on SQLite), changing any
-  column on SQLite by rebuilding the table, auto increment on an existing column, the position of
-  a new MySQL column, partial, expression and descending indexes and their method, sections for
-  functions, sequences, types and triggers, the per-column collation and CHECK constraints,
-  partitions under their parent, the size of each index, VACUUM, ANALYZE and OPTIMIZE, an exact
-  row count on request, export of the structure as SQL, a schema's own actions (create, drop,
-  comment), an MCP tool for the sizes, and Drop Table in the sidebar menu, which is still a
-  placeholder. (2026-12-24, Claude)
-- **SQLite extras:** edit tables without a primary key by their rowid, an exact row count on
-  request, a New Database button that creates a file, attached databases in the tree. (2026-12-21,
+- **Structure extras, worth building:** the DDL of a table (`SHOW CREATE TABLE`, `pg_get_viewdef`)
+  to read and copy; a list of functions and triggers with their source, because a trigger that
+  changes data unseen is hard to find otherwise; the values of an enum type; partitions under
+  their parent instead of among the tables; foreign keys, checks and column comments in the New
+  Table form (the only way to add a key or check on SQLite); Drop Table in the sidebar menu,
+  which is still a placeholder. (2026-12-24, Claude)
+- **Structure extras, rarely needed:** the size of each index (to find a large one nobody uses),
+  the per-column collation, sequences, VACUUM, ANALYZE and OPTIMIZE (servers do this on their
+  own; useful after a very large delete or import), changing any column on SQLite by rebuilding
+  the table, auto increment on an existing column, the position of a new MySQL column, partial,
+  expression and descending indexes and their method, export of the structure as SQL, a schema's
+  own actions (create, drop, comment), an MCP tool for the sizes. (2026-12-24, Claude)
+- **SQLite extras:** edit tables without a primary key by their rowid, a New Database button that creates a file, attached databases in the tree. (2026-12-21,
   Claude)
 - **Engine requests:** an issue template for "Support a new database" for the link in the New
   Connection dialog, and a guide on how to add an engine. (2026-12-16, Oliver)
@@ -55,8 +57,6 @@ Format: `- **Name:** one sentence. (date, who)`
 - **SQL preview before Save:** show the statements the pending changes will run, with the
   `SqlDiffViewer`. (2026-12-17, Claude)
 - **Confirm on production:** Save and Delete on a prod connection ask first and show the SQL.
-  (2026-12-17, Claude)
-- **Exact row count:** click the `~1,234` estimate to run `count(*)` for the current filter.
   (2026-12-17, Claude)
 - **Unsaved tabs:** a dot on a tab with pending changes and a question before closing it or
   quitting. (2026-12-17, Claude)

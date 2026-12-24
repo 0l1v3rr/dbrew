@@ -109,6 +109,11 @@ export async function loadDemoTable(
   };
 }
 
+export async function countDemoRows(table: string, filter: string): Promise<number> {
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  return filtered(rowsOf(table), filter).length;
+}
+
 export function saveDemoTable(table: string, changes: readonly RowChange[]): void {
   let rows = rowsOf(table);
 

@@ -34,6 +34,8 @@ export const commands = {
 	/** The SQL of a change to the structure, for the user to read. `run_query` runs it. */
 	structureChangeSql: (id: string, change: StructureChange_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("structure_change_sql", { id, change }, options),
 	loadTable: (id: string, table: string, query: TableQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TablePage_Serialize>("load_table", { id, table, query }, options),
+	/** Every row the filter leaves, counted. `stop_query` stops it by `run_id`. */
+	countRows: (id: string, runId: string, table: string, filter: string, options?: InvokeOptions) => __TAURI_INVOKE<number | null>("count_rows", { id, runId, table, filter }, options),
 	saveTable: (id: string, table: string, changes: RowChange[], options?: InvokeOptions) => __TAURI_INVOKE<null>("save_table", { id, table, changes }, options),
 	runQuery: (id: string, runId: string, sql: string, options?: InvokeOptions) => __TAURI_INVOKE<QueryResult>("run_query", { id, runId, sql }, options),
 	stopQuery: (id: string, runId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("stop_query", { id, runId }, options),
@@ -127,6 +129,25 @@ export type AuthMethod_Serialize = {
 	id: string,
 	label: string,
 	fields: Field_Serialize[],
+};
+
+/**  A condition every row must meet, as the engine writes it. */
+export type CheckStructure = CheckStructure_Serialize | CheckStructure_Deserialize;
+
+/**  A condition every row must meet, as the engine writes it. */
+export type CheckStructure_Deserialize = {
+	name?: string | null,
+	condition: string,
+	/**  It can go on its own: not one that belongs to a column or to a parent table. */
+	canDrop: boolean,
+};
+
+/**  A condition every row must meet, as the engine writes it. */
+export type CheckStructure_Serialize = {
+	name: string | null,
+	condition: string,
+	/**  It can go on its own: not one that belongs to a column or to a parent table. */
+	canDrop: boolean,
 };
 
 export type ChoiceOption = {
@@ -991,7 +1012,9 @@ export type StructureChange_Deserialize = { kind: "createTable"; schema: string;
 /**  Deletes every row of the tables. */
 { kind: "truncate"; tables: string[]; cascade: boolean; restartIdentity: boolean } | { kind: "addColumn"; table: string; column: ColumnInput_Deserialize } | 
 /**  Changes `column` into `to`: only what differs from the column as it is. */
-{ kind: "editColumn"; table: string; column: string; to: ColumnInput_Deserialize } | { kind: "dropColumns"; table: string; columns: string[]; cascade: boolean } | { kind: "addIndex"; table: string; index: IndexInput } | { kind: "dropIndex"; table: string; index: string; cascade: boolean } | { kind: "addForeignKey"; table: string; key: ForeignKeyInput_Deserialize } | { kind: "dropForeignKey"; table: string; name: string };
+{ kind: "editColumn"; table: string; column: string; to: ColumnInput_Deserialize } | { kind: "dropColumns"; table: string; columns: string[]; cascade: boolean } | { kind: "addIndex"; table: string; index: IndexInput } | { kind: "dropIndex"; table: string; index: string; cascade: boolean } | { kind: "addForeignKey"; table: string; key: ForeignKeyInput_Deserialize } | { kind: "dropForeignKey"; table: string; name: string } | 
+/**  `condition` is SQL, written as it is. Without a name the database picks one. */
+{ kind: "addCheck"; table: string; name?: string | null; condition: string } | { kind: "dropCheck"; table: string; name: string };
 
 /**
  *  A change the Structure tab can make. Schemas, relations and tables are the ids of their schema
@@ -1004,7 +1027,9 @@ export type StructureChange_Serialize = { kind: "createTable"; schema: string; n
 /**  Deletes every row of the tables. */
 { kind: "truncate"; tables: string[]; cascade: boolean; restartIdentity: boolean } | { kind: "addColumn"; table: string; column: ColumnInput_Serialize } | 
 /**  Changes `column` into `to`: only what differs from the column as it is. */
-{ kind: "editColumn"; table: string; column: string; to: ColumnInput_Serialize } | { kind: "dropColumns"; table: string; columns: string[]; cascade: boolean } | { kind: "addIndex"; table: string; index: IndexInput } | { kind: "dropIndex"; table: string; index: string; cascade: boolean } | { kind: "addForeignKey"; table: string; key: ForeignKeyInput_Serialize } | { kind: "dropForeignKey"; table: string; name: string };
+{ kind: "editColumn"; table: string; column: string; to: ColumnInput_Serialize } | { kind: "dropColumns"; table: string; columns: string[]; cascade: boolean } | { kind: "addIndex"; table: string; index: IndexInput } | { kind: "dropIndex"; table: string; index: string; cascade: boolean } | { kind: "addForeignKey"; table: string; key: ForeignKeyInput_Serialize } | { kind: "dropForeignKey"; table: string; name: string } | 
+/**  `condition` is SQL, written as it is. Without a name the database picks one. */
+{ kind: "addCheck"; table: string; name: string | null; condition: string } | { kind: "dropCheck"; table: string; name: string };
 
 /**  What the engine can do to a structure, so the UI offers only that without knowing the engine. */
 export type StructureSupport = {
@@ -1018,7 +1043,7 @@ export type StructureSupport = {
 	autoIncrement: boolean,
 	/**
 	 *  An existing table takes any change. Without it a column can only be added, renamed and
-	 *  dropped, and the primary and foreign keys are set when the table is created.
+	 *  dropped, and the keys and checks are set when the table is created.
 	 */
 	alter: boolean,
 	/**  Common column types, to suggest; the first one suits a numbered key. */
@@ -1144,12 +1169,14 @@ export type TableStructure_Deserialize = {
 	columns: ColumnStructure_Deserialize[],
 	indexes: IndexStructure_Deserialize[],
 	foreignKeys: ForeignKeyStructure_Deserialize[],
+	checks: CheckStructure_Deserialize[],
 };
 
 export type TableStructure_Serialize = {
 	columns: ColumnStructure_Serialize[],
 	indexes: IndexStructure_Serialize[],
 	foreignKeys: ForeignKeyStructure_Serialize[],
+	checks: CheckStructure_Serialize[],
 };
 
 export type TestOutcome = TestOutcome_Serialize | TestOutcome_Deserialize;

@@ -107,6 +107,10 @@ export function demoTableStructure(tableId: string): TableStructure_Serialize {
         },
       ];
     }),
+    checks:
+      tableId === "public.orders"
+        ? [{ name: "orders_total_check", condition: "total >= 0", canDrop: true }]
+        : [],
     foreignKeys: demoForeignKeys
       .filter((key) => key.table === tableId)
       .map((key) => ({
@@ -168,6 +172,9 @@ export function demoChangeSql(change: StructureChange): string {
       return `DROP INDEX "${change.index}"${cascade};`;
     case "addForeignKey":
       return `ALTER TABLE ${change.table} ADD FOREIGN KEY (${list(change.key.columns)}) REFERENCES ${change.key.references} (${list(change.key.referencedColumns)});`;
+    case "addCheck":
+      return `ALTER TABLE ${change.table} ADD ${change.name ? `CONSTRAINT "${change.name}" ` : ""}CHECK (${change.condition});`;
+    case "dropCheck":
     case "dropForeignKey":
       return `ALTER TABLE ${change.table} DROP CONSTRAINT "${change.name}";`;
   }

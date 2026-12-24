@@ -359,6 +359,15 @@ impl Driver for Mysql {
         table::page(&self.pool, table, query).await
     }
 
+    async fn count_rows(
+        &self,
+        run_id: &str,
+        table: &str,
+        filter: &str,
+    ) -> Result<f64, DriverError> {
+        sql::structure::count_rows(self, run_id, table, filter).await
+    }
+
     async fn apply_changes(&self, table: &str, changes: &[RowChange]) -> Result<(), DriverError> {
         table::apply(&self.pool, table, changes).await
     }

@@ -1,3 +1,4 @@
+import { CheckForm } from "@/features/structure/check-form.tsx";
 import { ColumnForm } from "@/features/structure/column-form.tsx";
 import { CreateTableForm } from "@/features/structure/create-table-form.tsx";
 import { EditTableForm } from "@/features/structure/edit-table-form.tsx";
@@ -40,6 +41,8 @@ export function StructureForms({
       return (
         <IndexForm {...context} table={form.table} structure={form.structure} support={support} />
       );
+    case "addCheck":
+      return <CheckForm {...context} table={form.table} />;
     case "addForeignKey":
       return (
         <ForeignKeyForm

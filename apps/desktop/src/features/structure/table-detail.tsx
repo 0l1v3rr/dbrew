@@ -16,11 +16,12 @@ import type { StructureForm } from "@/features/structure/structure-form-model.ts
 import {
   type ChangeRequest,
   formatBytes,
-  formatRows,
   totalBytes,
 } from "@/features/structure/structure-model.ts";
+import { RowCountButton } from "@/features/structure/row-count-button.tsx";
 import { StructureSection } from "@/features/structure/structure-section.tsx";
 import { StructureTable } from "@/features/structure/structure-table.tsx";
+import type { RowCounts } from "@/features/table/use-row-counts.ts";
 
 export type TableDetailProps = {
   relation: RelationSummary;
@@ -30,6 +31,7 @@ export type TableDetailProps = {
   selected: ReadonlySet<string>;
   onSelectedChange: (selected: Set<string>) => void;
   support: StructureSupport;
+  counts: RowCounts;
   onEdit: (form: StructureForm) => void;
   onDrop: (request: ChangeRequest) => void;
   onOpenReference: (tableId: string) => void;
@@ -37,9 +39,6 @@ export type TableDetailProps = {
 
 function information(relation: RelationSummary): [label: string, value: string][] {
   const facts: [string, string][] = [];
-  if (relation.rows !== null) {
-    facts.push(["Rows", formatRows(relation.rows)]);
-  }
   const sizes: [string, number | null][] = [
     ["Data Size", relation.dataBytes],
     ["Index Size", relation.indexBytes],
@@ -66,6 +65,7 @@ export function TableDetail({
   selected,
   onSelectedChange,
   support,
+  counts,
   onEdit,
   onDrop,
   onOpenReference,
@@ -334,11 +334,57 @@ export function TableDetail({
           </StructureTable>
         </StructureSection>
         <StructureSection
-          title="Information"
-          count={facts.length}
-          empty="The database says nothing more about it."
+          title="Checks"
+          count={table.checks.length}
+          empty="This table has no checks."
+          actions={
+            isTable &&
+            support.alter &&
+            addButton("Add Check", { kind: "addCheck", table: relation })
+          }
         >
+          <StructureTable aria-label="Checks">
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>Name</TableHead>
+                <TableHead>Condition</TableHead>
+                <TableHead className="w-8" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {table.checks.map((check) => (
+                <MenuRow
+                  key={`${check.name ?? ""}:${check.condition}`}
+                  name={check.name ?? check.condition}
+                  menu={
+                    <PartMenuItems
+                      name={check.name ?? ""}
+                      noun="Check"
+                      canEdit={false}
+                      canDrop={canAlter && check.canDrop && check.name !== null}
+                      onDrop={() => {
+                        onDrop({ kind: "dropCheck", table: relation, name: check.name ?? "" });
+                      }}
+                    />
+                  }
+                >
+                  <TableCell className="font-medium">{check.name}</TableCell>
+                  <TableCell className="font-mono text-xs whitespace-normal">
+                    {check.condition}
+                  </TableCell>
+                </MenuRow>
+              ))}
+            </TableBody>
+          </StructureTable>
+        </StructureSection>
+        <StructureSection title="Information" count={facts.length + 1} empty="">
           <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 px-3 py-2.5 text-[13px]">
+            <div className="col-span-2 grid grid-cols-subgrid">
+              <dt className="text-muted-foreground">Rows</dt>
+              <dd>
+                <RowCountButton relation={relation} counts={counts} />
+              </dd>
+            </div>
             {facts.map(([label, value]) => (
               <div key={label} className="col-span-2 grid grid-cols-subgrid">
                 <dt className="text-muted-foreground">{label}</dt>

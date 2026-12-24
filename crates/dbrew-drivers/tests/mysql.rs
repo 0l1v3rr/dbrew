@@ -1525,3 +1525,118 @@ async fn only_a_user_with_the_grant_may_create_tables() {
     reader.close().await;
     assert_eq!(allowed, [true, false]);
 }
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn lists_the_checks_of_a_table() {
+    let driver = DB.driver(&DB.shop()).await;
+
+    let table = driver
+        .table_structure("`shop`.`defaults_and_constraints`")
+        .await
+        .unwrap();
+
+    driver.close().await;
+    let found: Vec<_> = table
+        .checks
+        .iter()
+        .map(|check| {
+            (
+                check.name.as_deref(),
+                check.condition.as_str(),
+                check.can_drop,
+            )
+        })
+        .collect();
+    assert_eq!(
+        found,
+        [
+            (
+                "defaults_and_constraints_chk_1",
+                "regexp_like(`code`,_utf8mb4'^[A-Z]{3}$')",
+            ),
+            (
+                "defaults_and_constraints_chk_2",
+                "`quantity` between 1 and 100",
+            ),
+            (
+                "defaults_and_constraints_chk_3",
+                "(`discount` >= 0) and (`discount` <= 100)",
+            ),
+        ]
+        .map(|(name, condition)| (Some(name), condition, true))
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn counts_the_rows_of_a_table_a_filter_and_a_view() {
+    let driver = DB.driver(&DB.shop()).await;
+
+    let all = driver.count_rows("all", "`shop`.`page_views`", "").await;
+    let some = driver
+        .count_rows("some", "`shop`.`page_views`", "id <= 10")
+        .await;
+    let none = driver
+        .count_rows("none", "`reporting`.`customer_revenue`", "1 = 0")
+        .await;
+    let injected = driver
+        .count_rows("bad", "`shop`.`page_views`", "1 = 1; DROP TABLE x")
+        .await;
+
+    driver.close().await;
+    assert_eq!([all, some, none], [Ok(100_000.0), Ok(10.0), Ok(0.0)]);
+    assert!(matches!(injected, Err(DriverError::InvalidFilter(_))));
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn adds_a_check_that_holds_and_drops_it() {
+    let driver = DB.driver(&DB.shop()).await;
+    let table = "`shop`.`build_check`".to_owned();
+    driver
+        .run_query(
+            "setup",
+            "DROP TABLE IF EXISTS build_check; CREATE TABLE build_check (amount int)",
+        )
+        .await
+        .unwrap();
+
+    change(
+        &driver,
+        StructureChange::AddCheck {
+            table: table.clone(),
+            name: Some("build_positive".to_owned()),
+            condition: "amount > 0".to_owned(),
+        },
+    )
+    .await;
+    let refused = driver
+        .run_query("insert", "INSERT INTO build_check VALUES (-1)")
+        .await;
+    let added = driver.table_structure(&table).await.unwrap().checks;
+    change(
+        &driver,
+        StructureChange::DropCheck {
+            table: table.clone(),
+            name: "build_positive".to_owned(),
+        },
+    )
+    .await;
+    let dropped = driver.table_structure(&table).await.unwrap().checks;
+    driver
+        .run_query("teardown", "DROP TABLE build_check")
+        .await
+        .unwrap();
+    driver.close().await;
+
+    assert!(refused.is_err(), "{refused:?}");
+    assert_eq!(
+        added
+            .iter()
+            .map(|check| (check.name.as_deref(), check.can_drop))
+            .collect::<Vec<_>>(),
+        [(Some("build_positive"), true)]
+    );
+    assert!(dropped.is_empty(), "{dropped:?}");
+}

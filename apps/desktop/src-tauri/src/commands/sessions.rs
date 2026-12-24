@@ -220,6 +220,18 @@ pub async fn load_table(
     Ok(sessions.table_page(&id, &table, &query).await?)
 }
 
+/// Every row the filter leaves, counted. `stop_query` stops it by `run_id`.
+#[tauri::command]
+pub async fn count_rows(
+    sessions: State<'_, Sessions>,
+    id: String,
+    run_id: String,
+    table: String,
+    filter: String,
+) -> Result<f64, CommandError> {
+    Ok(sessions.count_rows(&id, &run_id, &table, &filter).await?)
+}
+
 #[tauri::command]
 pub async fn save_table(
     sessions: State<'_, Sessions>,

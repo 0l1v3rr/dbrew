@@ -113,6 +113,7 @@ const orders: TableStructure = {
       canDrop: true,
     },
   ],
+  checks: [{ name: "orders_total_check", condition: "total >= 0", canDrop: true }],
   foreignKeys: [
     {
       name: "orders_customer_id_fkey",
@@ -626,5 +627,59 @@ describe("StructureView", () => {
     await screen.findByLabelText("Connecting");
     await screen.findByRole("table", { name: "Columns" });
     expect(screen.queryByRole("dialog", { name: "Edit orders" })).not.toBeInTheDocument();
+  });
+
+  it("adds a check and drops one", async () => {
+    const sql = vi.fn(() => "ALTER TABLE public.orders ...;");
+    renderView(onOrders, { structure_change_sql: sql });
+    const checks = within(await screen.findByRole("table", { name: "Checks" }));
+    expect(checks.getByText("total >= 0")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Add Check" }));
+    const form = within(await screen.findByRole("dialog", { name: "Add Check" }));
+    fireEvent.change(form.getByLabelText("Condition"), { target: { value: "note <> ''" } });
+    await form.findByText("ALTER TABLE public.orders ...;");
+    fireEvent.click(form.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    fireEvent.contextMenu(checks.getByText("orders_total_check"));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Drop Check" }));
+    await screen.findByRole("dialog", { name: "Drop orders_total_check" });
+
+    await waitFor(() => {
+      expect(sql.mock.calls).toEqual([
+        [
+          {
+            id: "c1",
+            change: {
+              kind: "addCheck",
+              table: "public.orders",
+              name: null,
+              condition: "note <> ''",
+            },
+          },
+        ],
+        [
+          {
+            id: "c1",
+            change: { kind: "dropCheck", table: "public.orders", name: "orders_total_check" },
+          },
+        ],
+      ]);
+    });
+  });
+
+  it("counts the rows of a table exactly when its estimate is clicked", async () => {
+    const count = vi.fn(() => 48_213);
+    renderView(list, { count_rows: count });
+    const cells = within(await row("orders"));
+
+    fireEvent.click(cells.getByRole("button", { name: "Count the Rows of orders" }));
+
+    expect(await cells.findByText("48,213")).toBeInTheDocument();
+    expect(count).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "c1", table: "public.orders", filter: "" }),
+    );
   });
 });

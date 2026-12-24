@@ -33,6 +33,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             commands::sessions::load_table_structure,
             commands::sessions::structure_change_sql,
             commands::sessions::load_table,
+            commands::sessions::count_rows,
             commands::sessions::save_table,
             commands::sessions::run_query,
             commands::sessions::stop_query,

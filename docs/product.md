@@ -53,7 +53,8 @@ use AI coding tools such as Claude Code.
 - Schema tree: databases, schemas, tables, views, columns, indexes, foreign keys.
 - Structure tab (below).
 - Data view with sorting, filtering and paging: a raw SQL filter (what comes after WHERE), sort
-  by several columns, hide, reorder and pin columns, a row limit per tab.
+  by several columns, hide, reorder and pin columns, a row limit per tab. The total is the
+  database's estimate; a click on it counts the rows the filter leaves (D-052).
 - Auto refresh per tab (Off, 5, 10, 30 or 60 s, not saved): the next reload starts that long after
   the last one finished, and it pauses while there are pending changes.
 
@@ -86,6 +87,10 @@ use AI coding tools such as Claude Code.
   keys are dropped from their right-click menu. A new or renamed table opens.
 - SQLite can only add, rename and drop columns of an existing table: Edit Column offers the name
   only, and there is no Add Foreign Key or primary key after the table was created.
+- Checks: the conditions every row must meet, with Add Check (condition, optional name) and Drop
+  Check. SQLite only lists them.
+- Count Rows: a click on the rows of a table or view, or its right-click menu, counts them
+  exactly (D-052). Another click stops it.
 - Not built yet, on purpose: see Structure extras in [ideas.md](ideas.md).
 
 ### Data Grid

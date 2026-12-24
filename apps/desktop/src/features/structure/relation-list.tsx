@@ -3,19 +3,21 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/compon
 import { schemaIcons } from "@/features/connections/schema-icons.ts";
 import type { RelationSummary } from "@/features/structure/api.ts";
 import { MenuRow } from "@/features/structure/menu-row.tsx";
+import { RowCountButton } from "@/features/structure/row-count-button.tsx";
 import { SortHeader } from "@/features/structure/sort-header.tsx";
 import {
   formatBytes,
-  formatRows,
   type RelationSort,
   type SortKey,
   totalBytes,
 } from "@/features/structure/structure-model.ts";
 import { StructureTable } from "@/features/structure/structure-table.tsx";
+import type { RowCounts } from "@/features/table/use-row-counts.ts";
 
 export type RelationListProps = {
   relations: readonly RelationSummary[];
   propertyLabels: readonly string[];
+  counts: RowCounts;
   sort: RelationSort;
   selected: ReadonlySet<string>;
   onSort: (key: SortKey) => void;
@@ -31,6 +33,7 @@ function size(bytes: number | null): string {
 export function RelationList({
   relations,
   propertyLabels,
+  counts,
   sort,
   selected,
   onSort,
@@ -113,7 +116,7 @@ export function RelationList({
                   </span>
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
-                  {relation.rows === null ? "" : formatRows(relation.rows)}
+                  <RowCountButton relation={relation} counts={counts} />
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
                   {size(relation.dataBytes)}

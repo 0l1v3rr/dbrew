@@ -8,7 +8,7 @@ use dbrew_core::{
 };
 
 use super::{Dialect, check_filter, quote};
-use crate::DriverError;
+use crate::{Driver, DriverError};
 
 /// A relation a change names, as its engine found it in the catalog. The quoted names are built
 /// from the catalog and never from what the caller sent.
@@ -93,6 +93,27 @@ pub(crate) trait Structures: Sync {
     ) -> Result<String, DriverError>;
 }
 
+/// Counts the rows of a table or view that meet the filter, which can take as long as reading all
+/// of them. It is a run like any other, so `stop_query` stops it.
+pub(crate) async fn count_rows(
+    engine: &(impl Structures + Driver),
+    run_id: &str,
+    table: &str,
+    filter: &str,
+) -> Result<f64, DriverError> {
+    check_filter(filter, engine.ddl().dialect)?;
+    let mut sql = format!("SELECT count(*) FROM {}", engine.target(table).await?.ident);
+    if !filter.trim().is_empty() {
+        sql.push_str(&format!(" WHERE ({filter})"));
+    }
+    let result = engine.run_read_only(run_id, &sql).await?;
+    result
+        .rows
+        .first()
+        .and_then(|row| row.first()?.as_deref()?.parse().ok())
+        .ok_or_else(|| DriverError::Database("the database returned no count".to_owned()))
+}
+
 /// The SQL of a change. It runs nothing.
 pub(crate) async fn change_sql(
     engine: &impl Structures,
@@ -172,6 +193,24 @@ pub(crate) async fn change_sql(
             let drop = ddl.drop_foreign_key.ok_or(UNSUPPORTED)?;
             Ok(format!(
                 "ALTER TABLE {} {drop} {};",
+                target.ident,
+                ddl.name(name)?
+            ))
+        }
+        StructureChange::AddCheck {
+            table,
+            name,
+            condition,
+        } => ddl.add_check(
+            &table_target(engine, table).await?,
+            name.as_deref(),
+            condition,
+        ),
+        StructureChange::DropCheck { table, name } => {
+            let target = table_target(engine, table).await?;
+            ddl.drop_foreign_key.ok_or(UNSUPPORTED)?;
+            Ok(format!(
+                "ALTER TABLE {} DROP CONSTRAINT {};",
                 target.ident,
                 ddl.name(name)?
             ))
@@ -282,13 +321,38 @@ impl Ddl {
             .into_iter()
             .flatten()
         {
-            check_filter(sql, self.dialect).map_err(|_| {
-                DriverError::InvalidChange(
-                    "a type or a default is one expression: no semicolon, no comment, and every quote and parenthesis closed",
-                )
-            })?;
+            self.check_expression(sql)?;
         }
         Ok(())
+    }
+
+    fn check_expression(&self, sql: &str) -> Result<(), DriverError> {
+        check_filter(sql, self.dialect).map_err(|_| {
+            DriverError::InvalidChange(
+                "this takes one expression: no semicolon, no comment, and every quote and parenthesis closed",
+            )
+        })
+    }
+
+    fn add_check(
+        &self,
+        target: &Target,
+        name: Option<&str>,
+        condition: &str,
+    ) -> Result<String, DriverError> {
+        self.drop_foreign_key.ok_or(UNSUPPORTED)?;
+        if condition.trim().is_empty() {
+            return Err(DriverError::InvalidChange("a check needs a condition"));
+        }
+        self.check_expression(condition)?;
+        let named = match name {
+            Some(name) => format!("CONSTRAINT {} ", self.name(name)?),
+            None => String::new(),
+        };
+        Ok(format!(
+            "ALTER TABLE {} ADD {named}CHECK ({condition});",
+            target.ident
+        ))
     }
 
     /// The type of a column and what follows it. `kept` is what the engine adds to keep.
@@ -999,5 +1063,32 @@ mod tests {
         let sql = ONE_BY_ONE.add_foreign_key(&table("orders"), &table("customers"), &key());
 
         assert_eq!(sql, Err(UNSUPPORTED));
+    }
+
+    #[test]
+    fn adds_a_check_with_or_without_a_name() {
+        let sql = [
+            LISTS.add_check(&table("t"), Some("positive"), "a > 0"),
+            LISTS.add_check(&table("t"), None, "a > 0"),
+        ];
+
+        assert_eq!(
+            sql,
+            [
+                Ok("ALTER TABLE t ADD CONSTRAINT \"positive\" CHECK (a > 0);".to_owned()),
+                Ok("ALTER TABLE t ADD CHECK (a > 0);".to_owned())
+            ]
+        );
+    }
+
+    #[test]
+    fn refuses_a_check_that_is_no_condition_or_that_the_engine_cannot_add() {
+        let refused = [
+            LISTS.add_check(&table("t"), None, " "),
+            LISTS.add_check(&table("t"), None, "a > 0); DROP TABLE t"),
+            ONE_BY_ONE.add_check(&table("t"), None, "a > 0"),
+        ];
+
+        assert!(refused.iter().all(Result::is_err), "{refused:?}");
     }
 }

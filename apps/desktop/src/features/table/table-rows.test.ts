@@ -160,7 +160,14 @@ describe("addCondition", () => {
 });
 
 describe("describeRows", () => {
-  const base = { offset: 0, count: 500, hasMore: true, estimatedRows: 1234, filtered: false };
+  const base = {
+    offset: 0,
+    count: 500,
+    hasMore: true,
+    estimatedRows: 1234,
+    counted: null,
+    filtered: false,
+  };
 
   it("shows the estimate when there are more rows", () => {
     expect(describeRows(base)).toBe("1-500 of ~1,234");
@@ -168,6 +175,15 @@ describe("describeRows", () => {
 
   it("does not use the table estimate for a filtered result", () => {
     expect(describeRows({ ...base, filtered: true })).toBe("1-500 of 500+");
+  });
+
+  it("shows an exact count instead of the estimate, also for a filtered result", () => {
+    const counted = { ...base, counted: 1301 };
+
+    expect([describeRows(counted), describeRows({ ...counted, filtered: true })]).toEqual([
+      "1-500 of 1,301",
+      "1-500 of 1,301",
+    ]);
   });
 
   it("counts the rows when all of them fit", () => {

@@ -44,6 +44,7 @@ import {
 } from "@/features/table/table-rows.ts";
 import { TableSortMenu } from "@/features/table/table-sort-menu.tsx";
 import { useAutoRefresh } from "@/features/table/use-auto-refresh.ts";
+import { useRowCounts } from "@/features/table/use-row-counts.ts";
 import { useTableData } from "@/features/table/use-table-data.ts";
 import { useHotkey } from "@/hooks/use-hotkey.ts";
 import { errorMessage } from "@/lib/error-message.ts";
@@ -74,6 +75,7 @@ export function TableView({
   const { status } = connection;
   const data = useTableData(connection.id, table, rowLimit, status === "connected");
   const pending = usePendingChanges();
+  const counts = useRowCounts(connection.id);
   const reportPendingCount = useEffectEvent(onPendingCountChange);
   const [settings, setSettings] = useState<ColumnSetting[] | null>(null);
   const [draft, setDraft] = useState("");
@@ -136,6 +138,7 @@ export function TableView({
 
   const reload = (): void => {
     setFailure(null);
+    counts.clear();
     if (status === "connected") {
       data.reload();
       onRefreshConnection();
@@ -154,6 +157,7 @@ export function TableView({
     try {
       await saveTable(connection.id, table, changes);
       pending.discard();
+      counts.clear();
       data.reload();
       toast.add({
         title: "Changes Saved",
@@ -183,6 +187,7 @@ export function TableView({
     try {
       await saveTable(connection.id, table, toDeletes(saved));
       pending.forget(rowKeys);
+      counts.clear();
       data.reload();
       toast.add({
         title: saved.length === 1 ? "Row Deleted" : `${saved.length.toLocaleString()} Rows Deleted`,
@@ -264,6 +269,7 @@ export function TableView({
 
   const error = failure ?? data.error;
   const filtered = request.filter !== "";
+  const count = counts.get(table, request.filter);
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
@@ -379,15 +385,24 @@ export function TableView({
                 count: rows.length,
                 hasMore: page.hasMore,
                 estimatedRows: page.estimatedRows,
+                counted: count && "rows" in count ? count.rows : null,
                 filtered,
               })
         }
+        counting={count !== undefined && "runId" in count}
+        countable={page?.hasMore === true}
         milliseconds={data.milliseconds}
         limit={request.limit}
         refreshSeconds={refreshSeconds}
         hasPrevious={request.offset > 0}
         hasNext={page?.hasMore === true}
         onReload={reload}
+        onCountRows={() => {
+          counts.start(table, request.filter);
+        }}
+        onStopCounting={() => {
+          counts.stop(table, request.filter);
+        }}
         onSave={() => void save()}
         onCancel={pending.discard}
         onAddRow={addRow}

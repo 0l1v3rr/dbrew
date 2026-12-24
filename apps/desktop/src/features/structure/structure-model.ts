@@ -18,7 +18,8 @@ export type ChangeRequest =
   | { kind: "truncate"; relations: RelationSummary[] }
   | { kind: "dropColumns"; table: RelationSummary; columns: string[] }
   | { kind: "dropIndex"; table: RelationSummary; index: TableStructure["indexes"][number] }
-  | { kind: "dropForeignKey"; table: RelationSummary; name: string };
+  | { kind: "dropForeignKey"; table: RelationSummary; name: string }
+  | { kind: "dropCheck"; table: RelationSummary; name: string };
 
 /** What the user can add to a change in the dialog, where the engine has it. */
 export type ChangeOptions = { cascade: boolean; restartIdentity: boolean };
@@ -151,6 +152,8 @@ export function toStructureChange(
       };
     case "dropForeignKey":
       return { kind: "dropForeignKey", table: request.table.id, name: request.name };
+    case "dropCheck":
+      return { kind: "dropCheck", table: request.table.id, name: request.name };
   }
 }
 
@@ -212,6 +215,18 @@ export function describeChange(request: ChangeRequest): ChangeText {
       title: `Drop ${name}`,
       description: `This deletes the foreign key ${name} of ${table.name}. The columns and rows stay.`,
       actionLabel: "Drop Foreign Key",
+      confirmText: name,
+      cascadeLabel: null,
+      done: `Dropped ${name}`,
+    };
+  }
+
+  if (request.kind === "dropCheck") {
+    const { table, name } = request;
+    return {
+      title: `Drop ${name}`,
+      description: `This deletes the check ${name} of ${table.name}. The rows stay, and new ones no longer have to meet it.`,
+      actionLabel: "Drop Check",
       confirmText: name,
       cascadeLabel: null,
       done: `Dropped ${name}`,

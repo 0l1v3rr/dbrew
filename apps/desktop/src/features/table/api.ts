@@ -5,7 +5,7 @@ import {
   type TablePage_Serialize,
   type TableQuery_Deserialize,
 } from "@/bindings.gen.ts";
-import { loadDemoTable, saveDemoTable } from "@/features/table/demo-table.ts";
+import { countDemoRows, loadDemoTable, saveDemoTable } from "@/features/table/demo-table.ts";
 
 export type TablePage = TablePage_Serialize;
 export type TableQuery = TableQuery_Deserialize;
@@ -20,6 +20,24 @@ export async function loadTable(
   }
 
   return commands.loadTable(connectionId, table, query);
+}
+
+/** Counts every row the filter leaves. `stopQuery` stops it by `runId`. */
+export async function countRows(
+  connectionId: string,
+  runId: string,
+  table: string,
+  filter: string,
+): Promise<number> {
+  if (!isTauri()) {
+    return countDemoRows(`${connectionId}:${table}`, filter);
+  }
+
+  const rows = await commands.countRows(connectionId, runId, table, filter);
+  if (rows === null) {
+    throw new Error("The database returned no count.");
+  }
+  return rows;
 }
 
 export async function saveTable(

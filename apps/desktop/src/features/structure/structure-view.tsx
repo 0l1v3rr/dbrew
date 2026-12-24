@@ -57,6 +57,7 @@ import { StructureToolbar } from "@/features/structure/structure-toolbar.tsx";
 import { TableDetail } from "@/features/structure/table-detail.tsx";
 import { useStructureData } from "@/features/structure/use-structure-data.ts";
 import { TableError } from "@/features/table/table-error.tsx";
+import { useRowCounts } from "@/features/table/use-row-counts.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 
 export type StructureViewProps = {
@@ -109,6 +110,7 @@ export function StructureView({
   const [request, setRequest] = useState<ChangeRequest | null>(null);
   const [form, setForm] = useState<StructureForm | null>(null);
   const [running, setRunning] = useState(false);
+  const counts = useRowCounts(connection.id);
 
   const relations = structure?.relations ?? noRelations;
   const listed = useMemo(() => listRelations(relations, search, sort), [relations, search, sort]);
@@ -129,6 +131,7 @@ export function StructureView({
     toast.add({ title: done, type: "success" });
     setSelected(nothingSelected);
     setSelectedColumns(nothingSelected);
+    counts.clear();
     setReloads((value) => value + 1);
     onRefreshConnection();
   };
@@ -217,6 +220,7 @@ export function StructureView({
           setRequest({ kind: "drop", relations: targets });
         }}
         onReload={() => {
+          counts.clear();
           setReloads((value) => value + 1);
         }}
       >
@@ -331,6 +335,7 @@ export function StructureView({
           selected={selectedColumns}
           onSelectedChange={setSelectedColumns}
           support={structure.support}
+          counts={counts}
           onEdit={setForm}
           onDrop={setRequest}
           onOpenReference={(id) => {
@@ -372,6 +377,7 @@ export function StructureView({
         <RelationList
           relations={listed}
           propertyLabels={labels}
+          counts={counts}
           sort={sort}
           selected={selected}
           onSort={(key) => {
@@ -392,6 +398,9 @@ export function StructureView({
               }}
               onNewQuery={(entry) => {
                 onNewQuery(entry.id);
+              }}
+              onCount={(entry) => {
+                counts.start(entry.id);
               }}
               onEdit={(entry) => {
                 setForm({ kind: "editTable", table: entry });

@@ -28,12 +28,18 @@ export type TableFooterProps = {
   readOnly: ReadOnlyReason | null;
   production: boolean;
   rows: string;
+  /** The rows are being counted. */
+  counting: boolean;
+  /** There are more rows than the page shows, so counting them says something. */
+  countable: boolean;
   milliseconds: number | null;
   limit: number;
   refreshSeconds: number;
   hasPrevious: boolean;
   hasNext: boolean;
   onReload: () => void;
+  onCountRows: () => void;
+  onStopCounting: () => void;
   onSave: () => void;
   onCancel: () => void;
   onAddRow: () => void;
@@ -81,12 +87,16 @@ export function TableFooter({
   readOnly,
   production,
   rows,
+  counting,
+  countable,
   milliseconds,
   limit,
   refreshSeconds,
   hasPrevious,
   hasNext,
   onReload,
+  onCountRows,
+  onStopCounting,
   onSave,
   onCancel,
   onAddRow,
@@ -206,7 +216,29 @@ export function TableFooter({
         >
           <ChevronLeftIcon />
         </TooltipIconButton>
-        <span className="px-1 whitespace-nowrap text-foreground">{rows}</span>
+        {counting ? (
+          <TooltipIconButton
+            label="Stop Counting"
+            size="xs"
+            className="px-1 font-normal"
+            onClick={onStopCounting}
+          >
+            <Spinner data-icon="inline-start" />
+            {rows}
+          </TooltipIconButton>
+        ) : countable ? (
+          <TooltipIconButton
+            label="Count Rows"
+            description="Counts them exactly. On a large table this can take a while."
+            size="xs"
+            className="px-1 font-normal"
+            onClick={onCountRows}
+          >
+            {rows}
+          </TooltipIconButton>
+        ) : (
+          <span className="px-1 whitespace-nowrap text-foreground">{rows}</span>
+        )}
         <TooltipIconButton
           label="Next Rows"
           size="icon-xs"

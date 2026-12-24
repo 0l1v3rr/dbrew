@@ -15,7 +15,8 @@ export type StructureForm =
   | { kind: "addColumn"; table: RelationSummary }
   | { kind: "editColumn"; table: RelationSummary; column: TableColumn }
   | { kind: "addIndex"; table: RelationSummary; structure: TableStructure }
-  | { kind: "addForeignKey"; table: RelationSummary; structure: TableStructure };
+  | { kind: "addForeignKey"; table: RelationSummary; structure: TableStructure }
+  | { kind: "addCheck"; table: RelationSummary };
 
 export type ColumnDraft = {
   name: string;
@@ -263,6 +264,15 @@ export function addForeignKeyChange(
   };
 }
 
+export function addCheckChange(
+  table: string,
+  name: string,
+  condition: string,
+): StructureChange | null {
+  const sql = filled(condition);
+  return sql === null ? null : { kind: "addCheck", table, name: filled(name), condition: sql };
+}
+
 /** The table to open after a change: the new one, or the open one under its new name. */
 export function openedAfter(change: StructureChange, openTable: string | null): string | null {
   return change.kind === "createTable" ||
@@ -286,11 +296,14 @@ export function describeForm(change: StructureChange): string {
       return `Added ${change.index.name || "the Primary Key"}`;
     case "addForeignKey":
       return `Added ${change.key.name ?? "the Foreign Key"}`;
+    case "addCheck":
+      return `Added ${change.name ?? "the Check"}`;
     case "drop":
     case "truncate":
     case "dropColumns":
     case "dropIndex":
     case "dropForeignKey":
+    case "dropCheck":
       return "Changed the Structure";
   }
 }

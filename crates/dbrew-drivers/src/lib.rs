@@ -82,6 +82,10 @@ pub trait Driver: Send + Sync {
     async fn structure_sql(&self, change: &StructureChange) -> Result<String, DriverError>;
     /// One page of the rows of a table. `table` is the id of its schema node.
     async fn table_page(&self, table: &str, query: &TableQuery) -> Result<TablePage, DriverError>;
+    /// Counts the rows of a table or view that meet a filter, as in `TableQuery`; an empty one
+    /// counts all. It reads them, so it can take long: `run_id` works as in `run_query`.
+    async fn count_rows(&self, run_id: &str, table: &str, filter: &str)
+    -> Result<f64, DriverError>;
     /// Applies all changes or none of them.
     async fn apply_changes(&self, table: &str, changes: &[RowChange]) -> Result<(), DriverError>;
     /// Runs SQL as the user wrote it, one statement or several. Every run is a session of its
@@ -135,6 +139,15 @@ impl Driver for Tunneled {
 
     async fn table_page(&self, table: &str, query: &TableQuery) -> Result<TablePage, DriverError> {
         self.driver.table_page(table, query).await
+    }
+
+    async fn count_rows(
+        &self,
+        run_id: &str,
+        table: &str,
+        filter: &str,
+    ) -> Result<f64, DriverError> {
+        self.driver.count_rows(run_id, table, filter).await
     }
 
     async fn apply_changes(&self, table: &str, changes: &[RowChange]) -> Result<(), DriverError> {

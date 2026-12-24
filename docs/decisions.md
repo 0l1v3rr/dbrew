@@ -266,7 +266,7 @@ MariaDB is listed as its own engine (same fields as MySQL, port 3306). Oliver as
   (`generated`); the database fills them.
 - **Order.** Without a chosen sort a page is ordered by the primary key, so paging is stable.
 - **Row count** is the engine's estimate (PostgreSQL: `pg_class.reltuples`), shown with `~`. An
-  exact count is never run unasked: it can take minutes on a large table.
+  exact count is never run unasked: it can take minutes on a large table (on request: D-052).
 
 **D-036: The row filter is raw SQL, checked and run read-only.** The filter bar takes what comes
 after `WHERE`, because users know SQL and a filter builder is slower. The driver refuses a filter
@@ -598,6 +598,19 @@ after Oliver asked to create and change tables, columns, indexes and foreign key
   MariaDB's column check); a rename alone uses `RENAME COLUMN`. A test edits every kind of column
   there and back and compares `SHOW CREATE TABLE`.
 - **Generated columns** can only be renamed.
+- **Checks** are listed as the engine writes them. SQLite keeps them only in the `CREATE TABLE`
+  text, so the driver reads them out of it and they cannot be dropped, like a MariaDB check that
+  belongs to a column and a PostgreSQL one that comes from a parent table.
+
+**D-052: Exact row counts, only when asked (refines D-035).** Set on 2026-12-24, after Oliver asked
+for them.
+
+- `Driver::count_rows(run_id, table, filter)` runs `SELECT count(*)` as a read-only run (D-041),
+  checks the filter like a page does (D-036), and `stop_query` stops it. Every engine shares it.
+- The estimate stays the default and keeps its `~`. A click on it counts: in the table's bottom
+  bar with the filter of the tab, in the Structure tab the whole table or view. The count is
+  forgotten on reload, save and delete, because it may no longer be true, and a count that still
+  runs is stopped then and when the tab closes.
 
 ## Proposed
 

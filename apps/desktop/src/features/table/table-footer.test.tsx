@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { TableFooter, type TableFooterProps } from "@/features/table/table-footer.tsx";
 
@@ -12,12 +12,16 @@ function renderFooter(overrides: Partial<TableFooterProps> = {}): TableFooterPro
     readOnly: null,
     production: false,
     rows: "1-500 of ~1,234",
+    counting: false,
+    countable: true,
     milliseconds: 12,
     limit: 500,
     refreshSeconds: 0,
     hasPrevious: false,
     hasNext: true,
     onReload: vi.fn(),
+    onCountRows: vi.fn(),
+    onStopCounting: vi.fn(),
     onSave: vi.fn(),
     onCancel: vi.fn(),
     onAddRow: vi.fn(),
@@ -101,6 +105,23 @@ describe("TableFooter", () => {
     renderFooter();
 
     expect(screen.queryByText("Count")).not.toBeInTheDocument();
+  });
+
+  it("counts the rows when their number is clicked, and stops while it counts", () => {
+    const waiting = renderFooter();
+    fireEvent.click(screen.getByRole("button", { name: "Count Rows" }));
+    cleanup();
+    const counting = renderFooter({ counting: true });
+    fireEvent.click(screen.getByRole("button", { name: "Stop Counting" }));
+
+    expect(waiting.onCountRows).toHaveBeenCalledTimes(1);
+    expect(counting.onStopCounting).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers no count when the page shows every row", () => {
+    renderFooter({ rows: "42 rows", countable: false });
+
+    expect(screen.queryByRole("button", { name: "Count Rows" })).not.toBeInTheDocument();
   });
 
   it("pages only where there are rows", () => {

@@ -74,7 +74,7 @@ pub struct StructureSupport {
     /// A column can say that the database numbers its rows.
     pub auto_increment: bool,
     /// An existing table takes any change. Without it a column can only be added, renamed and
-    /// dropped, and the primary and foreign keys are set when the table is created.
+    /// dropped, and the keys and checks are set when the table is created.
     pub alter: bool,
     /// Common column types, to suggest; the first one suits a numbered key.
     pub types: Vec<String>,
@@ -129,6 +129,17 @@ pub struct TableStructure {
     pub columns: Vec<ColumnStructure>,
     pub indexes: Vec<IndexStructure>,
     pub foreign_keys: Vec<ForeignKeyStructure>,
+    pub checks: Vec<CheckStructure>,
+}
+
+/// A condition every row must meet, as the engine writes it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CheckStructure {
+    pub name: Option<String>,
+    pub condition: String,
+    /// It can go on its own: not one that belongs to a column or to a parent table.
+    pub can_drop: bool,
 }
 
 /// A column as the user fills it in. `data_type` and `default` are SQL, written as they are.
@@ -259,6 +270,16 @@ pub enum StructureChange {
         key: ForeignKeyInput,
     },
     DropForeignKey {
+        table: String,
+        name: String,
+    },
+    /// `condition` is SQL, written as it is. Without a name the database picks one.
+    AddCheck {
+        table: String,
+        name: Option<String>,
+        condition: String,
+    },
+    DropCheck {
         table: String,
         name: String,
     },

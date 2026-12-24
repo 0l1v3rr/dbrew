@@ -19,7 +19,7 @@ const structure: SchemaStructure = {
   },
   canCreate: true,
 };
-const table: TableStructure = { columns: [], indexes: [], foreignKeys: [] };
+const table: TableStructure = { columns: [], indexes: [], foreignKeys: [], checks: [] };
 const list = { schemaId: "public", tableId: null };
 
 describe("useStructureData", () => {

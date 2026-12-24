@@ -14,6 +14,14 @@
     },
     {
       "type": "added",
+      "text": "CHECK constraints in the Structure tab: a table lists the conditions its rows must meet, and you can add and drop them. SQLite only lists them, and a MariaDB check that was written with its column goes only with the column."
+    },
+    {
+      "type": "added",
+      "text": "Exact row counts when you ask for them: click the row range in the bottom bar of a table (it counts what the filter leaves), or the rows of a table or view in the Structure tab. Click again to stop. Works for views and SQLite too, which have no estimate."
+    },
+    {
+      "type": "added",
       "text": "AI clients can set up connections through the MCP server. create_connection and update_connection open the connection form filled in: you check it, type the password and save. The form says which client filled it in and lists what an edit changes. The AI never sees the password and cannot set its own access."
     },
     {

@@ -3,6 +3,7 @@ import {
   EraserIcon,
   EyeIcon,
   FileCodeIcon,
+  HashIcon,
   NetworkIcon,
   PencilIcon,
   Trash2Icon,
@@ -20,6 +21,7 @@ export type RelationMenuItemsProps = {
   onOpenStructure: (relation: RelationSummary) => void;
   onOpenData: (relation: RelationSummary) => void;
   onNewQuery: (relation: RelationSummary) => void;
+  onCount: (relation: RelationSummary) => void;
   onEdit: (relation: RelationSummary) => void;
   onTruncate: (relation: RelationSummary) => void;
   onDrop: (relation: RelationSummary) => void;
@@ -30,6 +32,7 @@ export function RelationMenuItems({
   onOpenStructure,
   onOpenData,
   onNewQuery,
+  onCount,
   onEdit,
   onTruncate,
   onDrop,
@@ -62,6 +65,14 @@ export function RelationMenuItems({
         >
           <FileCodeIcon />
           New Query
+        </ContextMenuItem>
+        <ContextMenuItem
+          onClick={() => {
+            onCount(relation);
+          }}
+        >
+          <HashIcon />
+          Count Rows
         </ContextMenuItem>
         {isTable && (
           <ContextMenuItem

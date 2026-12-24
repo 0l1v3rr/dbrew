@@ -2,15 +2,15 @@ use std::collections::HashSet;
 
 use async_trait::async_trait;
 use dbrew_core::{
-    ColumnInput, ColumnKey, ColumnStructure, Property, RelationKind, RelationSummary,
-    SchemaStructure, TableStructure,
+    CheckStructure, ColumnInput, ColumnKey, ColumnStructure, Property, RelationKind,
+    RelationSummary, SchemaStructure, TableStructure,
 };
 use sqlx::MySqlPool;
 
-use super::{DIALECT, Flavor, Mysql, quote, split_table_id, table_id};
+use super::{DIALECT, Flavor, Mysql, error_number, quote, split_table_id, table_id};
 use crate::DriverError;
 use crate::sql::structure::{self, Comments, Ddl, IndexColumn, KeyColumn, Structures, Target};
-use crate::sql::unquote;
+use crate::sql::{unquote, unwrapped};
 
 // MySQL has no CASCADE that does anything, and it truncates one table per statement.
 const DDL: Ddl = Ddl {
@@ -47,6 +47,9 @@ const DDL: Ddl = Ddl {
         "blob",
     ],
 };
+
+/// What the server answers for a table `information_schema` does not have.
+const UNKNOWN_TABLE: u16 = 1109;
 
 /// The name MySQL gives the index of every primary key.
 const PRIMARY: &str = "PRIMARY";
@@ -144,6 +147,29 @@ const FOREIGN_KEYS: &str = "SELECT k.CONSTRAINT_NAME AS name, k.COLUMN_NAME AS c
       AND r.CONSTRAINT_NAME = k.CONSTRAINT_NAME \
      WHERE k.REFERENCED_TABLE_NAME IS NOT NULL AND k.TABLE_SCHEMA = ? AND k.TABLE_NAME = ? \
      ORDER BY k.CONSTRAINT_NAME, k.ORDINAL_POSITION";
+
+const CHECKS_MYSQL: &str = "SELECT c.CONSTRAINT_NAME AS name, c.CHECK_CLAUSE AS condition_sql, \
+            TRUE AS can_drop \
+     FROM information_schema.CHECK_CONSTRAINTS c \
+     JOIN information_schema.TABLE_CONSTRAINTS t \
+       ON t.CONSTRAINT_SCHEMA = c.CONSTRAINT_SCHEMA AND t.CONSTRAINT_NAME = c.CONSTRAINT_NAME \
+      AND t.CONSTRAINT_TYPE = 'CHECK' \
+     WHERE t.TABLE_SCHEMA = ? AND t.TABLE_NAME = ? \
+     ORDER BY c.CONSTRAINT_NAME";
+
+// A check that was written with a column has its name and goes only with it.
+const CHECKS_MARIADB: &str = "SELECT CONSTRAINT_NAME AS name, CHECK_CLAUSE AS condition_sql, \
+            LEVEL = 'Table' AS can_drop \
+     FROM information_schema.CHECK_CONSTRAINTS \
+     WHERE CONSTRAINT_SCHEMA = ? AND TABLE_NAME = ? \
+     ORDER BY CONSTRAINT_NAME";
+
+#[derive(sqlx::FromRow)]
+struct CheckRow {
+    name: String,
+    condition_sql: String,
+    can_drop: bool,
+}
 
 #[derive(sqlx::FromRow)]
 struct SchemaRow {
@@ -408,6 +434,14 @@ fn column(row: ColumnRow, flavor: Flavor) -> ColumnStructure {
     }
 }
 
+/// MySQL escapes the quotes of a clause and puts parentheses around it.
+fn check_condition(clause: &str, flavor: Flavor) -> String {
+    match flavor {
+        Flavor::Mysql => unwrapped(&clause.replace("\\'", "'"), &DIALECT).to_owned(),
+        Flavor::Mariadb => clause.to_owned(),
+    }
+}
+
 pub(super) async fn table(
     pool: &MySqlPool,
     flavor: Flavor,
@@ -429,7 +463,29 @@ pub(super) async fn table(
         .bind(&name)
         .fetch_all(pool)
         .await?;
+    let checks: Result<Vec<CheckRow>, sqlx::Error> = sqlx::query_as(match flavor {
+        Flavor::Mysql => CHECKS_MYSQL,
+        Flavor::Mariadb => CHECKS_MARIADB,
+    })
+    .bind(&schema)
+    .bind(&name)
+    .fetch_all(pool)
+    .await;
+    let checks = match checks {
+        Ok(checks) => checks,
+        // A server from before checks has no such table.
+        Err(error) if error_number(&error) == Some(UNKNOWN_TABLE) => Vec::new(),
+        Err(error) => return Err(error.into()),
+    };
     Ok(TableStructure {
+        checks: checks
+            .into_iter()
+            .map(|row| CheckStructure {
+                name: Some(row.name),
+                condition: check_condition(&row.condition_sql, flavor),
+                can_drop: row.can_drop,
+            })
+            .collect(),
         columns: columns.into_iter().map(|row| column(row, flavor)).collect(),
         indexes: structure::indexes(indexes.into_iter().map(|row| IndexColumn {
             primary: row.name == PRIMARY,

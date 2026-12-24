@@ -2,13 +2,14 @@ use std::path::Path;
 
 use async_trait::async_trait;
 use dbrew_core::{
-    ColumnInput, ColumnKey, ColumnStructure, Property, RelationKind, RelationSummary,
-    SchemaStructure, TableStructure,
+    CheckStructure, ColumnInput, ColumnKey, ColumnStructure, Property, RelationKind,
+    RelationSummary, SchemaStructure, TableStructure,
 };
 use sqlx::SqlitePool;
 
 use super::{DIALECT, SCHEMA, Sqlite, quote, table_id, table_name};
 use crate::DriverError;
+use crate::sql::checks;
 use crate::sql::structure::{self, Comments, Ddl, IndexColumn, KeyColumn, Structures, Target};
 
 // SQLite has no TRUNCATE: a DELETE without a condition is its way to empty a table.
@@ -222,7 +223,21 @@ pub(super) async fn table(pool: &SqlitePool, id: &str) -> Result<TableStructure,
         .bind(&name)
         .fetch_all(pool)
         .await?;
+    let sql: Option<String> =
+        sqlx::query_scalar("SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = ?")
+            .bind(&name)
+            .fetch_optional(pool)
+            .await?
+            .flatten();
     Ok(TableStructure {
+        checks: checks(&sql.unwrap_or_default(), &DIALECT)
+            .into_iter()
+            .map(|(name, condition)| CheckStructure {
+                name,
+                condition,
+                can_drop: false,
+            })
+            .collect(),
         columns: columns.into_iter().map(column).collect(),
         indexes: structure::indexes(indexes.into_iter().map(|row| IndexColumn {
             name: row.name,

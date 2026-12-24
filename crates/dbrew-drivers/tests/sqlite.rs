@@ -1463,3 +1463,59 @@ async fn refuses_what_sqlite_cannot_change_on_an_existing_table() {
     }
     driver.close().await;
 }
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn lists_the_checks_of_a_table() {
+    let driver = shop().await;
+
+    let table = driver
+        .table_structure("\"main\".\"defaults_and_constraints\"")
+        .await
+        .unwrap();
+
+    driver.close().await;
+    let found: Vec<_> = table
+        .checks
+        .iter()
+        .map(|check| {
+            (
+                check.name.as_deref(),
+                check.condition.as_str(),
+                check.can_drop,
+            )
+        })
+        .collect();
+    assert_eq!(
+        found,
+        [
+            "length(code) = 3 AND code = upper(code)",
+            "quantity BETWEEN 1 AND 100",
+            "discount >= 0 AND discount <= 100",
+        ]
+        .map(|condition| (None, condition, false))
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn counts_the_rows_of_a_table_a_filter_and_a_view() {
+    let driver = shop().await;
+
+    let all = driver
+        .count_rows("all", "\"main\".\"page_views\"", "")
+        .await;
+    let some = driver
+        .count_rows("some", "\"main\".\"page_views\"", "id <= 10")
+        .await;
+    let none = driver
+        .count_rows("none", "\"main\".\"customer_revenue\"", "1 = 0")
+        .await;
+    let injected = driver
+        .count_rows("bad", "\"main\".\"page_views\"", "1 = 1; DROP TABLE x")
+        .await;
+
+    driver.close().await;
+    assert_eq!([all, some, none], [Ok(100_000.0), Ok(10.0), Ok(0.0)]);
+    assert!(matches!(injected, Err(DriverError::InvalidFilter(_))));
+}

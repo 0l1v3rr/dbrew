@@ -87,6 +87,19 @@ impl Sessions {
         self.driver(id).await?.table_page(table, query).await
     }
 
+    pub async fn count_rows(
+        &self,
+        id: &str,
+        run_id: &str,
+        table: &str,
+        filter: &str,
+    ) -> Result<f64, DriverError> {
+        self.driver(id)
+            .await?
+            .count_rows(run_id, table, filter)
+            .await
+    }
+
     pub async fn apply_changes(
         &self,
         id: &str,

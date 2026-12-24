@@ -187,7 +187,8 @@ regardless of theme.
   also behind its three dots. It scrolls both ways, so it is a native scroller with the app
   scrollbar. On a table: a back button with the schema name, the table name, Open and New Query;
   the page stacks `StructureSection` cards (title, count, an action on the right): Columns,
-  Indexes, Foreign Keys, Information. Keys use the key icons and colors; a foreign key links to
+  Indexes, Foreign Keys, Checks, Information. A row count is a button (`RowCountButton`): the
+  estimate, a spinner while it counts (a click stops it), then the exact number without `~`. Keys use the key icons and colors; a foreign key links to
   its table in `foreign-key`. The status bar shows the schema's own properties and the counts.
   Adding has a ghost button in the header of its section (Add Column, Add Index, Add Foreign Key)
   or the toolbar (New Table, Edit); editing and dropping a part is in the menu of its row

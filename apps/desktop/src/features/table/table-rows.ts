@@ -118,6 +118,8 @@ export type RowCount = {
   count: number;
   hasMore: boolean;
   estimatedRows: number | null;
+  /** What an exact count found, for the same filter. */
+  counted: number | null;
   filtered: boolean;
 };
 
@@ -126,6 +128,7 @@ export function describeRows({
   count,
   hasMore,
   estimatedRows,
+  counted,
   filtered,
 }: RowCount): string {
   const last = offset + count;
@@ -140,6 +143,9 @@ export function describeRows({
     return offset === 0
       ? `${last.toLocaleString()} ${last === 1 ? "row" : "rows"}`
       : `${range} of ${last.toLocaleString()}`;
+  }
+  if (counted !== null) {
+    return `${range} of ${counted.toLocaleString()}`;
   }
   if (!filtered && estimatedRows !== null && estimatedRows > last) {
     return `${range} of ~${Math.round(estimatedRows).toLocaleString()}`;

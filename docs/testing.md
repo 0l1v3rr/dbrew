@@ -65,6 +65,7 @@ is drawn on a canvas, so check `get_diagram` in the running app, also with the w
   the test databases, the sizes and comments, the read-only user, an id that is not one relation
   (never part of the SQL) and every change for real on a scratch table, from New Table to Drop. On
   MySQL and MariaDB one test edits every kind of column and expects `SHOW CREATE TABLE` unchanged.
+  Checks as each engine reports them, and `count_rows` with a filter, a view and a bad filter.
   The forms through `structure-form-model.ts` (when a form is a change, and which) and the view.
 - MCP permission checks: a forbidden action must be refused, by the access check (`tools.rs`
   tests) and by the database (`run_read_only` in `tests/postgres.rs`, `tests/mysql.rs` and

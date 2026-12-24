@@ -68,7 +68,7 @@ update it when the spec or the stored config changes.
   password or passphrase). `ConnectionInput::validate` checks it against
   the spec; the UI builds the same rules with Zod in `connection-draft.ts`.
 - Drivers implement one `Driver` trait (D-016, D-031): `server_version`, `schema`, `table_page`,
-  `apply_changes`, `run_query`, `run_read_only`, `foreign_keys`, `table_details`,
+  `count_rows`, `apply_changes`, `run_query`, `run_read_only`, `foreign_keys`, `table_details`,
   `schema_structure`, `table_structure`, `structure_sql`, `close`. The
   factory `dbrew_drivers::connect(engine, config, secrets)` is the one place that maps an `Engine`
   to its driver; commands and the MCP server only use the trait. A driver reads `values` into its
@@ -257,7 +257,8 @@ release; a Vitest test enforces it.
   the connection with `features/structure/structure-view.tsx` (D-050). `load_schema_structure`
   returns a `SchemaStructure` (`dbrew-core/src/structure.rs`): the relations of one schema with
   sizes, comment, engine properties as label and value pairs, and what the user may do;
-  `load_table_structure` the columns, indexes and foreign keys of one table. A change is a
+  `load_table_structure` the columns, indexes, foreign keys and checks of one table. `useRowCounts`
+  (`features/table`) keeps the exact counts for this tab and the table view (`count_rows`, D-052). A change is a
   `StructureChange`: `structure_change_sql` returns its SQL, built in the driver from names it
   looked up in the catalog (`<engine>/structure.rs` implements the `Structures` trait of
   `sql/structure.rs`, which writes most of it from the engine's `Ddl`), the dialog shows it,

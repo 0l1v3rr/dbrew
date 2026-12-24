@@ -1,7 +1,7 @@
 use async_trait::async_trait;
 use dbrew_core::{
-    ColumnInput, ColumnKey, ColumnStructure, ForeignKeyStructure, IndexStructure, Property,
-    RelationKind, RelationSummary, SchemaStructure, TableStructure,
+    CheckStructure, ColumnInput, ColumnKey, ColumnStructure, ForeignKeyStructure, IndexStructure,
+    Property, RelationKind, RelationSummary, SchemaStructure, TableStructure,
 };
 use sqlx::PgPool;
 
@@ -120,6 +120,19 @@ const FOREIGN_KEYS: &str = "SELECT k.conname::text AS name, \
      JOIN pg_namespace rn ON rn.oid = rc.relnamespace \
      WHERE k.contype = 'f' AND k.conrelid = to_regclass($1) \
      ORDER BY k.conname";
+
+// A check a partition or child table got from its parent goes with the parent's.
+const CHECKS: &str = "SELECT k.conname::text AS name, \
+            pg_get_expr(k.conbin, k.conrelid, true) AS condition, k.conislocal AS can_drop \
+     FROM pg_constraint k WHERE k.contype = 'c' AND k.conrelid = to_regclass($1) \
+     ORDER BY k.conname";
+
+#[derive(sqlx::FromRow)]
+struct CheckRow {
+    name: String,
+    condition: String,
+    can_drop: bool,
+}
 
 #[derive(sqlx::FromRow)]
 struct SchemaRow {
@@ -313,7 +326,16 @@ pub(super) async fn table(pool: &PgPool, table: &str) -> Result<TableStructure, 
         .bind(table)
         .fetch_all(pool)
         .await?;
+    let checks: Vec<CheckRow> = sqlx::query_as(CHECKS).bind(table).fetch_all(pool).await?;
     Ok(TableStructure {
+        checks: checks
+            .into_iter()
+            .map(|row| CheckStructure {
+                name: Some(row.name),
+                condition: row.condition,
+                can_drop: row.can_drop,
+            })
+            .collect(),
         columns: columns.into_iter().map(column).collect(),
         indexes: indexes
             .into_iter()

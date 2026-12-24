@@ -158,6 +158,70 @@ pub(crate) fn single_statement<'a>(
     }
 }
 
+/// Where the parenthesis at `open` closes.
+fn closing(tokens: &[(usize, Token)], open: usize) -> Option<usize> {
+    let mut depth = 0_u32;
+    for (index, token) in tokens.iter().filter(|(index, _)| *index >= open) {
+        match token {
+            Token::Code('(') => depth += 1,
+            Token::Code(')') => {
+                depth = depth.checked_sub(1)?;
+                if depth == 0 {
+                    return Some(*index);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The expression without the parentheses around all of it, if it has any.
+pub(crate) fn unwrapped<'a>(sql: &'a str, dialect: &Dialect) -> &'a str {
+    let sql = sql.trim();
+    let wrapped = sql.starts_with('(')
+        && closing(&tokens(sql, dialect), 0) == Some(sql.len().wrapping_sub(1));
+    if wrapped { &sql[1..sql.len() - 1] } else { sql }
+}
+
+/// The checks in a `CREATE TABLE` statement, each with its name when it has one, for an engine
+/// that keeps them nowhere else.
+pub(crate) fn checks(sql: &str, dialect: &Dialect) -> Vec<(Option<String>, String)> {
+    const CHECK: &str = "check";
+    let tokens = tokens(sql, dialect);
+    tokens
+        .iter()
+        .filter(|(_, token)| matches!(token, Token::Code('c' | 'C')))
+        .filter_map(|(index, _)| {
+            let after = sql.get(index + CHECK.len()..)?;
+            let is_check = sql[*index..index + CHECK.len()].eq_ignore_ascii_case(CHECK)
+                && !sql[..*index].ends_with(is_word)
+                && after.trim_start().starts_with('(');
+            if !is_check {
+                return None;
+            }
+            let open = sql.len() - after.trim_start().len();
+            let close = closing(&tokens, open)?;
+            let condition = sql[open + 1..close].trim().to_owned();
+            Some((constraint_name(&sql[..*index], dialect), condition))
+        })
+        .collect()
+}
+
+/// The name in `CONSTRAINT name` at the end of the SQL.
+fn constraint_name(before: &str, dialect: &Dialect) -> Option<String> {
+    const CONSTRAINT: &str = "constraint";
+    let start = before.to_ascii_lowercase().rfind(CONSTRAINT)? + CONSTRAINT.len();
+    let name = before[start..].trim();
+    match name.chars().next()? {
+        '[' => name[1..].strip_suffix(']').map(str::to_owned),
+        mark if dialect.quotes.iter().any(|(quote, _)| *quote == mark) => {
+            super::names::unquote(name, mark)
+        }
+        _ => name.chars().all(is_word).then(|| name.to_owned()),
+    }
+}
+
 /// The filter cases every dialect must get right, for the tests of each engine.
 #[cfg(test)]
 pub(crate) mod cases {
@@ -248,5 +312,46 @@ mod tests {
     fn checks_a_filter_by_the_common_rules() {
         cases::accepts(&PLAIN, &[]);
         cases::refuses(&PLAIN, &[]);
+    }
+
+    #[test]
+    fn takes_off_only_the_parentheses_around_everything() {
+        let cases = [
+            ("(a > 0)", "a > 0"),
+            ("((a) or (b))", "(a) or (b)"),
+            ("(a) or (b)", "(a) or (b)"),
+            ("(a = ')')", "a = ')'"),
+            ("a > 0", "a > 0"),
+            ("", ""),
+        ];
+
+        for (sql, expected) in cases {
+            assert_eq!(unwrapped(sql, &PLAIN), expected, "{sql}");
+        }
+    }
+
+    #[test]
+    fn finds_the_checks_of_a_table_and_nothing_that_only_looks_like_one() {
+        let sql = "CREATE TABLE t (
+            a TEXT CHECK (length(a) = 2), -- check (nothing)
+            \"check (b)\" TEXT DEFAULT 'check (c)',
+            checked INTEGER, recheck INTEGER,
+            CONSTRAINT positive CHECK(a > ')' AND (a < 'z')),
+            CONSTRAINT \"two words\" check ( checked IN (0, 1) )
+        )";
+
+        let found = checks(sql, &PLAIN);
+
+        assert_eq!(
+            found,
+            [
+                (None, "length(a) = 2".to_owned()),
+                (
+                    Some("positive".to_owned()),
+                    "a > ')' AND (a < 'z')".to_owned()
+                ),
+                (Some("two words".to_owned()), "checked IN (0, 1)".to_owned()),
+            ]
+        );
     }
 }
