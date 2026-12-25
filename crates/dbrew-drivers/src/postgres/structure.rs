@@ -1,14 +1,14 @@
 use async_trait::async_trait;
 use dbrew_core::{
-    CheckStructure, ColumnInput, ColumnKey, ColumnStructure, ForeignKeyStructure, IndexStructure,
-    Property, RelationKind, RelationSummary, SchemaStructure, TableStructure,
+    CheckStructure, ColumnInput, ColumnKey, ColumnStructure, DatabaseOptions, ForeignKeyStructure,
+    IndexStructure, Property, RelationKind, RelationSummary, SchemaStructure, TableStructure,
 };
 use sqlx::PgPool;
 
 use super::{DIALECT, Postgres, relation_detail};
 use crate::DriverError;
 use crate::sql::quote;
-use crate::sql::structure::{Comments, Ddl, Structures, Target};
+use crate::sql::structure::{self, Comments, Ddl, Structures, Target};
 
 const DDL: Ddl = Ddl {
     dialect: &DIALECT,
@@ -43,6 +43,23 @@ const DDL: Ddl = Ddl {
         "bytea",
     ],
 };
+
+// The encodings a server can store (the others are for clients only) with the locales of its
+// operating system. A locale without an encoding works with all of them.
+const ENCODINGS: &str = "SELECT DISTINCT pg_encoding_to_char(e.id)::text, c.collcollate::text \
+     FROM generate_series(0, 34) AS e(id) \
+     JOIN pg_collation c ON c.collencoding IN (-1, e.id) \
+     WHERE c.collprovider = 'c' AND c.collcollate = c.collctype AND pg_encoding_to_char(e.id) <> '' \
+     ORDER BY 1, 2";
+
+// A new database is a copy of template1. The locale of an ICU or builtin one has a column of its
+// own, whose name depends on the version.
+const DATABASE_DEFAULTS: &str = "SELECT pg_encoding_to_char(d.encoding)::text, \
+            coalesce(to_jsonb(d) ->> 'datlocale', to_jsonb(d) ->> 'daticulocale', \
+                     d.datcollate::text) \
+     FROM pg_database d WHERE d.datname = 'template1'";
+
+const HAS_LOCALE_PROVIDERS: &str = "SELECT current_setting('server_version_num')::int >= 150000";
 
 const SCHEMA: &str = "SELECT pg_get_userbyid(n.nspowner)::text AS owner, \
             obj_description(n.oid, 'pg_namespace') AS comment, \
@@ -421,10 +438,59 @@ fn edit_column(target: &Target, current: &ColumnStructure, to: &ColumnInput) -> 
     statements
 }
 
+pub(super) async fn database_options(pool: &PgPool) -> Result<DatabaseOptions, DriverError> {
+    let rows: Vec<(String, String)> = sqlx::query_as(ENCODINGS).fetch_all(pool).await?;
+    let (default_encoding, default_collation) =
+        sqlx::query_as(DATABASE_DEFAULTS).fetch_one(pool).await?;
+    Ok(DatabaseOptions {
+        encodings: structure::encodings(rows),
+        default_encoding,
+        default_collation,
+        shows_every_database: false,
+    })
+}
+
+fn create_database(
+    name: &str,
+    encoding: Option<&str>,
+    collation: Option<&str>,
+    has_providers: bool,
+) -> String {
+    let mut lines = vec![format!("CREATE DATABASE {name}")];
+    if let Some(encoding) = encoding {
+        lines.push(format!("ENCODING {}", DDL.literal(encoding)));
+    }
+    if let Some(collation) = collation {
+        let locale = DDL.literal(collation);
+        if has_providers {
+            lines.push("LOCALE_PROVIDER libc".to_owned());
+        }
+        lines.push(format!("LC_COLLATE {locale}"));
+        lines.push(format!("LC_CTYPE {locale}"));
+    }
+    // Only a copy of template0 can have another encoding or locale than the original.
+    if lines.len() > 1 {
+        lines.push("TEMPLATE template0".to_owned());
+    }
+    format!("{};", lines.join("\n  "))
+}
+
 #[async_trait]
 impl Structures for Postgres {
     fn ddl(&self) -> &'static Ddl {
         &DDL
+    }
+
+    async fn create_database(
+        &self,
+        name: &str,
+        encoding: Option<&str>,
+        collation: Option<&str>,
+    ) -> Result<String, DriverError> {
+        let has_providers = sqlx::query_scalar(HAS_LOCALE_PROVIDERS)
+            .fetch_one(&self.pool)
+            .await?;
+        Ok(create_database(name, encoding, collation, has_providers))
     }
 
     async fn schema_ident(&self, id: &str) -> Result<String, DriverError> {
@@ -498,6 +564,36 @@ impl Structures for Postgres {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn creates_a_database_from_the_template_that_takes_the_options() {
+        let cases = [
+            (None, None, true, "CREATE DATABASE \"shop\";"),
+            (
+                Some("LATIN1"),
+                None,
+                true,
+                "CREATE DATABASE \"shop\"\n  ENCODING 'LATIN1'\n  TEMPLATE template0;",
+            ),
+            (
+                None,
+                Some("it's"),
+                false,
+                "CREATE DATABASE \"shop\"\n  LC_COLLATE 'it''s'\n  LC_CTYPE 'it''s'\n  TEMPLATE template0;",
+            ),
+            (
+                Some("UTF8"),
+                Some("C"),
+                true,
+                "CREATE DATABASE \"shop\"\n  ENCODING 'UTF8'\n  LOCALE_PROVIDER libc\n  LC_COLLATE 'C'\n  LC_CTYPE 'C'\n  TEMPLATE template0;",
+            ),
+        ];
+        for (encoding, collation, has_providers, expected) in cases {
+            let sql = create_database("\"shop\"", encoding, collation, has_providers);
+
+            assert_eq!(sql, expected);
+        }
+    }
 
     fn relation_row(kind: &str) -> RelationRow {
         RelationRow {

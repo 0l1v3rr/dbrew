@@ -1,4 +1,5 @@
 import type {
+  DatabaseOptions,
   Property,
   SchemaObjects_Serialize,
   SchemaStructure_Serialize,
@@ -232,9 +233,21 @@ function list(names: readonly string[]): string {
 }
 
 /** Roughly the SQL of the PostgreSQL driver, so the browser build has something to show. */
+export const demoDatabaseOptions: DatabaseOptions = {
+  encodings: [
+    { name: "LATIN1", collations: ["C", "POSIX"] },
+    { name: "UTF8", collations: ["C", "C.utf8", "en_US.utf8", "POSIX"] },
+  ],
+  defaultEncoding: "UTF8",
+  defaultCollation: "en_US.utf8",
+  showsEveryDatabase: false,
+};
+
 export function demoChangeSql(change: StructureChange): string {
   const cascade = "cascade" in change && change.cascade ? " CASCADE" : "";
   switch (change.kind) {
+    case "createDatabase":
+      return `CREATE DATABASE "${change.name}"${change.encoding ? ` ENCODING '${change.encoding}'` : ""}${change.collation ? ` LOCALE '${change.collation}'` : ""};`;
     case "createTable": {
       const lines = change.columns.map((column) => `  ${definition(column)}`);
       if (change.primaryKey.length > 0) {

@@ -1733,3 +1733,87 @@ async fn lists_the_values_of_an_enum_and_the_columns_that_use_it() {
         .collect();
     assert_eq!(listed, [("status".to_owned(), values)]);
 }
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn creates_a_database_with_an_encoding_and_a_collation() {
+    let driver = DB.driver(&DB.shop()).await;
+    let options = driver.database_options().await.unwrap();
+    for name in ["Create Plain", "Create Latin"] {
+        driver
+            .run_query("setup", &format!("DROP DATABASE IF EXISTS \"{name}\""))
+            .await
+            .unwrap();
+    }
+
+    change(
+        &driver,
+        StructureChange::CreateDatabase {
+            name: "Create Plain".to_owned(),
+            encoding: None,
+            collation: None,
+        },
+    )
+    .await;
+    change(
+        &driver,
+        StructureChange::CreateDatabase {
+            name: "Create Latin".to_owned(),
+            encoding: Some("LATIN1".to_owned()),
+            collation: Some("C".to_owned()),
+        },
+    )
+    .await;
+
+    let created = driver
+        .run_query(
+            "read",
+            "SELECT datname, pg_encoding_to_char(encoding), datcollate, datctype \
+             FROM pg_database WHERE datname LIKE 'Create %' ORDER BY datname",
+        )
+        .await
+        .unwrap();
+    let there = DB.schema(&DB.config("dbrew", "Create Latin")).await;
+    for name in ["Create Plain", "Create Latin"] {
+        driver
+            .run_query("cleanup", &format!("DROP DATABASE \"{name}\" WITH (FORCE)"))
+            .await
+            .unwrap();
+    }
+    driver.close().await;
+
+    let created: Vec<Vec<_>> = created
+        .rows
+        .iter()
+        .map(|row| row.iter().map(|value| value.as_deref().unwrap()).collect())
+        .collect();
+    assert_eq!(
+        created,
+        [
+            ["Create Latin", "LATIN1", "C", "C"],
+            ["Create Plain", "UTF8", "en_US.utf8", "en_US.utf8"],
+        ]
+    );
+    assert_eq!(common::labels(&there), ["public"]);
+    assert_eq!(
+        (
+            options.default_encoding.as_str(),
+            options.default_collation.as_str(),
+            options.shows_every_database
+        ),
+        ("UTF8", "en_US.utf8", false)
+    );
+    let collations = |encoding: &str| {
+        let found = options
+            .encodings
+            .iter()
+            .find(|entry| entry.name == encoding);
+        found.map(|entry| entry.collations.clone())
+    };
+    assert_eq!(collations("LATIN1"), Some(strings(&["C", "POSIX"])));
+    assert_eq!(
+        collations("UTF8"),
+        Some(strings(&["C", "C.utf8", "POSIX", "en_US.utf8"]))
+    );
+    assert_eq!(collations("GBK"), None);
+}

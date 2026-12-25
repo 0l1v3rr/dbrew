@@ -34,6 +34,8 @@ Format: `- **Name:** one sentence. (date, who)`
   the table, auto increment on an existing column, the position of a new MySQL column, partial,
   expression and descending indexes and their method, export of the structure as SQL, a schema's
   own actions (create, drop, comment), an MCP tool for the sizes. (2026-12-24, Claude)
+- **Database extras:** list the databases of a server and open another one in one click, drop and
+  rename a database, its owner, ICU locales on PostgreSQL. (2026-12-25, Claude)
 - **SQLite extras:** edit tables without a primary key by their rowid, a New Database button that creates a file, attached databases in the tree. (2026-12-21,
   Claude)
 - **Engine requests:** an issue template for "Support a new database" for the link in the New

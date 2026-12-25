@@ -58,16 +58,13 @@ export async function loadWorkspace(): Promise<Workspace> {
   return { projects, connections: stored.map(toConnection), layout };
 }
 
-export async function loadProjects(): Promise<Project[]> {
-  return isTauri() ? commands.listProjects() : demoProjects;
-}
-
-export async function onProjectsChanged(listener: () => void): Promise<() => void> {
+/** Calls the listener when an AI client changed a project or added a connection. */
+export async function onWorkspaceChanged(listener: () => void): Promise<() => void> {
   if (!isTauri()) {
     return () => undefined;
   }
 
-  return events.projectsChanged.listen(listener);
+  return events.workspaceChanged.listen(listener);
 }
 
 export async function createProject(name: string): Promise<Project> {
@@ -125,6 +122,18 @@ export async function updateConnection(
   }
 
   return toConnection(await commands.updateConnection(id, connection, secrets));
+}
+
+/**
+ * Adds a connection to a database that was just created on the server of this one. Gives back its
+ * id, or null when this connection shows the new database itself.
+ */
+export async function addDatabaseConnection(id: string, database: string): Promise<string | null> {
+  if (!isTauri()) {
+    throw new Error(DESKTOP_ONLY);
+  }
+
+  return commands.addDatabaseConnection(id, database);
 }
 
 export async function deleteConnection(id: string): Promise<void> {

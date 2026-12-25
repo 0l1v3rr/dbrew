@@ -1,6 +1,7 @@
 import {
   CopyIcon,
   CopyPlusIcon,
+  DatabasePlusIcon,
   FileCodeIcon,
   FolderInputIcon,
   FolderMinusIcon,
@@ -32,6 +33,8 @@ export type ConnectionMenuItemsProps = {
   onNewQuery: () => void;
   onViewDiagram: () => void;
   onViewStructure: () => void;
+  /** Left out where the engine cannot create one. */
+  onCreateDatabase?: () => void;
   onConnect: () => void;
   onDisconnect: () => void;
   onRefresh: () => void;
@@ -49,6 +52,7 @@ export function ConnectionMenuItems({
   onNewQuery,
   onViewDiagram,
   onViewStructure,
+  onCreateDatabase,
   onConnect,
   onDisconnect,
   onRefresh,
@@ -76,6 +80,12 @@ export function ConnectionMenuItems({
           <NetworkIcon />
           Structure
         </ContextMenuItem>
+        {onCreateDatabase && (
+          <ContextMenuItem disabled={status !== "connected"} onClick={onCreateDatabase}>
+            <DatabasePlusIcon />
+            Create Database
+          </ContextMenuItem>
+        )}
         {status === "connected" ? (
           <>
             <ContextMenuItem onClick={onRefresh}>

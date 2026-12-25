@@ -2,8 +2,8 @@ use std::collections::HashSet;
 
 use async_trait::async_trait;
 use dbrew_core::{
-    CheckStructure, ColumnInput, ColumnKey, ColumnStructure, Property, RelationKind,
-    RelationSummary, SchemaStructure, TableStructure,
+    CheckStructure, ColumnInput, ColumnKey, ColumnStructure, DatabaseOptions, Property,
+    RelationKind, RelationSummary, SchemaStructure, TableStructure,
 };
 use sqlx::MySqlPool;
 
@@ -574,10 +574,60 @@ fn collation(collation: Option<&str>, data_type: &str) -> String {
     }
 }
 
+const ENCODINGS: &str = "SELECT CHARACTER_SET_NAME AS encoding, COLLATION_NAME AS collation \
+     FROM information_schema.COLLATION_CHARACTER_SET_APPLICABILITY \
+     ORDER BY CHARACTER_SET_NAME, COLLATION_NAME";
+
+const DATABASE_DEFAULTS: &str = "SELECT @@character_set_server, @@collation_server";
+
+pub(super) async fn database_options(
+    pool: &MySqlPool,
+    shows_every_database: bool,
+) -> Result<DatabaseOptions, DriverError> {
+    let rows: Vec<(String, String)> = sqlx::query_as(ENCODINGS).fetch_all(pool).await?;
+    let (default_encoding, default_collation) =
+        sqlx::query_as(DATABASE_DEFAULTS).fetch_one(pool).await?;
+    Ok(DatabaseOptions {
+        encodings: structure::encodings(rows),
+        default_encoding,
+        default_collation,
+        shows_every_database,
+    })
+}
+
+fn create_database(
+    name: &str,
+    encoding: Option<&str>,
+    collation: Option<&str>,
+) -> Result<String, DriverError> {
+    let mut sql = format!("CREATE DATABASE {name}");
+    for (clause, value) in [("CHARACTER SET", encoding), ("COLLATE", collation)] {
+        let Some(value) = value else { continue };
+        // Both are written without quotes, so only a plain word may go in.
+        if value.is_empty() || !value.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+            return Err(DriverError::InvalidChange(
+                "an encoding and a collation are names like utf8mb4 and utf8mb4_bin",
+            ));
+        }
+        sql.push_str(&format!(" {clause} {value}"));
+    }
+    sql.push(';');
+    Ok(sql)
+}
+
 #[async_trait]
 impl Structures for Mysql {
     fn ddl(&self) -> &'static Ddl {
         &DDL
+    }
+
+    async fn create_database(
+        &self,
+        name: &str,
+        encoding: Option<&str>,
+        collation: Option<&str>,
+    ) -> Result<String, DriverError> {
+        create_database(name, encoding, collation)
     }
 
     async fn schema_ident(&self, id: &str) -> Result<String, DriverError> {
@@ -675,6 +725,41 @@ impl Structures for Mysql {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn creates_a_database_with_the_options_that_were_picked() {
+        let cases = [
+            (None, None, "CREATE DATABASE `shop`;"),
+            (
+                Some("latin1"),
+                Some("latin1_bin"),
+                "CREATE DATABASE `shop` CHARACTER SET latin1 COLLATE latin1_bin;",
+            ),
+            (
+                None,
+                Some("utf8mb4_bin"),
+                "CREATE DATABASE `shop` COLLATE utf8mb4_bin;",
+            ),
+        ];
+        for (encoding, collation, expected) in cases {
+            assert_eq!(
+                create_database("`shop`", encoding, collation).as_deref(),
+                Ok(expected)
+            );
+        }
+    }
+
+    #[test]
+    fn refuses_an_encoding_that_is_more_than_a_name() {
+        for encoding in ["", "utf8; DROP DATABASE shop", "utf8 COLLATE x"] {
+            let sql = create_database("`shop`", Some(encoding), None);
+
+            assert!(
+                matches!(sql, Err(DriverError::InvalidChange(_))),
+                "{encoding:?}"
+            );
+        }
+    }
 
     fn privileges(has_roles: bool, granted: &[(&str, &str)]) -> Privileges {
         Privileges {

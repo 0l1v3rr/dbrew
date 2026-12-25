@@ -179,7 +179,7 @@ impl Mcp {
         fields.apply(&mut project).await?;
         project.id = self.store().create_project(&project.name).await?.id;
         self.store().update_project(&project).await?;
-        self.ui().projects_changed();
+        self.ui().workspace_changed();
         Ok(Done {
             summary: "created".to_owned(),
             text: project_json(&project).to_string(),
@@ -204,7 +204,7 @@ impl Mcp {
         }
         fields.apply(&mut project).await?;
         self.store().update_project(&project).await?;
-        self.ui().projects_changed();
+        self.ui().workspace_changed();
         Ok(Done {
             summary: format!("changed {}", project.name),
             text: project_json(&project).to_string(),
@@ -357,7 +357,7 @@ mod tests {
         store: Store,
         saves: bool,
         asked: Mutex<Vec<DraftRequest>>,
-        projects_changed: AtomicU32,
+        workspace_changed: AtomicU32,
     }
 
     #[async_trait]
@@ -391,8 +391,8 @@ mod tests {
             Err(McpError::NotDrawn)
         }
 
-        fn projects_changed(&self) {
-            self.projects_changed.fetch_add(1, Ordering::Relaxed);
+        fn workspace_changed(&self) {
+            self.workspace_changed.fetch_add(1, Ordering::Relaxed);
         }
     }
 
@@ -410,7 +410,7 @@ mod tests {
             store: store.clone(),
             saves,
             asked: Mutex::default(),
-            projects_changed: AtomicU32::new(0),
+            workspace_changed: AtomicU32::new(0),
         });
         let mcp = Mcp::new(
             store.clone(),
@@ -548,7 +548,7 @@ mod tests {
             .await
             .unwrap();
 
-        assert_eq!(setup.user.projects_changed.load(Ordering::Relaxed), 2);
+        assert_eq!(setup.user.workspace_changed.load(Ordering::Relaxed), 2);
     }
 
     #[tokio::test]

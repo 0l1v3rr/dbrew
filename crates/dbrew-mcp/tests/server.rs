@@ -52,7 +52,7 @@ impl AppUi for Answer {
         })
     }
 
-    fn projects_changed(&self) {}
+    fn workspace_changed(&self) {}
 }
 
 struct Server {
@@ -232,6 +232,7 @@ async fn offers_its_tools_to_a_client() {
         names,
         [
             "create_connection",
+            "create_database",
             "create_project",
             "describe_schema",
             "execute",
@@ -592,4 +593,77 @@ async fn a_call_the_client_gave_up_on_still_finishes_and_is_logged() {
             .collect::<Vec<_>>(),
         [("query", "1 row")]
     );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn creates_a_database_and_gives_back_a_connection_that_works() {
+    let server = Server::start(true).await;
+    let id = server
+        .shop(AiAccess::Write, Some(Environment::Production))
+        .await;
+    let client = server.client().await;
+    let drop = json!({
+        "connection": id,
+        "sql": "DROP DATABASE IF EXISTS mcp_created WITH (FORCE)"
+    });
+    call(&client, "execute", drop.clone()).await;
+
+    let (failed, text) = call(
+        &client,
+        "create_database",
+        json!({ "connection": id, "name": "mcp_created", "encoding": "UTF8", "collation": "C" }),
+    )
+    .await;
+
+    let created: Value = serde_json::from_str(&text).unwrap();
+    let (_, rows) = call(
+        &client,
+        "query",
+        json!({
+            "connection": created["connection"]["id"],
+            "sql": "SELECT current_database(), datcollate FROM pg_database WHERE datname = current_database()"
+        }),
+    )
+    .await;
+    let again = call(
+        &client,
+        "create_database",
+        json!({ "connection": id, "name": "mcp_created" }),
+    )
+    .await;
+    call(&client, "execute", drop).await;
+    let rows: Value = serde_json::from_str(&rows).unwrap();
+    assert!(!failed, "{text}");
+    assert_ne!(created["connection"]["id"], json!(id));
+    assert_eq!(rows["rows"], json!([["mcp_created", "C"]]));
+    assert!(again.0 && again.1.contains("already exists"), "{}", again.1);
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn a_database_on_production_that_is_not_approved_is_not_created() {
+    let server = Server::start(false).await;
+    let id = server
+        .shop(AiAccess::Write, Some(Environment::Production))
+        .await;
+    let client = server.client().await;
+
+    let (failed, text) = call(
+        &client,
+        "create_database",
+        json!({ "connection": id, "name": "mcp_denied" }),
+    )
+    .await;
+
+    let (_, count) = call(
+        &client,
+        "query",
+        json!({ "connection": id, "sql": "SELECT count(*) FROM pg_database WHERE datname = 'mcp_denied'" }),
+    )
+    .await;
+    let count: Value = serde_json::from_str(&count).unwrap();
+    assert!(failed && text.contains("did not approve"), "{text}");
+    assert_eq!(count["rows"], json!([["0"]]));
+    assert_eq!(server.store.list_connections().await.unwrap().len(), 1);
 }

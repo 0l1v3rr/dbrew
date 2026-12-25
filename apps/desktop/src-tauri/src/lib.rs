@@ -8,7 +8,7 @@ use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
 use tauri_specta::Event;
 
 use crate::commands::diagnostics::LOG_FILE;
-use crate::commands::mcp::{McpApprovalsChanged, ProjectsChanged};
+use crate::commands::mcp::{McpApprovalsChanged, WorkspaceChanged};
 
 mod bindings;
 mod commands;
@@ -26,8 +26,8 @@ const fn mcp_flavor() -> (&'static str, u16) {
 /// Tells the UI, and brings the window to the front when something starts to wait for the user.
 fn on_mcp_event(app: &AppHandle, event: McpEvent) {
     match event {
-        McpEvent::ProjectsChanged => {
-            let _ = ProjectsChanged.emit(app);
+        McpEvent::WorkspaceChanged => {
+            let _ = WorkspaceChanged.emit(app);
         }
         McpEvent::WaitingChanged { ask_user } => {
             let _ = McpApprovalsChanged.emit(app);

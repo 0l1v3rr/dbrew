@@ -32,6 +32,12 @@ export const commands = {
 	loadSchemaStructure: (id: string, schema: string, options?: InvokeOptions) => __TAURI_INVOKE<SchemaStructure_Serialize>("load_schema_structure", { id, schema }, options),
 	loadSchemaObjects: (id: string, schema: string, options?: InvokeOptions) => __TAURI_INVOKE<SchemaObjects_Serialize>("load_schema_objects", { id, schema }, options),
 	loadTableStructure: (id: string, table: string, options?: InvokeOptions) => __TAURI_INVOKE<TableStructure_Serialize>("load_table_structure", { id, table }, options),
+	loadDatabaseOptions: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<DatabaseOptions>("load_database_options", { id }, options),
+	/**
+	 * Adds a connection to a database that was just created on the server of this one and gives back
+	 * its id, or nothing when this connection shows the new database itself.
+	 */
+	addDatabaseConnection: (id: string, database: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("add_database_connection", { id, database }, options),
 	/** The SQL of a change to the structure, for the user to read. `run_query` runs it. */
 	structureChangeSql: (id: string, change: StructureChange_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("structure_change_sql", { id, change }, options),
 	loadTable: (id: string, table: string, query: TableQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TablePage_Serialize>("load_table", { id, table, query }, options),
@@ -72,7 +78,7 @@ export const commands = {
 /** Events */
 export const events = {
 	mcpApprovalsChanged: makeEvent<McpApprovalsChanged, McpApprovalsChanged>("mcp-approvals-changed"),
-	projectsChanged: makeEvent<ProjectsChanged, ProjectsChanged>("projects-changed"),
+	workspaceChanged: makeEvent<WorkspaceChanged, WorkspaceChanged>("workspace-changed"),
 };
 
 /** Built-in Tauri events */
@@ -318,6 +324,25 @@ export type Connection_Serialize = {
 /**  The family a column type belongs to, so the UI can show it without knowing the engine's types. */
 export type DataKind = "number" | "text" | "date" | "bool" | "json" | "other";
 
+export type DatabaseEncoding = {
+	name: string,
+	/**  The collations that work with the encoding. */
+	collations: string[],
+};
+
+/**  What a new database can be created with. */
+export type DatabaseOptions = {
+	encodings: DatabaseEncoding[],
+	/**  What the server uses when nothing is picked. */
+	defaultEncoding: string,
+	defaultCollation: string,
+	/**
+	 *  The connection shows every database of its server, so a new one needs no connection of its
+	 *  own.
+	 */
+	showsEveryDatabase: boolean,
+};
+
 /**  What a bug report needs: the version, the system and the end of the log file. */
 export type Diagnostics = {
 	version: string,
@@ -367,6 +392,8 @@ export type EngineSpec_Deserialize = {
 	endpoint: EndpointSpec,
 	fields: Field_Deserialize[],
 	authMethods: AuthMethod_Deserialize[],
+	/**  The user can create a database on the server of a connection. */
+	createsDatabases: boolean,
 	comingSoon: boolean,
 };
 
@@ -375,6 +402,8 @@ export type EngineSpec_Serialize = {
 	endpoint: EndpointSpec,
 	fields: Field_Serialize[],
 	authMethods: AuthMethod_Serialize[],
+	/**  The user can create a database on the server of a connection. */
+	createsDatabases: boolean,
 	comingSoon: boolean,
 };
 
@@ -804,9 +833,6 @@ export type Project_Serialize = {
 	icon: string | null,
 };
 
-/**  An AI client created or changed a project: the UI loads them again. */
-export type ProjectsChanged = null;
-
 /**
  *  Something only one engine knows about a schema or a relation (its owner, its collation),
  *  shown as it is.
@@ -1084,18 +1110,22 @@ export type SshTunnel = {
 };
 
 /**
- *  A change the Structure tab can make. Schemas, relations and tables are the ids of their schema
- *  nodes, columns are column names. What an engine cannot do (`StructureSupport`) is refused, or
- *  left out where it only adds to a change (`cascade`, `restart_identity`).
+ *  A change to the structure of a database, or a new database. Schemas, relations and tables are
+ *  the ids of their schema nodes, columns are column names. What an engine cannot do
+ *  (`StructureSupport`) is refused, or left out where it only adds to a change (`cascade`,
+ *  `restart_identity`).
  */
 export type StructureChange = StructureChange_Serialize | StructureChange_Deserialize;
 
 /**
- *  A change the Structure tab can make. Schemas, relations and tables are the ids of their schema
- *  nodes, columns are column names. What an engine cannot do (`StructureSupport`) is refused, or
- *  left out where it only adds to a change (`cascade`, `restart_identity`).
+ *  A change to the structure of a database, or a new database. Schemas, relations and tables are
+ *  the ids of their schema nodes, columns are column names. What an engine cannot do
+ *  (`StructureSupport`) is refused, or left out where it only adds to a change (`cascade`,
+ *  `restart_identity`).
  */
-export type StructureChange_Deserialize = { kind: "createTable"; schema: string; name: string; comment?: string | null; columns: ColumnInput_Deserialize[]; primaryKey: string[] } | 
+export type StructureChange_Deserialize = 
+/**  Creates a database on the server of the connection. The server picks what is left out. */
+{ kind: "createDatabase"; name: string; encoding?: string | null; collation?: string | null } | { kind: "createTable"; schema: string; name: string; comment?: string | null; columns: ColumnInput_Deserialize[]; primaryKey: string[] } | 
 /**  Renames the table, sets its comment, or both. */
 { kind: "editTable"; table: string; name: string; comment?: string | null } | { kind: "drop"; relations: string[]; cascade: boolean } | 
 /**  Deletes every row of the tables. */
@@ -1106,11 +1136,14 @@ export type StructureChange_Deserialize = { kind: "createTable"; schema: string;
 { kind: "addCheck"; table: string; name?: string | null; condition: string } | { kind: "dropCheck"; table: string; name: string };
 
 /**
- *  A change the Structure tab can make. Schemas, relations and tables are the ids of their schema
- *  nodes, columns are column names. What an engine cannot do (`StructureSupport`) is refused, or
- *  left out where it only adds to a change (`cascade`, `restart_identity`).
+ *  A change to the structure of a database, or a new database. Schemas, relations and tables are
+ *  the ids of their schema nodes, columns are column names. What an engine cannot do
+ *  (`StructureSupport`) is refused, or left out where it only adds to a change (`cascade`,
+ *  `restart_identity`).
  */
-export type StructureChange_Serialize = { kind: "createTable"; schema: string; name: string; comment: string | null; columns: ColumnInput_Serialize[]; primaryKey: string[] } | 
+export type StructureChange_Serialize = 
+/**  Creates a database on the server of the connection. The server picks what is left out. */
+{ kind: "createDatabase"; name: string; encoding: string | null; collation: string | null } | { kind: "createTable"; schema: string; name: string; comment: string | null; columns: ColumnInput_Serialize[]; primaryKey: string[] } | 
 /**  Renames the table, sets its comment, or both. */
 { kind: "editTable"; table: string; name: string; comment: string | null } | { kind: "drop"; relations: string[]; cascade: boolean } | 
 /**  Deletes every row of the tables. */
@@ -1325,6 +1358,9 @@ export type Trigger_Serialize = {
 	source: string,
 	function: TriggerFunction | null,
 };
+
+/**  An AI client changed a project or added a connection: the UI loads them again. */
+export type WorkspaceChanged = null;
 
 /* Tauri Specta runtime */
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;

@@ -12,6 +12,7 @@ type SidebarHandlers = {
   onNewQuery?: () => void;
   onViewDiagram?: () => void;
   onViewStructure?: () => void;
+  onCreateDatabase?: () => void;
   onNewConnection?: () => void;
 };
 
@@ -22,6 +23,7 @@ function Sidebar({
   onNewQuery = vi.fn(),
   onViewDiagram = vi.fn(),
   onViewStructure = vi.fn(),
+  onCreateDatabase = vi.fn(),
   onNewConnection = vi.fn(),
 }: SidebarHandlers): React.JSX.Element {
   const store = useConnectionStore();
@@ -34,6 +36,7 @@ function Sidebar({
       onNewQuery={onNewQuery}
       onViewDiagram={onViewDiagram}
       onViewStructure={onViewStructure}
+      onCreateDatabase={onCreateDatabase}
       onOpenSettings={vi.fn()}
       onOpenProjectSettings={onOpenProjectSettings}
       onNewConnection={onNewConnection}
@@ -145,6 +148,32 @@ describe("ConnectionSidebar", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: "View Diagram" }));
 
     expect(onViewDiagram).toHaveBeenCalledWith(expect.objectContaining({ id: "local-postgres" }));
+  });
+
+  it("asks to create a database on the server of an open connection", async () => {
+    const onCreateDatabase = vi.fn();
+    mockShop({});
+    await renderSidebar({ onCreateDatabase }, /Shop Dev/);
+    const connection = screen.getByRole("button", { name: /Shop Dev/ });
+    fireEvent.click(connection);
+    await screen.findByRole("tree", { name: "Shop Dev schema" });
+
+    fireEvent.contextMenu(connection);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Create Database" }));
+
+    expect(onCreateDatabase).toHaveBeenCalledWith(expect.objectContaining({ id: "c1" }));
+  });
+
+  it("does not offer to create a database before the connection is open", async () => {
+    mockShop({});
+    await renderSidebar({}, /Shop Dev/);
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: /Shop Dev/ }));
+
+    expect(await screen.findByRole("menuitem", { name: "Create Database" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 
   it("opens the structure of a connection from its context menu", async () => {

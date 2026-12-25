@@ -83,12 +83,78 @@ describe("useConnectionStore", () => {
     const result = await renderStore();
     projects.push(created);
 
-    await act(() => emit("projects-changed"));
+    await act(() => emit("workspace-changed"));
 
     await waitFor(() => {
       expect(result.current.projects).toContainEqual(created);
     });
     expect(result.current.layout).toMatchObject({ shop: ["c1"], blog: [] });
+  });
+
+  it("shows a connection an AI client added and keeps the open one open", async () => {
+    const stored = [{ ...input, id: "c1" }];
+    mockStore({
+      list_connections: () => stored,
+      open_connection: () => ({ status: "connected" }),
+      load_schema: () => ordersSchema,
+    });
+    const result = await renderStore();
+    await act(async () => {
+      await result.current.connect("c1");
+    });
+    stored.push({ ...input, id: "c2" });
+
+    await act(() => emit("workspace-changed"));
+
+    await waitFor(() => {
+      expect(result.current.layout.shop).toEqual(["c1", "c2"]);
+    });
+    expect(result.current.connections.get("c1")?.status).toBe("connected");
+    expect(result.current.connections.get("c2")?.status).toBe("disconnected");
+  });
+
+  it("adds the connection of a new database below its server and opens it", async () => {
+    const stored = [
+      { ...input, id: "c1" },
+      { ...input, id: "c2" },
+    ];
+    const addConnection = vi.fn(() => {
+      stored.splice(1, 0, { ...input, id: "c3" });
+      return "c3";
+    });
+    mockStore({
+      list_connections: () => stored,
+      add_database_connection: addConnection,
+      open_connection: () => ({ status: "connected" }),
+      load_schema: () => ordersSchema,
+    });
+    const result = await renderStore();
+    let shownBy = "";
+
+    await act(async () => {
+      shownBy = await result.current.addDatabase("c1", "analytics");
+    });
+
+    expect(addConnection).toHaveBeenCalledWith({ id: "c1", database: "analytics" });
+    expect(shownBy).toBe("c3");
+    expect(result.current.layout.shop).toEqual(["c1", "c3", "c2"]);
+    expect(result.current.restoredIds).toEqual(["c3"]);
+    await waitFor(() => {
+      expect(result.current.connections.get("c3")?.status).toBe("connected");
+    });
+  });
+
+  it("reloads a connection that shows the new database itself", async () => {
+    const loadSchema = vi.fn(() => ordersSchema);
+    mockStore({ add_database_connection: () => null, load_schema: loadSchema });
+    const result = await renderStore();
+
+    await act(async () => {
+      await result.current.addDatabase("c1", "analytics");
+    });
+
+    expect(loadSchema).toHaveBeenCalledWith({ id: "c1" });
+    expect(result.current.layout.shop).toEqual(["c1"]);
   });
 
   it("moves a connection to the end of another project", async () => {

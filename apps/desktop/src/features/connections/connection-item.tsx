@@ -13,6 +13,7 @@ import { ConnectionState } from "@/features/connections/connection-state.tsx";
 import { ConnectionMenuItems } from "@/features/connections/connection-menu-items.tsx";
 import { filterSchema } from "@/features/connections/filter-connections.ts";
 import { SchemaNodeMenu } from "@/features/connections/schema-node-menu.tsx";
+import { useEngines } from "@/features/engines/use-engines.ts";
 import {
   type Connection,
   connectionName,
@@ -40,6 +41,7 @@ export type ConnectionItemProps = {
   onNewQuery: (node?: SchemaNode) => void;
   onViewDiagram: () => void;
   onViewStructure: (node?: SchemaNode) => void;
+  onCreateDatabase: () => void;
   onEdit: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
@@ -71,6 +73,7 @@ export function ConnectionItem({
   onNewQuery,
   onViewDiagram,
   onViewStructure,
+  onCreateDatabase,
   onEdit,
   onDuplicate,
   onDelete,
@@ -83,6 +86,7 @@ export function ConnectionItem({
     accept: "connection",
     disabled: !sortable,
   });
+  const engine = useEngines().find((entry) => entry.id === connection.engine);
   const name = connectionName(connection);
   const { status } = connection;
   const found = filterSchema(connection.schema, filter);
@@ -99,6 +103,7 @@ export function ConnectionItem({
     onViewStructure: () => {
       onViewStructure();
     },
+    onCreateDatabase: engine?.createsDatabases ? onCreateDatabase : undefined,
     onConnect,
     onDisconnect,
     onRefresh,

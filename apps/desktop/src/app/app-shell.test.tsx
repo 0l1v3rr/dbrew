@@ -101,4 +101,60 @@ describe("AppShell", () => {
 
     expect(screen.getByLabelText("Host")).toHaveValue("db2.internal");
   });
+
+  it("creates a database and opens the connection that comes with it", async () => {
+    const stored = [{ ...connection, id: "c1" }];
+    const runQuery = vi.fn(() => ({ columns: [], rows: [], rowsAffected: 0 }));
+    const openConnection = vi.fn(() => ({ status: "connected" }));
+    mockCommands({
+      list_projects: () => [],
+      list_connections: () => stored,
+      connections_to_reconnect: () => ["c1"],
+      open_connection: openConnection,
+      load_schema: () => [],
+      list_mcp_approvals: () => [],
+      list_mcp_connection_drafts: () => [],
+      list_mcp_diagrams: () => [],
+      load_database_options: () => ({
+        encodings: [],
+        defaultEncoding: "UTF8",
+        defaultCollation: "C",
+        showsEveryDatabase: false,
+      }),
+      structure_change_sql: () => 'CREATE DATABASE "analytics";',
+      run_query: runQuery,
+      add_database_connection: () => {
+        stored.push({ ...connection, id: "c2", name: "analytics" });
+        return "c2";
+      },
+    });
+    render(
+      <TooltipProvider>
+        <Toaster>
+          <AppShell />
+        </Toaster>
+      </TooltipProvider>,
+    );
+    await waitFor(() => {
+      expect(openConnection).toHaveBeenCalled();
+    });
+
+    fireEvent.contextMenu(await screen.findByRole("button", { name: /Shop/, expanded: true }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Create Database" }));
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "analytics" } });
+    await screen.findByText(/CREATE DATABASE/);
+    fireEvent.click(screen.getByRole("button", { name: "Create Database" }));
+
+    expect(await screen.findByText("Created analytics")).toBeInTheDocument();
+    expect(runQuery).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "c1", sql: 'CREATE DATABASE "analytics";' }),
+    );
+    await waitFor(() => {
+      expect(openConnection).toHaveBeenLastCalledWith({
+        id: "c2",
+        secrets: null,
+        trustedHostKey: null,
+      });
+    });
+  });
 });

@@ -5,12 +5,18 @@ import { useSavedTabs } from "@/app/use-saved-tabs.ts";
 import { closeTabs } from "@/components/workspace-tabs/tab-actions.ts";
 import { PanelHandle } from "@/components/panel-handle.tsx";
 import { ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable.tsx";
+import { toast } from "@/components/ui/toast.tsx";
 import { ConnectionSecretsDialog } from "@/features/connections/connection-secrets-dialog.tsx";
 import { ConnectionSidebar } from "@/features/connections/connection-sidebar.tsx";
 import { HostKeyDialog } from "@/features/connections/host-key-dialog.tsx";
-import { type ConnectionDialogRequest, connectionName } from "@/features/connections/types.ts";
+import {
+  type Connection,
+  type ConnectionDialogRequest,
+  connectionName,
+} from "@/features/connections/types.ts";
 import { useConnectionStore } from "@/features/connections/use-connection-store.ts";
 import { useEngines } from "@/features/engines/use-engines.ts";
+import { runQuery } from "@/features/query/api.ts";
 import { defaultQuery, newQueryTab } from "@/features/query/query-tabs.ts";
 import { ConnectionDialog } from "@/features/connection-dialog/connection-dialog.tsx";
 import { getPreferences } from "@/features/settings/preferences-store.ts";
@@ -20,10 +26,13 @@ import { useMcpApprovals } from "@/features/mcp/use-mcp-approvals.ts";
 import { useMcpConnectionDrafts } from "@/features/mcp/use-mcp-connection-drafts.ts";
 import { useMcpDiagrams } from "@/features/mcp/use-mcp-diagrams.ts";
 import { SettingsDialog } from "@/features/settings/settings-dialog.tsx";
+import { CreateDatabaseForm } from "@/features/structure/create-database-form.tsx";
+import { describeForm } from "@/features/structure/structure-form-model.ts";
 import { locationOf, type StructureTarget } from "@/features/structure/structure-model.ts";
 import { useUpdateCheck } from "@/features/updates/use-update-check.ts";
 import type { SettingsPageId } from "@/features/settings/settings-items.tsx";
 import { useHotkey } from "@/hooks/use-hotkey.ts";
+import { errorMessage } from "@/lib/error-message.ts";
 
 export function AppShell(): React.JSX.Element {
   const store = useConnectionStore();
@@ -32,6 +41,7 @@ export function AppShell(): React.JSX.Element {
   const engines = useEngines();
   useUpdateCheck();
   const [connectionDialog, setConnectionDialog] = useState<ConnectionDialogRequest | null>(null);
+  const [creatingDatabaseOn, setCreatingDatabaseOn] = useState<Connection | null>(null);
   const sidebar = usePanelRef();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [settingsPage, setSettingsPage] = useState<SettingsPageId | null>(null);
@@ -144,6 +154,18 @@ export function AppShell(): React.JSX.Element {
     setActiveConnectionId(structureConnectionId);
   }
 
+  function showDatabase(serverConnectionId: string, database: string): void {
+    store
+      .addDatabase(serverConnectionId, database)
+      .then(setActiveConnectionId, (error: unknown) => {
+        toast.add({
+          title: `Created ${database}, but could not add a connection to it`,
+          description: errorMessage(error),
+          type: "error",
+        });
+      });
+  }
+
   function toggleSidebar(): void {
     if (sidebar.current?.isCollapsed()) {
       sidebar.current.expand();
@@ -189,6 +211,7 @@ export function AppShell(): React.JSX.Element {
             onViewStructure={(next, node) => {
               openStructure(next.id, connectionName(next), node && locationOf(next.schema, node));
             }}
+            onCreateDatabase={setCreatingDatabaseOn}
             onNewQuery={(next, node) => {
               openQuery(next.id, node?.id ?? null);
             }}
@@ -276,6 +299,21 @@ export function AppShell(): React.JSX.Element {
           setConnectionDialog(null);
         }}
       />
+      {creatingDatabaseOn && (
+        <CreateDatabaseForm
+          connection={creatingDatabaseOn}
+          onRun={async (change, sql) => {
+            await runQuery(creatingDatabaseOn.id, crypto.randomUUID(), sql);
+            toast.add({ title: describeForm(change), type: "success" });
+            if (change.kind === "createDatabase") {
+              showDatabase(creatingDatabaseOn.id, change.name);
+            }
+          }}
+          onClose={() => {
+            setCreatingDatabaseOn(null);
+          }}
+        />
+      )}
       <ConnectionSecretsDialog
         fields={secretRequest?.fields ?? null}
         title={asking ? `Connect to ${connectionName(asking)}` : "Connect"}

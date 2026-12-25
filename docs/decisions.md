@@ -634,6 +634,27 @@ functions, triggers and enum values.
 - **Read only.** Changing code belongs in a query tab.
 - **Enum values** are `ColumnStructure.values`, from `pg_enum` or the type MySQL writes out.
 
+**D-054: Create Database creates, and the app adds the connection (extends D-031, D-048, D-051).**
+Set on 2026-12-25, after Oliver asked for it with encoding, collation and an MCP tool.
+
+- **It only creates.** The action, the dialog and the tool say "create a new, empty database" and
+  point to New Connection for one that exists. There is no `IF NOT EXISTS`: a name that is taken
+  fails with the database's message.
+- **On the connection's menu,** not in the Structure tab: it is about the server. Any open
+  connection to the server will do. Engines say `creates_databases` in their spec.
+- **A connection comes with it,** because a PostgreSQL connection sees one database. It is a copy
+  of the one it was created from, right below it: same login, SSH, project, environment, AI
+  access, and the saved secrets, copied inside Rust and never sent to the UI. A MySQL or MariaDB
+  connection without a database lists the new one itself (`shows_every_database`).
+- **Encoding and collation** come from the server's catalog; left alone, nothing is written and the
+  server decides. PostgreSQL copies `template0` as soon as one is picked, because `template1` takes
+  no other, so extensions added to `template1` are then missing. The collation sets `LC_COLLATE`
+  and `LC_CTYPE` of the libc provider; ICU locales are not offered.
+- **MCP.** `create_database` needs write access and, on production, approval of the SQL. It adds
+  the connection without the form of D-048: the host, login and AI access are ones the user
+  already gave, so there is nothing to check or type.
+- **Left out:** SQLite (a file, see [ideas.md](ideas.md)), owner and template, drop and rename.
+
 ## Proposed
 
 **D-P06: Frontend state.** TanStack Query for anything loaded through IPC, Zustand only if shared

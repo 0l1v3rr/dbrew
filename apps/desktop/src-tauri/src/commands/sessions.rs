@@ -1,7 +1,7 @@
 use dbrew_core::{
-    ConnectionConfig, ConnectionInput, ConnectionSecrets, ConnectionTest, Field, ForeignKey,
-    QueryResult, RowChange, SchemaNode, SchemaObjects, SchemaStructure, StructureChange,
-    TableDetails, TablePage, TableQuery, TableStructure,
+    ConnectionConfig, ConnectionInput, ConnectionSecrets, ConnectionTest, DatabaseOptions, Field,
+    ForeignKey, QueryResult, RowChange, SchemaNode, SchemaObjects, SchemaStructure,
+    StructureChange, TableDetails, TablePage, TableQuery, TableStructure,
 };
 use dbrew_drivers::{DriverError, Sessions};
 use dbrew_store::Store;
@@ -207,6 +207,31 @@ pub async fn load_table_structure(
     table: String,
 ) -> Result<TableStructure, CommandError> {
     Ok(sessions.table_structure(&id, &table).await?)
+}
+
+#[tauri::command]
+pub async fn load_database_options(
+    sessions: State<'_, Sessions>,
+    id: String,
+) -> Result<DatabaseOptions, CommandError> {
+    Ok(sessions.database_options(&id).await?)
+}
+
+/// Adds a connection to a database that was just created on the server of this one and gives back
+/// its id, or nothing when this connection shows the new database itself.
+#[tauri::command]
+pub async fn add_database_connection(
+    store: State<'_, Store>,
+    sessions: State<'_, Sessions>,
+    id: String,
+    database: String,
+) -> Result<Option<String>, CommandError> {
+    if sessions.database_options(&id).await?.shows_every_database {
+        return Ok(None);
+    }
+    Ok(Some(
+        store.add_database_connection(&id, &database).await?.id,
+    ))
 }
 
 /// The SQL of a change to the structure, for the user to read. `run_query` runs it.

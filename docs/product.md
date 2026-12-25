@@ -44,6 +44,11 @@ use AI coding tools such as Claude Code.
 - Connections and projects are reordered and moved between projects with drag and drop (D-026).
 - Duplicate (right-click a connection) adds a closed copy right below it, named `<name> copy` (or
   `copy 2`, `copy 3`), with every setting but no saved password or passphrase.
+- Create Database (right-click an open connection, D-054) creates a new, empty database on its
+  server: name, encoding, collation, with the SQL on screen. It never connects to one that exists.
+  The new database gets a connection right below, with the same settings and saved passwords, which
+  opens at once; a MySQL or MariaDB connection without a database lists it itself. Not for SQLite
+  (a database is a file) and Redis (its databases are fixed).
 - A connection shows its name (default: the database name), engine logo, environment badge and
   host. Opening it shows its schema tree right in the sidebar.
 - Production connections get a red accent everywhere.
@@ -158,6 +163,8 @@ use AI coding tools such as Claude Code.
 - Tools: list the connections, describe a schema (columns, types, primary and foreign keys), run
   a read-only query, run a change. So "take product 1234 from Shop Production and create it in my
   local database" is one prompt: a query on one connection, an insert on the other.
+- Create a database (D-054): `create_database` creates a new one on the server of a connection and
+  gives back the connection to it. Needs read and write access.
 - The ER diagram as an image (D-049): "show me the diagram of the shop database". All tables or
   some, every column or only the keys, drawn like the diagram tab. The AI gets the image and the
   path of a full-size PNG for the user.

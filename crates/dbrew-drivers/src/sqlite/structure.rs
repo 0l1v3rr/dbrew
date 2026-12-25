@@ -260,10 +260,23 @@ pub(super) async fn table(pool: &SqlitePool, id: &str) -> Result<TableStructure,
     })
 }
 
+pub(super) const NO_SERVER: DriverError = DriverError::InvalidChange(
+    "a SQLite database is a file, so there is no server to create one on",
+);
+
 #[async_trait]
 impl Structures for Sqlite {
     fn ddl(&self) -> &'static Ddl {
         &DDL
+    }
+
+    async fn create_database(
+        &self,
+        _name: &str,
+        _encoding: Option<&str>,
+        _collation: Option<&str>,
+    ) -> Result<String, DriverError> {
+        Err(NO_SERVER)
     }
 
     async fn schema_ident(&self, id: &str) -> Result<String, DriverError> {

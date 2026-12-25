@@ -27,6 +27,7 @@ const warehouse: EngineInfo = {
     { id: "token", label: "Token", fields: [] },
     { id: "sso", label: "Browser", fields: [] },
   ],
+  createsDatabases: false,
   comingSoon: false,
 };
 

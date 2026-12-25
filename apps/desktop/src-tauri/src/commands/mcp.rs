@@ -17,9 +17,9 @@ const LOG_ROWS: u32 = 200;
 #[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
 pub struct McpApprovalsChanged;
 
-/// An AI client created or changed a project: the UI loads them again.
+/// An AI client changed a project or added a connection: the UI loads them again.
 #[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
-pub struct ProjectsChanged;
+pub struct WorkspaceChanged;
 
 #[tauri::command]
 pub async fn get_mcp_status(mcp: State<'_, McpService>) -> Result<McpStatus, CommandError> {

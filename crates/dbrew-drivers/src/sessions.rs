@@ -2,8 +2,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use dbrew_core::{
-    Connection, ConnectionSecrets, ForeignKey, QueryResult, RowChange, SchemaNode, SchemaObjects,
-    SchemaStructure, StructureChange, TableDetails, TablePage, TableQuery, TableStructure,
+    Connection, ConnectionSecrets, DatabaseOptions, ForeignKey, QueryResult, RowChange, SchemaNode,
+    SchemaObjects, SchemaStructure, StructureChange, TableDetails, TablePage, TableQuery,
+    TableStructure,
 };
 use tokio::sync::RwLock;
 
@@ -76,6 +77,10 @@ impl Sessions {
         table: &str,
     ) -> Result<TableStructure, DriverError> {
         self.driver(id).await?.table_structure(table).await
+    }
+
+    pub async fn database_options(&self, id: &str) -> Result<DatabaseOptions, DriverError> {
+        self.driver(id).await?.database_options().await
     }
 
     pub async fn structure_sql(

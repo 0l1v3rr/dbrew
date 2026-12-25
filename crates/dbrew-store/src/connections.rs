@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use dbrew_core::{
     AiAccess, Connection, ConnectionConfig, ConnectionGroup, ConnectionInput, ConnectionSecrets,
-    Environment,
+    Environment, FieldValue,
 };
 use sqlx::Sqlite;
 use sqlx::query::Query;
@@ -10,6 +10,9 @@ use sqlx::sqlite::SqliteArguments;
 
 use crate::secrets::connection_secret_key;
 use crate::{Store, StoreError};
+
+/// The key of the field that holds the database (D-030).
+const DATABASE: &str = "database";
 
 type SqliteQuery<'q> = Query<'q, Sqlite, SqliteArguments>;
 
@@ -264,6 +267,58 @@ impl Store {
         Ok(stored_connection(id, connection))
     }
 
+    /// Adds a connection to another database on the server of this one, right below it: the same
+    /// settings and saved secrets, named by the database.
+    pub async fn add_database_connection(
+        &self,
+        id: &str,
+        database: &str,
+    ) -> Result<Connection, StoreError> {
+        let original = self.connection(id).await?;
+        let secrets = self
+            .connection_secrets(Some(id), &original.config, ConnectionSecrets::default())
+            .await?;
+        let mut config = original.config;
+        config
+            .values
+            .insert(DATABASE.to_owned(), FieldValue::Text(database.to_owned()));
+        config
+            .saved_secrets
+            .retain(|name| secrets.get(name).is_some());
+        let added = self
+            .create_connection(
+                &ConnectionInput {
+                    project_id: original.project_id,
+                    name: None,
+                    engine: original.engine,
+                    environment: original.environment,
+                    ai_access: original.ai_access,
+                    config,
+                },
+                &secrets,
+            )
+            .await?;
+
+        let mut order: Vec<String> = self
+            .list_connections()
+            .await?
+            .into_iter()
+            .filter(|entry| entry.project_id == added.project_id && entry.id != added.id)
+            .map(|entry| entry.id)
+            .collect();
+        let below = order
+            .iter()
+            .position(|entry| entry == id)
+            .map_or(order.len(), |position| position + 1);
+        order.insert(below, added.id.clone());
+        self.arrange_connections(&[ConnectionGroup {
+            project_id: added.project_id.clone(),
+            connection_ids: order,
+        }])
+        .await?;
+        Ok(added)
+    }
+
     /// A secret left empty keeps the saved one; one no longer saved is removed.
     pub async fn update_connection(
         &self,
@@ -354,8 +409,8 @@ mod tests {
 
     use dbrew_core::{
         ConnectionConfig, ConnectionGroup, ConnectionInput, ConnectionSecrets, Endpoint, Engine,
-        Environment, FileEndpoint, SSH_PASSPHRASE, SSH_PASSWORD, ServerEndpoint, SshAuth,
-        SshTunnel,
+        Environment, FieldValue, FileEndpoint, SSH_PASSPHRASE, SSH_PASSWORD, ServerEndpoint,
+        SshAuth, SshTunnel,
     };
 
     use crate::secrets::connection_secret_key;
@@ -406,6 +461,56 @@ mod tests {
 
         assert_eq!(created.name.as_deref(), Some("Shop Dev"));
         assert_eq!(store.list_connections().await.unwrap(), [created]);
+    }
+
+    #[tokio::test]
+    async fn adds_a_connection_to_another_database_right_below_with_its_secrets() {
+        let (store, secrets_store) = test_store().await;
+        let shop = store.create_project("Shop").await.unwrap();
+        let mut input = through_ssh(ssh_key(), &["password", SSH_PASSPHRASE]);
+        input.project_id = Some(shop.id);
+        input.name = Some("Shop Prod".to_owned());
+        input.environment = Some(Environment::Production);
+        let original = store.create_connection(&input, &secrets()).await.unwrap();
+        let last = store.create_connection(&input, &secrets()).await.unwrap();
+
+        let added = store
+            .add_database_connection(&original.id, "analytics")
+            .await
+            .unwrap();
+
+        let mut expected = original.clone();
+        expected.id = added.id.clone();
+        expected.name = None;
+        expected.config.values.insert(
+            "database".to_owned(),
+            FieldValue::Text("analytics".to_owned()),
+        );
+        assert_eq!(added, expected);
+        assert_eq!(
+            store.list_connections().await.unwrap(),
+            [original, expected, last]
+        );
+        for (name, secret) in [("password", "db-secret"), (SSH_PASSPHRASE, "key-secret")] {
+            let key = connection_secret_key(&added.id, name);
+            assert_eq!(secrets_store.get(&key).as_deref(), Some(secret));
+        }
+    }
+
+    #[tokio::test]
+    async fn does_not_claim_a_secret_the_keychain_lost() {
+        let (store, _) = test_store().await;
+        let original = store
+            .create_connection(&new_connection(None), &ConnectionSecrets::default())
+            .await
+            .unwrap();
+
+        let added = store
+            .add_database_connection(&original.id, "analytics")
+            .await
+            .unwrap();
+
+        assert!(added.config.saved_secrets.is_empty());
     }
 
     #[tokio::test]

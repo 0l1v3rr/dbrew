@@ -3,8 +3,8 @@
 
 use async_trait::async_trait;
 use dbrew_core::{
-    ColumnInput, ColumnStructure, ForeignKeyInput, ForeignKeyStructure, IndexKind, IndexStructure,
-    ReferentialAction, StructureChange, StructureSupport,
+    ColumnInput, ColumnStructure, DatabaseEncoding, ForeignKeyInput, ForeignKeyStructure,
+    IndexKind, IndexStructure, ReferentialAction, StructureChange, StructureSupport,
 };
 
 use super::{Dialect, check_filter, quote};
@@ -72,6 +72,13 @@ pub(crate) const UNSUPPORTED: DriverError =
 #[async_trait]
 pub(crate) trait Structures: Sync {
     fn ddl(&self) -> &'static Ddl;
+    /// `name` is quoted, the encoding and the collation are not.
+    async fn create_database(
+        &self,
+        name: &str,
+        encoding: Option<&str>,
+        collation: Option<&str>,
+    ) -> Result<String, DriverError>;
     /// The quoted name of the schema with this node id.
     async fn schema_ident(&self, id: &str) -> Result<String, DriverError>;
     async fn target(&self, id: &str) -> Result<Target, DriverError>;
@@ -91,6 +98,21 @@ pub(crate) trait Structures: Sync {
         name: &str,
         cascade: bool,
     ) -> Result<String, DriverError>;
+}
+
+/// The encodings with their collations, from rows that are sorted by encoding.
+pub(crate) fn encodings(rows: impl IntoIterator<Item = (String, String)>) -> Vec<DatabaseEncoding> {
+    let mut encodings: Vec<DatabaseEncoding> = Vec::new();
+    for (name, collation) in rows {
+        match encodings.last_mut() {
+            Some(last) if last.name == name => last.collations.push(collation),
+            _ => encodings.push(DatabaseEncoding {
+                name,
+                collations: vec![collation],
+            }),
+        }
+    }
+    encodings
 }
 
 /// Counts the rows of a table or view that meet the filter, which can take as long as reading all
@@ -121,6 +143,15 @@ pub(crate) async fn change_sql(
 ) -> Result<String, DriverError> {
     let ddl = engine.ddl();
     match change {
+        StructureChange::CreateDatabase {
+            name,
+            encoding,
+            collation,
+        } => {
+            engine
+                .create_database(&ddl.name(name)?, encoding.as_deref(), collation.as_deref())
+                .await
+        }
         StructureChange::CreateTable {
             schema,
             name,

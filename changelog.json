@@ -2,6 +2,14 @@
   "unreleased": [
     {
       "type": "added",
+      "text": "Create a new database: right-click an open PostgreSQL, MySQL or MariaDB connection and pick Create Database. Give it a name and, if you like, an encoding and a collation; the SQL is shown before it runs. DBrew then adds a connection to the new database right below, with the same login, passwords and settings, and opens it. A MySQL or MariaDB connection that lists every database shows the new one itself."
+    },
+    {
+      "type": "added",
+      "text": "AI clients can create a database through the MCP server with create_database, also with an encoding and a collation. It needs Read and Write access to a connection on that server, and on production you approve the SQL first."
+    },
+    {
+      "type": "added",
       "text": "Structure tab: right-click a connection, a schema or a table and pick Structure. It lists the tables and views of a schema with their rows, data and index sizes, comments and what the engine knows about them (owner, engine, collation), with search and sort. Click a table for its columns, indexes, foreign keys, checks, triggers and information, each in a section of its own."
     },
     {

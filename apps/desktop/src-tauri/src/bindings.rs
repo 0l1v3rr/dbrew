@@ -32,6 +32,8 @@ pub fn builder() -> Builder<tauri::Wry> {
             commands::sessions::load_schema_structure,
             commands::sessions::load_schema_objects,
             commands::sessions::load_table_structure,
+            commands::sessions::load_database_options,
+            commands::sessions::add_database_connection,
             commands::sessions::structure_change_sql,
             commands::sessions::load_table,
             commands::sessions::count_rows,
@@ -64,7 +66,7 @@ pub fn builder() -> Builder<tauri::Wry> {
         ])
         .events(collect_events![
             commands::mcp::McpApprovalsChanged,
-            commands::mcp::ProjectsChanged,
+            commands::mcp::WorkspaceChanged,
         ])
 }
 

@@ -20,6 +20,8 @@ pub struct EngineSpec {
     pub endpoint: EndpointSpec,
     pub fields: &'static [Field],
     pub auth_methods: &'static [AuthMethod],
+    /// The user can create a database on the server of a connection.
+    pub creates_databases: bool,
     pub coming_soon: bool,
 }
 
@@ -122,6 +124,7 @@ const POSTGRES: EngineSpec = EngineSpec {
         label: "Password",
         fields: &[text("user", "User", "postgres"), PASSWORD],
     }],
+    creates_databases: true,
     coming_soon: false,
 };
 
@@ -134,6 +137,7 @@ const MYSQL: EngineSpec = EngineSpec {
         label: "Password",
         fields: &[text("user", "User", "root"), PASSWORD],
     }],
+    creates_databases: true,
     coming_soon: false,
 };
 
@@ -147,6 +151,7 @@ const SQLITE: EngineSpec = EngineSpec {
     endpoint: EndpointSpec::File,
     fields: &[],
     auth_methods: &[],
+    creates_databases: false,
     coming_soon: false,
 };
 
@@ -171,6 +176,7 @@ const REDIS: EngineSpec = EngineSpec {
             PASSWORD,
         ],
     }],
+    creates_databases: false,
     coming_soon: true,
 };
 
@@ -364,6 +370,7 @@ mod tests {
                         }
                     ]
                 }],
+                "createsDatabases": false,
                 "comingSoon": true
             })
         );

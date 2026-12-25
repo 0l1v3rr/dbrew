@@ -25,6 +25,7 @@ export type ConnectionSidebarProps = {
   onNewQuery: (connection: Connection, node?: SchemaNode) => void;
   onViewDiagram: (connection: Connection) => void;
   onViewStructure: (connection: Connection, node?: SchemaNode) => void;
+  onCreateDatabase: (connection: Connection) => void;
   onOpenSettings: () => void;
   onOpenProjectSettings: (projectId: string) => void;
   onNewConnection: (request: NewConnectionRequest) => void;
@@ -40,6 +41,7 @@ export function ConnectionSidebar({
   onNewQuery,
   onViewDiagram,
   onViewStructure,
+  onCreateDatabase,
   onOpenSettings,
   onOpenProjectSettings,
   onNewConnection,
@@ -109,6 +111,7 @@ export function ConnectionSidebar({
             onNewQuery={onNewQuery}
             onViewDiagram={onViewDiagram}
             onViewStructure={onViewStructure}
+            onCreateDatabase={onCreateDatabase}
             onOpenProjectSettings={onOpenProjectSettings}
             onNewConnection={onNewConnection}
             onEditConnection={onEditConnection}

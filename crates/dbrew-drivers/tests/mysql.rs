@@ -1720,3 +1720,68 @@ async fn lists_the_values_of_an_enum_column() {
         )]
     );
 }
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn creates_a_database_with_an_encoding_and_a_collation() {
+    let driver = DB.driver(&DB.config("root", "")).await;
+    let options = driver.database_options().await.unwrap();
+    driver
+        .run_query("setup", "DROP DATABASE IF EXISTS `Create New`")
+        .await
+        .unwrap();
+
+    change(
+        &driver,
+        StructureChange::CreateDatabase {
+            name: "Create New".to_owned(),
+            encoding: Some("latin1".to_owned()),
+            collation: Some("latin1_bin".to_owned()),
+        },
+    )
+    .await;
+
+    let created = driver
+        .run_query(
+            "read",
+            "SELECT DEFAULT_CHARACTER_SET_NAME, DEFAULT_COLLATION_NAME \
+             FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = 'Create New'",
+        )
+        .await
+        .unwrap();
+    let schema = driver.schema().await.unwrap();
+    driver
+        .run_query("cleanup", "DROP DATABASE `Create New`")
+        .await
+        .unwrap();
+    driver.close().await;
+
+    assert_eq!(
+        created.rows,
+        [[Some("latin1".to_owned()), Some("latin1_bin".to_owned())]]
+    );
+    assert!(labels(&schema).contains(&"Create New"));
+    assert_eq!(
+        (
+            options.default_encoding.as_str(),
+            options.shows_every_database
+        ),
+        ("utf8mb4", true)
+    );
+    let latin1 = options
+        .encodings
+        .iter()
+        .find(|entry| entry.name == "latin1");
+    assert!(latin1.is_some_and(|entry| entry.collations.contains(&"latin1_bin".to_owned())));
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn a_connection_to_one_database_does_not_show_a_new_one() {
+    let driver = DB.driver(&DB.shop()).await;
+
+    let options = driver.database_options().await.unwrap();
+
+    driver.close().await;
+    assert!(!options.shows_every_database);
+}

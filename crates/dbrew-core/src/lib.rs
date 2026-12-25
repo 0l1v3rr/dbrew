@@ -34,10 +34,11 @@ pub use settings::{
     DiagramPoint, Preferences, SavedTab, SavedTabs, SchemaSection, Theme, UnknownTheme,
 };
 pub use structure::{
-    CheckStructure, ColumnInput, ColumnStructure, ColumnUse, EnumType, ForeignKeyInput,
-    ForeignKeyStructure, IndexInput, IndexKind, IndexStructure, Property, ReferentialAction,
-    RelationKind, RelationSummary, Routine, RoutineKind, SchemaObjects, SchemaStructure,
-    StructureChange, StructureSupport, TableStructure, Trigger, TriggerFunction,
+    CheckStructure, ColumnInput, ColumnStructure, ColumnUse, DatabaseEncoding, DatabaseOptions,
+    EnumType, ForeignKeyInput, ForeignKeyStructure, IndexInput, IndexKind, IndexStructure,
+    Property, ReferentialAction, RelationKind, RelationSummary, Routine, RoutineKind,
+    SchemaObjects, SchemaStructure, StructureChange, StructureSupport, TableStructure, Trigger,
+    TriggerFunction,
 };
 pub use table::{
     ReadOnlyReason, RowChange, TableColumn, TablePage, TableQuery, TableRow, TableSort,

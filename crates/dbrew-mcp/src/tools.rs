@@ -8,7 +8,7 @@ use async_trait::async_trait;
 use dbrew_core::{
     AiAccess, Connection, ConnectionConfig, ConnectionInput, ConnectionSecrets, Endpoint, Engine,
     Environment, FaviconError, ForeignKey, IconFileError, InvalidConnection, McpCall, McpDrawing,
-    McpFieldChange, Project, QueryResult, SchemaNode, TableDetails,
+    McpFieldChange, Project, QueryResult, SchemaNode, StructureChange, TableDetails,
 };
 use dbrew_drivers::{Driver, DriverError, Sessions};
 use dbrew_store::{Store, StoreError};
@@ -21,6 +21,7 @@ use crate::schema_text::schema_text;
 
 /// A statement of an AI client that runs longer than this is stopped.
 pub const QUERY_TIMEOUT: Duration = Duration::from_secs(60);
+const CREATE_DATABASE: &str = "create_database";
 const STOP_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Debug, thiserror::Error)]
@@ -67,6 +68,10 @@ pub enum McpError {
         "the user has not saved the connection yet, and the form may still be open in DBrew: ask them, and check list_connections before you try again"
     )]
     NotSavedYet,
+    #[error(
+        "the database {name} was created, but its connection could not be added to DBrew: {source}"
+    )]
+    NoDatabaseConnection { name: String, source: StoreError },
     #[error("no table is named {0:?}: call describe_schema for the names")]
     UnknownTable(String),
     #[error("the database has no tables to draw")]
@@ -144,7 +149,7 @@ pub trait AppUi: Send + Sync {
     /// Opens the connection form with the draft and waits for what the user does with it.
     async fn save_connection(&self, request: DraftRequest) -> DraftAnswer;
     async fn draw_diagram(&self, request: DiagramRequest) -> Result<McpDrawing, McpError>;
-    fn projects_changed(&self);
+    fn workspace_changed(&self);
 }
 
 struct Opened {
@@ -168,6 +173,10 @@ enum Request {
     Execute {
         sql: String,
     },
+    CreateDatabase {
+        name: String,
+        sql: String,
+    },
 }
 
 impl Request {
@@ -177,6 +186,7 @@ impl Request {
             Request::Diagram { .. } => "get_diagram",
             Request::Query { .. } => "query",
             Request::Execute { .. } => "execute",
+            Request::CreateDatabase { .. } => CREATE_DATABASE,
         }
     }
 
@@ -184,7 +194,7 @@ impl Request {
         match self {
             Request::Describe { .. } | Request::Diagram { .. } => AiAccess::Schema,
             Request::Query { .. } => AiAccess::Read,
-            Request::Execute { .. } => AiAccess::Write,
+            Request::Execute { .. } | Request::CreateDatabase { .. } => AiAccess::Write,
         }
     }
 
@@ -193,7 +203,9 @@ impl Request {
             Request::Describe { tables } | Request::Diagram { tables, .. } => {
                 tables.as_ref().map(|tables| tables.join(", "))
             }
-            Request::Query { sql, .. } | Request::Execute { sql } => Some(sql.clone()),
+            Request::Query { sql, .. }
+            | Request::Execute { sql }
+            | Request::CreateDatabase { sql, .. } => Some(sql.clone()),
         }
     }
 }
@@ -353,6 +365,60 @@ impl Mcp {
             .map(|done| done.text)
     }
 
+    /// Creates a new database on the server of a connection, and a connection to it.
+    pub async fn create_database(
+        &self,
+        client: Option<&str>,
+        connection_id: &str,
+        name: &str,
+        encoding: Option<String>,
+        collation: Option<String>,
+    ) -> Result<String, McpError> {
+        let started = Instant::now();
+        let change = StructureChange::CreateDatabase {
+            name: name.to_owned(),
+            encoding,
+            collation,
+        };
+        // The user approves the SQL, and only the driver can write it.
+        let (connection, sql) = match self.connection(connection_id).await {
+            Ok(connection) => {
+                let sql = self.change_sql(&connection, &change).await;
+                (Some(connection), sql)
+            }
+            Err(error) => (None, Err(error)),
+        };
+        match sql {
+            Ok(sql) => {
+                let name = name.to_owned();
+                self.on_connection(client, connection_id, Request::CreateDatabase { name, sql })
+                    .await
+                    .map(|done| done.text)
+            }
+            Err(error) => {
+                self.record(
+                    client,
+                    CREATE_DATABASE,
+                    connection.as_ref(),
+                    Some(name.to_owned()),
+                    started,
+                    Err(error),
+                )
+                .await
+            }
+        }
+    }
+
+    async fn change_sql(
+        &self,
+        connection: &Connection,
+        change: &StructureChange,
+    ) -> Result<String, McpError> {
+        allow(connection, AiAccess::Write)?;
+        let driver = self.driver(connection).await?;
+        Ok(driver.structure_sql(change).await?)
+    }
+
     async fn connections(&self) -> Result<Done, McpError> {
         let projects = self.store.list_projects().await?;
         let connections = self.store.list_connections().await?;
@@ -438,7 +504,7 @@ impl Mcp {
         request: &Request,
     ) -> Result<(), McpError> {
         allow(connection, request.needs())?;
-        if let Request::Execute { sql } = request
+        if let Request::Execute { sql } | Request::CreateDatabase { sql, .. } = request
             && connection.environment == Some(Environment::Production)
         {
             let request = ApprovalRequest {
@@ -519,6 +585,34 @@ impl Mcp {
                 Ok(Done {
                     summary: format!("{} affected", count(affected, "row", "rows")),
                     text: result_text(&result, DEFAULT_ROWS, true).text,
+                    image: None,
+                })
+            }
+            Request::CreateDatabase { name, sql } => {
+                let shown = driver.database_options().await?.shows_every_database;
+                self.run(&driver, &sql, false).await?;
+                let connection = if shown {
+                    connection.clone()
+                } else {
+                    let added = self
+                        .store
+                        .add_database_connection(&connection.id, &name)
+                        .await
+                        .map_err(|source| McpError::NoDatabaseConnection {
+                            name: name.clone(),
+                            source,
+                        })?;
+                    self.ui.workspace_changed();
+                    added
+                };
+                let projects = self.store.list_projects().await?;
+                Ok(Done {
+                    summary: format!("created {name}"),
+                    text: json!({
+                        "created": name,
+                        "connection": connection_json(&connection, &projects),
+                    })
+                    .to_string(),
                     image: None,
                 })
             }
@@ -679,7 +773,7 @@ mod tests {
             Err(McpError::NotDrawn)
         }
 
-        fn projects_changed(&self) {}
+        fn workspace_changed(&self) {}
     }
 
     struct Setup {
@@ -804,6 +898,7 @@ mod tests {
             (AiAccess::Schema, "query"),
             (AiAccess::Schema, "execute"),
             (AiAccess::Read, "execute"),
+            (AiAccess::Read, "create_database"),
         ];
         for (access, tool) in cases {
             let setup = setup(true).await;
@@ -817,6 +912,12 @@ mod tests {
                     .await
                     .map(|diagram| diagram.text),
                 "query" => setup.mcp.query(None, &id, "SELECT 1", None).await,
+                "create_database" => {
+                    setup
+                        .mcp
+                        .create_database(None, &id, "analytics", None, None)
+                        .await
+                }
                 _ => setup.mcp.execute(None, &id, "DELETE FROM orders").await,
             };
 
@@ -836,6 +937,7 @@ mod tests {
             (AiAccess::Read, "query"),
             (AiAccess::Write, "query"),
             (AiAccess::Write, "execute"),
+            (AiAccess::Write, "create_database"),
         ];
         for (access, tool) in cases {
             let setup = setup(true).await;
@@ -849,6 +951,12 @@ mod tests {
                     .await
                     .map(|diagram| diagram.text),
                 "query" => setup.mcp.query(None, &id, "SELECT 1", None).await,
+                "create_database" => {
+                    setup
+                        .mcp
+                        .create_database(None, &id, "analytics", None, None)
+                        .await
+                }
                 _ => setup.mcp.execute(None, &id, "DELETE FROM orders").await,
             };
 

@@ -1,6 +1,7 @@
 import { isTauri } from "@tauri-apps/api/core";
 import {
   commands,
+  type DatabaseOptions,
   type SchemaObjects_Serialize,
   type SchemaStructure_Serialize,
   type StructureChange,
@@ -8,6 +9,7 @@ import {
 } from "@/bindings.gen.ts";
 import {
   demoChangeSql,
+  demoDatabaseOptions,
   demoSchemaObjects,
   demoSchemaStructure,
   demoTableStructure,
@@ -48,6 +50,11 @@ export async function loadTableStructure(
   return isTauri()
     ? commands.loadTableStructure(connectionId, tableId)
     : demoTableStructure(tableId);
+}
+
+/** The encodings and collations a new database on the server of a connection can have. */
+export async function loadDatabaseOptions(connectionId: string): Promise<DatabaseOptions> {
+  return isTauri() ? commands.loadDatabaseOptions(connectionId) : demoDatabaseOptions;
 }
 
 /** The SQL of a change, for the user to read before it runs. */

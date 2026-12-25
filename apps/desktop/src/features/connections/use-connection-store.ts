@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AiAccess } from "@/bindings.gen.ts";
 import { toast } from "@/components/ui/toast.tsx";
 import * as api from "@/features/connections/api.ts";
+import { addToLayout } from "@/features/connections/add-to-layout.ts";
 import { copyName } from "@/features/connections/copy-name.ts";
 import {
   type Connection,
@@ -31,6 +32,8 @@ export type ConnectionStore = {
     secrets: api.ConnectionSecrets,
   ) => Promise<Connection>;
   duplicateConnection: (id: string) => Promise<void>;
+  /** Shows a database that was just created: gives back the connection that has it. */
+  addDatabase: (id: string, database: string) => Promise<string>;
   updateConnection: (
     id: string,
     connection: api.ConnectionInput,
@@ -129,41 +132,58 @@ export function useConnectionStore(): ConnectionStore {
     };
   }, [open]);
 
+  /** Adds what is new in the store and keeps the state of what is already here. */
+  const reload = useCallback((): Promise<void> => {
+    // After the edits that are still being saved, or the list would bring back old values.
+    queue.current = queue.current
+      .then(api.loadWorkspace)
+      .then((next) => {
+        setProjects(next.projects);
+        setConnections(
+          (current) =>
+            new Map([...next.connections.map((entry) => [entry.id, entry] as const), ...current]),
+        );
+        setLayout((current) => addToLayout(current, next.layout));
+      })
+      .catch(() => undefined);
+    return queue.current;
+  }, []);
+
   useEffect(() => {
     let active = true;
     let stop: (() => void) | undefined;
 
-    function reload(): void {
-      // After the edits that are still being saved, or the list would bring back old values.
-      queue.current = queue.current
-        .then(api.loadProjects)
-        .then((next) => {
+    api
+      .onWorkspaceChanged(() => void reload())
+      .then(
+        (unlisten) => {
           if (active) {
-            setProjects(next);
-            setLayout((current) => ({
-              ...Object.fromEntries(next.map((project) => [project.id, []])),
-              ...current,
-            }));
+            stop = unlisten;
+          } else {
+            unlisten();
           }
-        })
-        .catch(() => undefined);
-    }
-
-    api.onProjectsChanged(reload).then(
-      (unlisten) => {
-        if (active) {
-          stop = unlisten;
-        } else {
-          unlisten();
-        }
-      },
-      () => undefined,
-    );
+        },
+        () => undefined,
+      );
     return () => {
       active = false;
       stop?.();
     };
-  }, []);
+  }, [reload]);
+
+  async function refresh(id: string): Promise<void> {
+    patch(id, { status: "connecting" });
+    try {
+      patch(id, { status: "connected", schema: await api.loadSchema(id) });
+    } catch (error) {
+      patch(id, { status: "connected" });
+      toast.add({
+        title: "Could not refresh the connection",
+        description: errorMessage(error),
+        type: "error",
+      });
+    }
+  }
 
   function persist(task: () => Promise<void>, failure: string): void {
     queue.current = queue.current.then(task).catch((error: unknown) => {
@@ -274,6 +294,22 @@ export function useConnectionStore(): ConnectionStore {
       setLayout(next);
       saveLayout(next);
     },
+    addDatabase: async (id, database) => {
+      const adding = queue.current.then(() => api.addDatabaseConnection(id, database));
+      queue.current = adding.then(
+        () => undefined,
+        () => undefined,
+      );
+      const added = await adding;
+      if (added === null) {
+        await refresh(id);
+        return id;
+      }
+      await reload();
+      setRestoredIds([added]);
+      void open(added, { ask: true });
+      return added;
+    },
     updateConnection: async (id, input, secrets) => {
       const saved = queue.current.then(() => api.updateConnection(id, input, secrets));
       queue.current = saved.then(
@@ -332,19 +368,7 @@ export function useConnectionStore(): ConnectionStore {
       patch(id, { status: "disconnected", error: undefined, schema: [] });
       persist(() => api.closeConnection(id), "Could not disconnect");
     },
-    refresh: async (id) => {
-      patch(id, { status: "connecting" });
-      try {
-        patch(id, { status: "connected", schema: await api.loadSchema(id) });
-      } catch (error) {
-        patch(id, { status: "connected" });
-        toast.add({
-          title: "Could not refresh the connection",
-          description: errorMessage(error),
-          type: "error",
-        });
-      }
-    },
+    refresh,
     dismissSecretRequest: () => {
       setSecretRequest(null);
     },

@@ -28,8 +28,9 @@ Call list_connections first: every other tool takes a connection id from it, and
 says what you may do there (none, schema, read or write). Call describe_schema before you write \
 SQL, and write the SQL in the dialect of the connection's engine. query runs one read-only \
 statement. execute changes data: it needs write access, and on a production connection the user \
-approves every call in DBrew, so say what you are about to change before you call it. To add a \
-connection, call create_connection: DBrew opens a filled-in form and the user saves it. Look in \
+approves every call in DBrew, so say what you are about to change before you call it. \
+create_database creates a new, empty database on a server and has the same rules. To add a \
+connection to a database that already exists, call create_connection: DBrew opens a filled-in form and the user saves it. Look in \
 list_connections and list_projects first, so nothing is added twice. Passwords are never shown \
 to you: never ask for one, the user types it in DBrew.";
 
@@ -69,6 +70,21 @@ struct ExecuteParams {
     connection: String,
     /// One statement or several. Several run as one transaction: all of them or none.
     sql: String,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct CreateDatabaseParams {
+    /// The connection id from list_connections of any database on the server where the new
+    /// database is created.
+    connection: String,
+    /// The name of the new database. No database on the server may have it yet.
+    name: String,
+    /// The encoding (character set), for example "UTF8" on PostgreSQL or "utf8mb4" on MySQL and
+    /// MariaDB. Leave out for the default of the server.
+    encoding: Option<String>,
+    /// The collation, for example "en_US.utf8" on PostgreSQL or "utf8mb4_unicode_ci" on MySQL and
+    /// MariaDB. It must fit the encoding. Leave out for the default.
+    collation: Option<String>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -222,6 +238,31 @@ impl Handler {
     }
 
     #[tool(
+        description = "Creates a new, empty database on the server of a connection (CREATE DATABASE) and adds a connection to it in DBrew. It does not connect to a database that already exists: for that, call create_connection. Returns the connection to use for the new database, with the same login, environment and access as the one you passed. Not for SQLite. Needs write access. On a production connection the user approves the SQL in DBrew first.",
+        annotations(
+            title = "Create Database",
+            read_only_hint = false,
+            destructive_hint = false
+        )
+    )]
+    async fn create_database(
+        &self,
+        Parameters(params): Parameters<CreateDatabaseParams>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<String, String> {
+        self.mcp
+            .create_database(
+                client(&context).as_deref(),
+                &params.connection,
+                &params.name,
+                params.encoding,
+                params.collation,
+            )
+            .await
+            .map_err(|error| error.to_string())
+    }
+
+    #[tool(
         description = "Lists the projects in DBrew: the folders that group connections. Call it before create_project.",
         annotations(title = "List Projects", read_only_hint = true)
     )]
@@ -272,7 +313,7 @@ impl Handler {
     }
 
     #[tool(
-        description = "Adds a database connection. Opens the connection form in DBrew with your values, where the user checks them, types the password and saves. Waits up to 5 minutes for that and returns the saved connection: if your call times out, look in list_connections before you try again. The user also sets your access to it.",
+        description = "Adds a connection to a database that already exists; to create a new database, call create_database. Opens the connection form in DBrew with your values, where the user checks them, types the password and saves. Waits up to 5 minutes for that and returns the saved connection: if your call times out, look in list_connections before you try again. The user also sets your access to it.",
         annotations(
             title = "Create Connection",
             read_only_hint = false,

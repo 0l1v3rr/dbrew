@@ -2,9 +2,9 @@ use std::collections::HashSet;
 
 use async_trait::async_trait;
 use dbrew_core::{
-    ColumnKey, ConnectionConfig, ConnectionSecrets, DataKind, Endpoint, ForeignKey, QueryResult,
-    RowChange, SchemaNode, SchemaNodeKind, SchemaObjects, SchemaStructure, StructureChange,
-    TableDetails, TablePage, TableQuery, TableStructure,
+    ColumnKey, ConnectionConfig, ConnectionSecrets, DataKind, DatabaseOptions, Endpoint,
+    ForeignKey, QueryResult, RowChange, SchemaNode, SchemaNodeKind, SchemaObjects, SchemaStructure,
+    StructureChange, TableDetails, TablePage, TableQuery, TableStructure,
 };
 use sqlx::mysql::{MySqlConnectOptions, MySqlPoolOptions, MySqlSslMode};
 use sqlx::{ConnectOptions, Connection, Executor, MySqlPool};
@@ -354,6 +354,10 @@ impl Driver for Mysql {
 
     async fn table_structure(&self, table: &str) -> Result<TableStructure, DriverError> {
         structure::table(&self.pool, self.flavor, table).await
+    }
+
+    async fn database_options(&self) -> Result<DatabaseOptions, DriverError> {
+        structure::database_options(&self.pool, self.database.is_none()).await
     }
 
     async fn structure_sql(&self, change: &StructureChange) -> Result<String, DriverError> {

@@ -51,6 +51,7 @@ export const engines: EngineInfo[] = [
         ]
       }
     ],
+    "createsDatabases": true,
     "comingSoon": false
   },
   {
@@ -102,6 +103,7 @@ export const engines: EngineInfo[] = [
         ]
       }
     ],
+    "createsDatabases": true,
     "comingSoon": false
   },
   {
@@ -153,6 +155,7 @@ export const engines: EngineInfo[] = [
         ]
       }
     ],
+    "createsDatabases": true,
     "comingSoon": false
   },
   {
@@ -163,6 +166,7 @@ export const engines: EngineInfo[] = [
     },
     "fields": [],
     "authMethods": [],
+    "createsDatabases": false,
     "comingSoon": false
   },
   {
@@ -216,6 +220,7 @@ export const engines: EngineInfo[] = [
         ]
       }
     ],
+    "createsDatabases": false,
     "comingSoon": true
   }
 ];

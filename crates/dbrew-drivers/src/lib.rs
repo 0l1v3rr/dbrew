@@ -3,8 +3,8 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use dbrew_core::{
-    ConnectionConfig, ConnectionSecrets, ConnectionTest, Endpoint, Engine, Field, ForeignKey,
-    QueryResult, RowChange, SSH_PASSPHRASE, SchemaNode, SchemaObjects, SchemaStructure,
+    ConnectionConfig, ConnectionSecrets, ConnectionTest, DatabaseOptions, Endpoint, Engine, Field,
+    ForeignKey, QueryResult, RowChange, SSH_PASSPHRASE, SchemaNode, SchemaObjects, SchemaStructure,
     ServerEndpoint, SshAuth, StructureChange, TableDetails, TablePage, TableQuery, TableStructure,
 };
 
@@ -79,6 +79,8 @@ pub trait Driver: Send + Sync {
     async fn schema_objects(&self, schema: &str) -> Result<SchemaObjects, DriverError>;
     /// The columns, indexes and foreign keys of a table or view. `table` is the id of its node.
     async fn table_structure(&self, table: &str) -> Result<TableStructure, DriverError>;
+    /// The encodings and collations a new database on this server can have.
+    async fn database_options(&self) -> Result<DatabaseOptions, DriverError>;
     /// The SQL that makes a change to the structure. It runs nothing: the user reads the SQL
     /// first, and `run_query` runs it.
     async fn structure_sql(&self, change: &StructureChange) -> Result<String, DriverError>;
@@ -137,6 +139,10 @@ impl Driver for Tunneled {
 
     async fn table_structure(&self, table: &str) -> Result<TableStructure, DriverError> {
         self.driver.table_structure(table).await
+    }
+
+    async fn database_options(&self) -> Result<DatabaseOptions, DriverError> {
+        self.driver.database_options().await
     }
 
     async fn structure_sql(&self, change: &StructureChange) -> Result<String, DriverError> {

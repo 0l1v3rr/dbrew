@@ -120,6 +120,15 @@ export function editColumnChange(
       };
 }
 
+export function createDatabaseChange(
+  name: string,
+  encoding: string | null,
+  collation: string | null,
+): StructureChange | null {
+  const database = filled(name);
+  return database === null ? null : { kind: "createDatabase", name: database, encoding, collation };
+}
+
 /** The first column of a new table: a key the database numbers, where it can. */
 export function firstColumn(support: StructureSupport): NewColumnDraft {
   return {
@@ -284,6 +293,7 @@ export function openedAfter(change: StructureChange, openTable: string | null): 
 /** What the toast says after a form was saved. */
 export function describeForm(change: StructureChange): string {
   switch (change.kind) {
+    case "createDatabase":
     case "createTable":
       return `Created ${change.name}`;
     case "editTable":

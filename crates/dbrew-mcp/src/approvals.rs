@@ -20,8 +20,8 @@ pub enum McpEvent {
     /// What waits for the UI is something else now. `ask_user` is true for a new question only
     /// the user can answer.
     WaitingChanged { ask_user: bool },
-    /// An AI client created or changed a project.
-    ProjectsChanged,
+    /// An AI client changed a project or added a connection.
+    WorkspaceChanged,
 }
 
 type Notify = Arc<dyn Fn(McpEvent) + Send + Sync>;
@@ -212,8 +212,8 @@ impl AppUi for Approvals {
             .ok_or(McpError::NotDrawn)
     }
 
-    fn projects_changed(&self) {
-        (self.notify)(McpEvent::ProjectsChanged);
+    fn workspace_changed(&self) {
+        (self.notify)(McpEvent::WorkspaceChanged);
     }
 }
 

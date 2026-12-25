@@ -67,6 +67,9 @@ is drawn on a canvas, so check `get_diagram` in the running app, also with the w
   MySQL and MariaDB one test edits every kind of column and expects `SHOW CREATE TABLE` unchanged.
   Functions and triggers with their source and enum values on every engine that has them (their
   ids must be the ones of the schema tree). Checks as each engine reports them, and `count_rows` with a filter, a view and a bad filter.
+  Create Database for real on every server engine, with an encoding and a collation; on MariaDB
+  every collation it lists. The MCP tests use the connection it adds, and check that nothing is
+  created on production without approval.
   The forms through `structure-form-model.ts` (when a form is a change, and which) and the view.
 - MCP permission checks: a forbidden action must be refused, by the access check (`tools.rs`
   tests) and by the database (`run_read_only` in `tests/postgres.rs`, `tests/mysql.rs` and

@@ -4,9 +4,9 @@ use std::sync::atomic::AtomicBool;
 
 use async_trait::async_trait;
 use dbrew_core::{
-    ColumnKey, ConnectionConfig, DataKind, Endpoint, ForeignKey, QueryResult, RowChange,
-    SchemaNode, SchemaNodeKind, SchemaObjects, SchemaStructure, StructureChange, TableDetails,
-    TablePage, TableQuery, TableStructure,
+    ColumnKey, ConnectionConfig, DataKind, DatabaseOptions, Endpoint, ForeignKey, QueryResult,
+    RowChange, SchemaNode, SchemaNodeKind, SchemaObjects, SchemaStructure, StructureChange,
+    TableDetails, TablePage, TableQuery, TableStructure,
 };
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow, SqliteValueRef};
 use sqlx::{ConnectOptions, Connection, Decode, Row, SqlitePool, TypeInfo, ValueRef};
@@ -358,6 +358,10 @@ impl Driver for Sqlite {
 
     async fn table_structure(&self, table: &str) -> Result<TableStructure, DriverError> {
         structure::table(&self.pool, table).await
+    }
+
+    async fn database_options(&self) -> Result<DatabaseOptions, DriverError> {
+        Err(structure::NO_SERVER)
     }
 
     async fn structure_sql(&self, change: &StructureChange) -> Result<String, DriverError> {

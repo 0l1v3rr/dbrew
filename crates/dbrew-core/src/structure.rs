@@ -290,9 +290,30 @@ pub struct ForeignKeyInput {
     pub on_delete: ReferentialAction,
 }
 
-/// A change the Structure tab can make. Schemas, relations and tables are the ids of their schema
-/// nodes, columns are column names. What an engine cannot do (`StructureSupport`) is refused, or
-/// left out where it only adds to a change (`cascade`, `restart_identity`).
+/// What a new database can be created with.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DatabaseOptions {
+    pub encodings: Vec<DatabaseEncoding>,
+    /// What the server uses when nothing is picked.
+    pub default_encoding: String,
+    pub default_collation: String,
+    /// The connection shows every database of its server, so a new one needs no connection of its
+    /// own.
+    pub shows_every_database: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct DatabaseEncoding {
+    pub name: String,
+    /// The collations that work with the encoding.
+    pub collations: Vec<String>,
+}
+
+/// A change to the structure of a database, or a new database. Schemas, relations and tables are
+/// the ids of their schema nodes, columns are column names. What an engine cannot do
+/// (`StructureSupport`) is refused, or left out where it only adds to a change (`cascade`,
+/// `restart_identity`).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
 #[serde(
     tag = "kind",
@@ -300,6 +321,12 @@ pub struct ForeignKeyInput {
     rename_all_fields = "camelCase"
 )]
 pub enum StructureChange {
+    /// Creates a database on the server of the connection. The server picks what is left out.
+    CreateDatabase {
+        name: String,
+        encoding: Option<String>,
+        collation: Option<String>,
+    },
     CreateTable {
         schema: String,
         name: String,

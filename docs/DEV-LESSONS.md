@@ -2,6 +2,9 @@
 
 One line per lesson: date, what happened, the rule now. Newest first.
 
+- 2026-12-25: `ORDER BY collation` is a syntax error in PostgreSQL, where `collation` is a reserved
+  word, though `AS collation` works. Use `ORDER BY 1, 2` or another alias, and run catalog queries
+  against the test databases before building on them.
 - 2026-12-24: After New Table saved, its form came back empty: a refresh sets the connection to
   "connecting" for a moment, the tab body unmounts, and a form that waited for its closing
   animation was mounted anew. State that must not survive a save is cleared before the refresh,

@@ -69,7 +69,7 @@ update it when the spec or the stored config changes.
   the spec; the UI builds the same rules with Zod in `connection-draft.ts`.
 - Drivers implement one `Driver` trait (D-016, D-031): `server_version`, `schema`, `table_page`,
   `count_rows`, `apply_changes`, `run_query`, `run_read_only`, `foreign_keys`, `table_details`,
-  `schema_structure`, `schema_objects`, `table_structure`, `structure_sql`, `close`. The
+  `schema_structure`, `schema_objects`, `table_structure`, `database_options`, `structure_sql`, `close`. The
   factory `dbrew_drivers::connect(engine, config, secrets)` is the one place that maps an `Engine`
   to its driver; commands and the MCP server only use the trait. A driver reads `values` into its
   own settings. PostgreSQL, MySQL (D-044) and SQLite (D-047) have one, MariaDB shares MySQL's (D-046); the others are `coming_soon` in their spec, so the
@@ -209,8 +209,8 @@ release; a Vitest test enforces it.
   the server when the settings change; `approvals.rs` holds what waits for the user:
   changes to approve and connections to save, and diagrams the UI draws. The tools reach the app through the `AppUi` trait.
   The shell passes a callback for `McpEvent`: it emits the typed event `mcp-approvals-changed` and
-  brings the window to the front, or emits `projects-changed`, on which `useConnectionStore` loads
-  the projects again. `Sessions` is cheap to clone, so the commands and the MCP server share the
+  brings the window to the front, or emits `workspace-changed`, on which `useConnectionStore` adds
+  the new projects and connections. `Sessions` is cheap to clone, so the commands and the MCP server share the
   open drivers. In the UI, `features/mcp` has the Settings > MCP page, `McpApprovalDialog`,
   mounted in the app shell, and `useMcpConnectionDrafts`, from which the app shell opens the
   `ConnectionDialog` with a `proposal`, and `useMcpDiagrams`, which draws with
@@ -265,6 +265,12 @@ release; a Vitest test enforces it.
   looked up in the catalog (`<engine>/structure.rs` implements the `Structures` trait of
   `sql/structure.rs`, which writes most of it from the engine's `Ddl`), the dialog shows it,
   and `run_query` runs exactly that text. The tab saves only where it is (schema, table, section and the open function).
+- Create Database (right-click an open connection whose spec has `creates_databases`) opens
+  `CreateDatabaseForm` from the app shell (D-054). It is a `StructureChange` like any other, so
+  `structure_change_sql` writes the SQL and `run_query` runs it; `load_database_options` gives the
+  encodings with their collations. Then `add_database_connection` copies the connection with its
+  secrets inside Rust (`Store::add_database_connection`), or answers null when the connection
+  shows every database, and `addDatabase` in `use-connection-store.ts` opens the copy or refreshes.
 - New Connection (sidebar menu, a project's menu or `Cmd/Ctrl+Shift+N`) opens a two-step dialog in
   `features/connection-dialog`: pick the engine, then the settings (Main and SSH tabs). Edit
   Connection (right-click a connection) opens the same dialog on the settings step. The form is a

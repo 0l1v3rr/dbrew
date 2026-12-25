@@ -26,6 +26,7 @@ its own is the update check, which you can turn off.
 - **Engines:** PostgreSQL, MySQL, MariaDB and SQLite. Redis and more are coming.
 - **Connections:** grouped by project and environment (dev, test, prod) with icons and colors,
   SSH tunnels, passwords in the OS keychain, Duplicate for a second connection to the same server.
+  Create a new database on a server, with its encoding and collation, and get a connection to it.
   Production is always marked in red.
 - **Schema tree:** schemas, tables, views, functions and columns with their types and keys.
 - **Structure:** the tables and views of a schema with their rows, sizes and comments, and for a
@@ -43,7 +44,8 @@ its own is the update check, which you can turn off.
   tables, hide some, search, save the whole diagram as an image.
 - **MCP server:** let Claude Code, Cursor, Codex or any MCP client list connections, read schemas and run
   queries, with AI access set per connection and your approval before any change on production. It
-  can also draw the ER diagram, create projects and fill in new connections for you to save.
+  can also create databases, draw the ER diagram, create projects and fill in new connections for
+  you to save.
 - **Comfort:** light and dark themes, tabs that come back at the next start, automatic updates.
 
 The full picture, and what is planned, is in [docs/product.md](docs/product.md).
