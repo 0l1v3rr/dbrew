@@ -1,67 +1,73 @@
 {
-  "unreleased": [
-    {
-      "type": "added",
-      "text": "Create a new database: right-click an open PostgreSQL, MySQL or MariaDB connection and pick Create Database. Give it a name and, if you like, an encoding and a collation; the SQL is shown before it runs. DBrew then adds a connection to the new database right below, with the same login, passwords and settings, and opens it. A MySQL or MariaDB connection that lists every database shows the new one itself."
-    },
-    {
-      "type": "added",
-      "text": "AI clients can create a database through the MCP server with create_database, also with an encoding and a collation. It needs Read and Write access to a connection on that server, and on production you approve the SQL first."
-    },
-    {
-      "type": "added",
-      "text": "Structure tab: right-click a connection, a schema or a table and pick Structure. It lists the tables and views of a schema with their rows, data and index sizes, comments and what the engine knows about them (owner, engine, collation), with search and sort. Click a table for its columns, indexes, foreign keys, checks, triggers and information, each in a section of its own."
-    },
-    {
-      "type": "added",
-      "text": "Change the structure from the Structure tab: Truncate or Drop one table or several selected ones, drop a view, drop one or several columns. Every change shows its SQL first and asks you to type the name. PostgreSQL offers CASCADE and, for Truncate, RESTART IDENTITY. Actions your database user may not run are disabled."
-    },
-    {
-      "type": "added",
-      "text": "Build tables in the Structure tab: New Table with its columns and primary key, Edit Table to rename it or change its comment, Add and Edit Column (name, type, default, nullable, comment), Add and Drop Index (plain, unique or the primary key) and Add and Drop Foreign Key. Each form shows the SQL as you fill it in, and stays open with the database's message when it fails. SQLite can only add, rename and drop columns of an existing table, so there the rest is not offered."
-    },
-    {
-      "type": "added",
-      "text": "CHECK constraints in the Structure tab: a table lists the conditions its rows must meet, and you can add and drop them. SQLite only lists them, and a MariaDB check that was written with its column goes only with the column."
-    },
-    {
-      "type": "added",
-      "text": "Exact row counts when you ask for them: the calculator button next to the row range in the bottom bar of a table (it counts what the filter leaves), or next to the rows of a table or view in the Structure tab. The Information section of a table counts them by itself. Click again to stop. Works for views and SQLite too, which have no estimate."
-    },
-    {
-      "type": "added",
-      "text": "Functions and triggers with their source: the Structure tab of a schema lists them, with a search that also looks into the source. A trigger shows its table, when it runs and the function it calls. Click a function in the sidebar to read it. Read only."
-    },
-    {
-      "type": "added",
-      "text": "See the values of an enum: a button next to the type of a column lists them (also for MySQL and MariaDB enum and set columns), and on PostgreSQL the Types section of a schema shows every enum type with the columns that use it."
-    },
-    {
-      "type": "changed",
-      "text": "SQL previews have the colors of the SQL editor: the changes of the Structure tab, the approval of an AI client's SQL and the MCP activity."
-    },
-    {
-      "type": "changed",
-      "text": "Buttons that delete, empty or throw something away turn red when you point at them."
-    },
-    {
-      "type": "fixed",
-      "text": "The header of a key column in the data grid uses the same font as the other headers."
-    },
-    {
-      "type": "added",
-      "text": "AI clients can set up connections through the MCP server. create_connection and update_connection open the connection form filled in: you check it, type the password and save. The form says which client filled it in and lists what an edit changes. The AI never sees the password and cannot set its own access."
-    },
-    {
-      "type": "added",
-      "text": "AI clients can list, create and update projects through the MCP server, with an icon from an image file or from the project's website. A second project with the same name is refused."
-    },
-    {
-      "type": "added",
-      "text": "AI clients can ask for the ER diagram of a connection through the MCP server: get_diagram draws all tables or some, with every column or only the keys, and gives back the image and the path of a full-size PNG. It looks like the diagram tab and uses your layout when you have one open. It needs Schema Only access."
-    }
-  ],
+  "unreleased": [],
   "releases": [
+    {
+      "version": "0.10.0",
+      "date": "2026-12-25",
+      "title": "Structure and AI setup",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Create a new database: right-click an open PostgreSQL, MySQL or MariaDB connection and pick Create Database. Give it a name and, if you like, an encoding and a collation; the SQL is shown before it runs. DBrew then adds a connection to the new database right below, with the same login, passwords and settings, and opens it. A MySQL or MariaDB connection that lists every database shows the new one itself."
+        },
+        {
+          "type": "added",
+          "text": "AI clients can create a database through the MCP server with create_database, also with an encoding and a collation. It needs Read and Write access to a connection on that server, and on production you approve the SQL first."
+        },
+        {
+          "type": "added",
+          "text": "Structure tab: right-click a connection, a schema or a table and pick Structure. It lists the tables and views of a schema with their rows, data and index sizes, comments and what the engine knows about them (owner, engine, collation), with search and sort. Click a table for its columns, indexes, foreign keys, checks, triggers and information, each in a section of its own."
+        },
+        {
+          "type": "added",
+          "text": "Change the structure from the Structure tab: Truncate or Drop one table or several selected ones, drop a view, drop one or several columns. Every change shows its SQL first and asks you to type the name. PostgreSQL offers CASCADE and, for Truncate, RESTART IDENTITY. Actions your database user may not run are disabled."
+        },
+        {
+          "type": "added",
+          "text": "Build tables in the Structure tab: New Table with its columns and primary key, Edit Table to rename it or change its comment, Add and Edit Column (name, type, default, nullable, comment), Add and Drop Index (plain, unique or the primary key) and Add and Drop Foreign Key. Each form shows the SQL as you fill it in, and stays open with the database's message when it fails. SQLite can only add, rename and drop columns of an existing table, so there the rest is not offered."
+        },
+        {
+          "type": "added",
+          "text": "CHECK constraints in the Structure tab: a table lists the conditions its rows must meet, and you can add and drop them. SQLite only lists them, and a MariaDB check that was written with its column goes only with the column."
+        },
+        {
+          "type": "added",
+          "text": "Exact row counts when you ask for them: the calculator button next to the row range in the bottom bar of a table (it counts what the filter leaves), or next to the rows of a table or view in the Structure tab. The Information section of a table counts them by itself. Click again to stop. Works for views and SQLite too, which have no estimate."
+        },
+        {
+          "type": "added",
+          "text": "Functions and triggers with their source: the Structure tab of a schema lists them, with a search that also looks into the source. A trigger shows its table, when it runs and the function it calls. Click a function in the sidebar to read it. Read only."
+        },
+        {
+          "type": "added",
+          "text": "See the values of an enum: a button next to the type of a column lists them (also for MySQL and MariaDB enum and set columns), and on PostgreSQL the Types section of a schema shows every enum type with the columns that use it."
+        },
+        {
+          "type": "changed",
+          "text": "SQL previews have the colors of the SQL editor: the changes of the Structure tab, the approval of an AI client's SQL and the MCP activity."
+        },
+        {
+          "type": "changed",
+          "text": "Buttons that delete, empty or throw something away turn red when you point at them."
+        },
+        {
+          "type": "fixed",
+          "text": "The header of a key column in the data grid uses the same font as the other headers."
+        },
+        {
+          "type": "added",
+          "text": "AI clients can set up connections through the MCP server. create_connection and update_connection open the connection form filled in: you check it, type the password and save. The form says which client filled it in and lists what an edit changes. The AI never sees the password and cannot set its own access."
+        },
+        {
+          "type": "added",
+          "text": "AI clients can list, create and update projects through the MCP server, with an icon from an image file or from the project's website. A second project with the same name is refused."
+        },
+        {
+          "type": "added",
+          "text": "AI clients can ask for the ER diagram of a connection through the MCP server: get_diagram draws all tables or some, with every column or only the keys, and gives back the image and the path of a full-size PNG. It looks like the diagram tab and uses your layout when you have one open. It needs Schema Only access."
+        }
+      ]
+    },
     {
       "version": "0.9.0",
       "date": "2026-12-21",
