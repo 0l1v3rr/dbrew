@@ -2,13 +2,14 @@ use std::path::Path;
 
 use async_trait::async_trait;
 use dbrew_core::{
-    CheckStructure, ColumnInput, ColumnKey, ColumnStructure, Property, RelationKind,
+    AccessChange, CheckStructure, ColumnInput, ColumnKey, ColumnStructure, Property, RelationKind,
     RelationSummary, SchemaStructure, TableStructure,
 };
 use sqlx::SqlitePool;
 
 use super::{DIALECT, SCHEMA, Sqlite, quote, table_id, table_name};
 use crate::DriverError;
+use crate::sql::access::NO_USERS;
 use crate::sql::checks;
 use crate::sql::structure::{self, Comments, Ddl, IndexColumn, KeyColumn, Structures, Target};
 
@@ -277,6 +278,10 @@ impl Structures for Sqlite {
         _collation: Option<&str>,
     ) -> Result<String, DriverError> {
         Err(NO_SERVER)
+    }
+
+    async fn access_sql(&self, _change: &AccessChange) -> Result<String, DriverError> {
+        Err(NO_USERS)
     }
 
     async fn schema_ident(&self, id: &str) -> Result<String, DriverError> {

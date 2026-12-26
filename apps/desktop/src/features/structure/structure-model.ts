@@ -2,6 +2,7 @@ import type { StructureChange } from "@/bindings.gen.ts";
 import type { SchemaNode } from "@/features/connections/types.ts";
 import type { SavedTab } from "@/features/settings/api.ts";
 import type { RelationSummary, TableStructure } from "@/features/structure/api.ts";
+import type { DatabaseUser } from "@/features/users/api.ts";
 
 export type StructureTab = Extract<SavedTab, { kind: "structure" }>;
 
@@ -23,7 +24,8 @@ export type ChangeRequest =
   | { kind: "dropColumns"; table: RelationSummary; columns: string[] }
   | { kind: "dropIndex"; table: RelationSummary; index: TableStructure["indexes"][number] }
   | { kind: "dropForeignKey"; table: RelationSummary; name: string }
-  | { kind: "dropCheck"; table: RelationSummary; name: string };
+  | { kind: "dropCheck"; table: RelationSummary; name: string }
+  | { kind: "dropUser"; user: DatabaseUser };
 
 /** What the user can add to a change in the dialog, where the engine has it. */
 export type ChangeOptions = { cascade: boolean; restartIdentity: boolean };
@@ -177,6 +179,11 @@ export function toStructureChange(
       return { kind: "dropForeignKey", table: request.table.id, name: request.name };
     case "dropCheck":
       return { kind: "dropCheck", table: request.table.id, name: request.name };
+    case "dropUser":
+      return {
+        kind: "access",
+        change: { kind: "dropUser", user: request.user.id, release: cascade },
+      };
   }
 }
 
@@ -252,6 +259,21 @@ export function describeChange(request: ChangeRequest): ChangeText {
       actionLabel: "Drop Check",
       confirmText: name,
       cascadeLabel: null,
+      done: `Dropped ${name}`,
+    };
+  }
+
+  if (request.kind === "dropUser") {
+    const { name, role } = request.user;
+    return {
+      title: `Drop ${name}`,
+      description: role
+        ? `This deletes the role ${name}. Its members lose the permissions they have through it.`
+        : `This deletes the user ${name}, who can then no longer log in.`,
+      actionLabel: role ? "Drop Role" : "Drop User",
+      confirmText: name,
+      cascadeLabel:
+        "First take back its permissions in this database and hand what it owns there to your user. It cannot be dropped while it has any.",
       done: `Dropped ${name}`,
     };
   }

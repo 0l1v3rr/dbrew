@@ -5,6 +5,7 @@ import type {
   StructureSupport,
   TableStructure,
 } from "@/features/structure/api.ts";
+import { describeAccessChange } from "@/features/users/access-model.ts";
 
 export type TableColumn = TableStructure["columns"][number];
 
@@ -308,6 +309,8 @@ export function describeForm(change: StructureChange): string {
       return `Added ${change.key.name ?? "the Foreign Key"}`;
     case "addCheck":
       return `Added ${change.name ?? "the Check"}`;
+    case "access":
+      return describeAccessChange(change.change);
     case "drop":
     case "truncate":
     case "dropColumns":

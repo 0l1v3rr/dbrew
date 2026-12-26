@@ -11,6 +11,7 @@ import {
   RefreshCwIcon,
   Trash2Icon,
   UnplugIcon,
+  UsersIcon,
   WorkflowIcon,
 } from "lucide-react";
 import {
@@ -33,6 +34,8 @@ export type ConnectionMenuItemsProps = {
   onNewQuery: () => void;
   onViewDiagram: () => void;
   onViewStructure: () => void;
+  /** Left out where the engine has no users. */
+  onViewUsers?: () => void;
   /** Left out where the engine cannot create one. */
   onCreateDatabase?: () => void;
   onConnect: () => void;
@@ -52,6 +55,7 @@ export function ConnectionMenuItems({
   onNewQuery,
   onViewDiagram,
   onViewStructure,
+  onViewUsers,
   onCreateDatabase,
   onConnect,
   onDisconnect,
@@ -80,6 +84,12 @@ export function ConnectionMenuItems({
           <NetworkIcon />
           Structure
         </ContextMenuItem>
+        {onViewUsers && (
+          <ContextMenuItem onClick={onViewUsers}>
+            <UsersIcon />
+            Users
+          </ContextMenuItem>
+        )}
         {onCreateDatabase && (
           <ContextMenuItem disabled={status !== "connected"} onClick={onCreateDatabase}>
             <DatabasePlusIcon />

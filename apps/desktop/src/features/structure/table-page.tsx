@@ -7,6 +7,7 @@ import {
   ZapIcon,
 } from "lucide-react";
 import { useState } from "react";
+import { SearchInput } from "@/components/search-input.tsx";
 import { TooltipIconButton } from "@/components/tooltip-icon-button.tsx";
 import type { SchemaNode } from "@/features/connections/types.ts";
 import type {
@@ -28,7 +29,7 @@ import { TriggersSection } from "@/features/structure/triggers-section.tsx";
 import type { RowCounts } from "@/features/table/use-row-counts.ts";
 
 export type TableSection =
-  "columns" | "indexes" | "foreignKeys" | "checks" | "triggers" | "information";
+  "columns" | "indexes" | "foreignKeys" | "checks" | "triggers" | "permissions" | "information";
 
 export type TablePageProps = {
   relation: RelationSummary;
@@ -42,6 +43,9 @@ export type TablePageProps = {
   triggers: readonly Trigger[] | null;
   support: StructureSupport;
   counts: RowCounts;
+  /** What the open Permissions section shows; null where the engine has no users. */
+  permissions: React.ReactNode;
+  permissionSearch: string;
   selected: ReadonlySet<string>;
   onSectionChange: (section: TableSection) => void;
   onSelectedChange: (selected: Set<string>) => void;
@@ -49,6 +53,7 @@ export type TablePageProps = {
   onDrop: (request: ChangeRequest) => void;
   onOpenTable: (tableId: string) => void;
   onOpenFunction: (functionId: string) => void;
+  onPermissionSearchChange: (search: string) => void;
 };
 
 export function TablePage({
@@ -60,6 +65,8 @@ export function TablePage({
   triggers,
   support,
   counts,
+  permissions,
+  permissionSearch,
   selected,
   onSectionChange,
   onSelectedChange,
@@ -67,6 +74,7 @@ export function TablePage({
   onDrop,
   onOpenTable,
   onOpenFunction,
+  onPermissionSearchChange,
 }: TablePageProps): React.JSX.Element {
   const [triggerId, setTriggerId] = useState<string | null>(null);
   const { canAlter } = relation;
@@ -85,6 +93,9 @@ export function TablePage({
         ]
       : []),
     { id: "triggers", label: "Triggers", count: triggers?.length ?? null },
+    ...(permissions === null
+      ? []
+      : [{ id: "permissions" as const, label: "Permissions", count: null }]),
     { id: "information", label: "Information", count: null },
   ];
 
@@ -120,6 +131,7 @@ export function TablePage({
       case "checks":
         return support.alter && addButton("Add Check", { kind: "addCheck", table: relation });
       case "triggers":
+      case "permissions":
       case "information":
         return null;
     }
@@ -209,6 +221,8 @@ export function TablePage({
             onOpenFunction={onOpenFunction}
           />
         );
+      case "permissions":
+        return permissions;
       case "information":
         return <InfoSection relation={relation} counts={counts} />;
     }
@@ -246,6 +260,15 @@ export function TablePage({
           </TooltipIconButton>
         )}
         {add()}
+        {section === "permissions" && (
+          <SearchInput
+            value={permissionSearch}
+            onValueChange={onPermissionSearchChange}
+            placeholder="Search"
+            label="Search users"
+            className="h-7 w-48 @max-2xl:w-28"
+          />
+        )}
       </SectionTabs>
       {content()}
     </>

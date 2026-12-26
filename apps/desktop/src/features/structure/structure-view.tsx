@@ -6,7 +6,7 @@ import {
   FolderIcon,
   PencilIcon,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
 import type { StructureChange } from "@/bindings.gen.ts";
 import { OptionSelect } from "@/components/option-select.tsx";
 import { ProductionBadge } from "@/components/production-badge.tsx";
@@ -26,6 +26,7 @@ import { toast } from "@/components/ui/toast.tsx";
 import { NotConnected } from "@/features/connections/not-connected.tsx";
 import { schemaIcons } from "@/features/connections/schema-icons.ts";
 import { type Connection, connectionName, type SchemaNode } from "@/features/connections/types.ts";
+import { useEngines } from "@/features/engines/use-engines.ts";
 import { runQuery } from "@/features/query/api.ts";
 import { loadSchemaStructure, type RelationSummary } from "@/features/structure/api.ts";
 import { RelationList } from "@/features/structure/relation-list.tsx";
@@ -59,6 +60,10 @@ import { useSchemaObjects } from "@/features/structure/use-schema-objects.ts";
 import { useStructureData } from "@/features/structure/use-structure-data.ts";
 import { TableError } from "@/features/table/table-error.tsx";
 import { useRowCounts } from "@/features/table/use-row-counts.ts";
+import { type Edits, noEdits } from "@/features/users/access-model.ts";
+import { loadTableAccess } from "@/features/users/api.ts";
+import { PermissionsPanel } from "@/features/users/permissions-panel.tsx";
+import { useEdits } from "@/features/users/use-edits.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 
 export type StructureViewProps = {
@@ -69,6 +74,7 @@ export type StructureViewProps = {
   onNewQuery: (tableId: string) => void;
   onConnect: () => void;
   onRefreshConnection: () => void;
+  onPendingCountChange: (count: number) => void;
 };
 
 const noRelations: readonly RelationSummary[] = [];
@@ -91,6 +97,7 @@ export function StructureView({
   onNewQuery,
   onConnect,
   onRefreshConnection,
+  onPendingCountChange,
 }: StructureViewProps): React.JSX.Element {
   const { status, schema } = connection;
   const schemas = schema.filter((node) => node.kind === "schema");
@@ -124,6 +131,26 @@ export function StructureView({
   const [form, setForm] = useState<StructureForm | null>(null);
   const [running, setRunning] = useState(false);
   const counts = useRowCounts(connection.id);
+  const edits = useEdits();
+  const [permissionSearch, setPermissionSearch] = useState("");
+  const managesUsers = useEngines().some(
+    (engine) => engine.id === connection.engine && engine.managesUsers,
+  );
+  const reportPendingCount = useEffectEvent(onPendingCountChange);
+
+  useEffect(() => {
+    reportPendingCount(edits.count);
+  }, [edits.count]);
+
+  const { change: changeEdits } = edits;
+  const editPermissions = useCallback(
+    (update: (current: Edits) => Edits) => {
+      if (tableId !== null) {
+        changeEdits(tableId, update);
+      }
+    },
+    [changeEdits, tableId],
+  );
 
   const relations = structure?.relations ?? noRelations;
   const listed = useMemo(() => listRelations(relations, search, sort), [relations, search, sort]);
@@ -139,6 +166,12 @@ export function StructureView({
     () => objects?.triggers.filter((trigger) => trigger.table === tableId) ?? null,
     [objects, tableId],
   );
+
+  const forgetPermissions = (tables: readonly string[]): void => {
+    for (const table of tables) {
+      changeEdits(table, () => noEdits);
+    }
+  };
 
   const navigate = (next: StructureTarget): void => {
     setSelectedColumns(nothingSelected);
@@ -156,6 +189,9 @@ export function StructureView({
 
   const runForm = async (change: StructureChange, sql: string): Promise<void> => {
     await runQuery(connection.id, crypto.randomUUID(), sql);
+    if (change.kind === "editTable") {
+      forgetPermissions([change.table]);
+    }
     // The id of a new or renamed table is for the driver to say.
     const name = openedAfter(change, tableId);
     if (name !== null && schemaId !== null) {
@@ -174,6 +210,9 @@ export function StructureView({
     runQuery(connection.id, crypto.randomUUID(), sql)
       .then(
         () => {
+          if (change.kind === "drop") {
+            forgetPermissions(change.relations.map((entry) => entry.id));
+          }
           if (change.kind === "drop" && change.relations.some((entry) => entry.id === tableId)) {
             onNavigate({ schemaId, tableId: null });
           }
@@ -353,6 +392,26 @@ export function StructureView({
           triggers={triggers}
           support={structure.support}
           counts={counts}
+          permissions={
+            managesUsers ? (
+              <PermissionsPanel
+                connectionId={connection.id}
+                production={connection.environment === "production"}
+                subject={opened.id}
+                rows="users"
+                reloads={reloads}
+                load={() => loadTableAccess(connection.id, opened.id)}
+                search={permissionSearch}
+                onSearchClear={() => {
+                  setPermissionSearch("");
+                }}
+                edits={edits.of(opened.id)}
+                onEditsChange={editPermissions}
+              />
+            ) : null
+          }
+          permissionSearch={permissionSearch}
+          onPermissionSearchChange={setPermissionSearch}
           selected={selectedColumns}
           onSectionChange={(section) => {
             setTableSection({ tableId: opened.id, section });

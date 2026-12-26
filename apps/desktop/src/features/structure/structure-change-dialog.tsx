@@ -21,7 +21,7 @@ export type StructureChangeDialogProps = {
   connectionName: string;
   production: boolean;
   request: ChangeRequest | null;
-  support: StructureSupport | undefined;
+  support: Pick<StructureSupport, "cascade" | "restartIdentity"> | undefined;
   onConfirm: (request: ChangeRequest, sql: string) => void;
   onClose: () => void;
 };

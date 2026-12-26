@@ -655,6 +655,36 @@ Set on 2026-12-25, after Oliver asked for it with encoding, collation and an MCP
   already gave, so there is nothing to check or type.
 - **Left out:** SQLite (a file, see [ideas.md](ideas.md)), owner and template, drop and rename.
 
+**D-055: Users and permissions, for engines that have them (extends D-050).** Set on 2026-12-26,
+after Oliver asked for users, permissions and grants on a table. It narrows a non-goal: users and
+permissions are in, backups may come, server monitoring stays out.
+
+- **Same path.** A change is `StructureChange::Access`: the driver writes the SQL, a dialog shows it
+  and `run_query` runs it. Users, schemas and tables are looked up in the catalog and privileges in
+  a fixed list, so nothing the UI sends becomes SQL. `manages_users` in the spec shows the feature.
+- **The one exception is a password.** The SQL on screen has it masked. `run_password_change` gets
+  the change and the SQL the user read, writes the masked SQL again and refuses when it differs,
+  then runs the one with the password. `NewPassword` prints as its mask. The server gets the
+  password inside the statement, as from any client, so its own statement log can have it.
+- **One grid, two views.** `Driver::table_access` has a row for every user, `user_access` one for
+  the server or database, the schema and each table. Both are an `AccessGrid`, so there is one
+  component.
+- **A cell says where a permission comes from.** `sql/access.rs` works it out for every engine from
+  all grants and roles: `granted` is what a plain revoke on this place takes away, `via` is
+  everything else. Without that, unticking a box would change nothing and not say so.
+- **PostgreSQL.** A revoke silently leaves what someone else granted: such a grant is `via`, and a
+  role given by another grantor is revoked with `GRANTED BY`. Built-in roles such as
+  `pg_read_all_data` are in no access list, so their permissions are added by hand. Several tables
+  with the same change are one statement.
+- **MySQL and MariaDB.** A schema grant names a pattern: a new one escapes `_` and `%`, a revoke uses
+  the spelling that is there. A role counts only when it is a default one, so `SET DEFAULT ROLE`
+  follows the grant (MariaDB takes one). In MariaDB only an admin of a role may give it. Listing
+  users needs SELECT on the `mysql` database; without it the tab says so.
+- **No MCP tool.** An AI should not hand out permissions with a tool of its own. `execute` can run
+  `GRANT` like any SQL, with its access check and approval on production.
+- **Left out:** column permissions, row security, functions and sequences, giving the grant option,
+  MySQL's partial revokes and password expiry; see Users extras in [ideas.md](ideas.md).
+
 ## Proposed
 
 **D-P06: Frontend state.** TanStack Query for anything loaded through IPC, Zustand only if shared

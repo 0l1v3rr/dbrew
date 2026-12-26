@@ -71,6 +71,12 @@ is drawn on a canvas, so check `get_diagram` in the running app, also with the w
   every collation it lists. The MCP tests use the connection it adds, and check that nothing is
   created on production without approval.
   The forms through `structure-form-model.ts` (when a form is a change, and which) and the view.
+- Users and permissions (D-055): `tests/access.rs` runs the same scenarios on PostgreSQL, MySQL and
+  MariaDB: create, log in as, grant, revoke, edit and drop a user, a role that works at the next
+  login, permissions through a role, what the grant option allows, names that are not in the
+  catalog. The password is never in the SQL that is shown. Where a permission comes from is unit
+  tested in `sql/access.rs`; the pending ticks and the user form through `access-model.ts` and
+  `user-form-model.ts`, and the view with mocked commands.
 - MCP permission checks: a forbidden action must be refused, by the access check (`tools.rs`
   tests) and by the database (`run_read_only` in `tests/postgres.rs`, `tests/mysql.rs` and
   `tests/sqlite.rs`: every kind of write, and a write after `COMMIT`). SQLite tests that write

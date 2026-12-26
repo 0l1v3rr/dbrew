@@ -5,6 +5,8 @@ import { ComingSoonBadge } from "@/components/coming-soon-badge.tsx";
 import { FormField } from "@/components/form-field.tsx";
 import { FormSection } from "@/components/form-section.tsx";
 import { NameCombobox } from "@/components/name-combobox.tsx";
+import { DateField } from "@/components/date-field.tsx";
+import { NewPasswordField } from "@/components/new-password-field.tsx";
 import { PasswordInput } from "@/components/password-input.tsx";
 import { SuggestInput } from "@/components/suggest-input.tsx";
 import { SwitchField } from "@/components/switch-field.tsx";
@@ -22,6 +24,8 @@ const columnNames = ["id", "customer_id", "status", "placed_at", "note"];
 
 export function FormComponentsDemo(): React.JSX.Element {
   const [format, setFormat] = useState("csv");
+  const [expires, setExpires] = useState("2027-01-31");
+  const [newPassword, setNewPassword] = useState("");
   const [host, setHost] = useState("db.shop.internal");
   const [port, setPort] = useState("54320a");
   const [columnType, setColumnType] = useState("varchar(255)");
@@ -64,6 +68,21 @@ export function FormComponentsDemo(): React.JSX.Element {
         <FormField id="demo-password" label="Password" description="Stored in the system keychain.">
           <PasswordInput id="demo-password" defaultValue="hunter2" />
         </FormField>
+        <DateField
+          id="demo-expires"
+          label="Expires"
+          emptyLabel="No Expiration"
+          description="DateField: a day from the calendar, or none."
+          value={expires}
+          onValueChange={setExpires}
+        />
+        <NewPasswordField
+          id="demo-new-password"
+          label="New Password"
+          description="NewPasswordField: type one, or generate one and copy it."
+          value={newPassword}
+          onValueChange={setNewPassword}
+        />
         <SwitchField
           label="Read Only"
           description="Refuse writes on this connection."

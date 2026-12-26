@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
-use crate::ColumnKey;
+use crate::{AccessChange, ColumnKey};
 
 /// Something only one engine knows about a schema or a relation (its owner, its collation),
 /// shown as it is.
@@ -310,8 +310,8 @@ pub struct DatabaseEncoding {
     pub collations: Vec<String>,
 }
 
-/// A change to the structure of a database, or a new database. Schemas, relations and tables are
-/// the ids of their schema nodes, columns are column names. What an engine cannot do
+/// A change to the structure of a database or to its users, or a new database. Schemas, relations
+/// and tables are the ids of their schema nodes, columns are column names. What an engine cannot do
 /// (`StructureSupport`) is refused, or left out where it only adds to a change (`cascade`,
 /// `restart_identity`).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
@@ -392,6 +392,22 @@ pub enum StructureChange {
         table: String,
         name: String,
     },
+    /// Changes the users or their permissions.
+    Access {
+        change: AccessChange,
+    },
+}
+
+impl StructureChange {
+    /// The same change with every password masked, to write the SQL the user reads.
+    pub fn masked(&self) -> Self {
+        match self {
+            Self::Access { change } => Self::Access {
+                change: change.masked(),
+            },
+            other => other.clone(),
+        }
+    }
 }
 
 #[cfg(test)]

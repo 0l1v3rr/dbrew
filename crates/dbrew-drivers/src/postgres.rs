@@ -1,8 +1,9 @@
 use async_trait::async_trait;
 use dbrew_core::{
-    ColumnDetails, ColumnKey, ConnectionConfig, ConnectionSecrets, DataKind, DatabaseOptions,
-    Endpoint, ForeignKey, QueryResult, RowChange, SchemaNode, SchemaNodeKind, SchemaObjects,
-    SchemaStructure, StructureChange, TableDetails, TablePage, TableQuery, TableStructure,
+    AccessGrid, ColumnDetails, ColumnKey, ConnectionConfig, ConnectionSecrets, DataKind,
+    DatabaseOptions, Endpoint, ForeignKey, QueryResult, RowChange, SchemaNode, SchemaNodeKind,
+    SchemaObjects, SchemaStructure, StructureChange, TableDetails, TablePage, TableQuery,
+    TableStructure, UserList,
 };
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions, PgSslMode};
 use sqlx::{ConnectOptions, Connection, PgPool};
@@ -10,6 +11,7 @@ use sqlx::{ConnectOptions, Connection, PgPool};
 use crate::sql::{self, Catalog, Dialect, Escapes, connect_error};
 use crate::{CONNECT_TIMEOUT, Driver, DriverError};
 
+mod access;
 mod objects;
 mod query;
 mod structure;
@@ -288,6 +290,18 @@ impl Driver for Postgres {
 
     async fn database_options(&self) -> Result<DatabaseOptions, DriverError> {
         structure::database_options(&self.pool).await
+    }
+
+    async fn users(&self) -> Result<UserList, DriverError> {
+        access::users(&self.pool).await
+    }
+
+    async fn table_access(&self, table: &str) -> Result<AccessGrid, DriverError> {
+        access::table(&self.pool, table).await
+    }
+
+    async fn user_access(&self, user: &str, schema: &str) -> Result<AccessGrid, DriverError> {
+        access::user_grid(&self.pool, user, schema).await
     }
 
     async fn structure_sql(&self, change: &StructureChange) -> Result<String, DriverError> {

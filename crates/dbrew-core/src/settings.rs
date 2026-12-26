@@ -102,7 +102,8 @@ pub enum SchemaSection {
 }
 
 /// A tab of the main panel, kept so the next start can open it again: a table, a query with
-/// its text, a diagram with what the user arranged in it, or the structure of a schema.
+/// its text, a diagram with what the user arranged in it, the structure of a schema, or the users of
+/// a server.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(
     tag = "kind",
@@ -147,6 +148,13 @@ pub enum SavedTab {
         /// The function or trigger that is open in its section.
         #[serde(default)]
         item_id: Option<String>,
+    },
+    Users {
+        id: String,
+        title: String,
+        connection_id: String,
+        /// The id of the user it is opened on; none shows the list.
+        user_id: Option<String>,
     },
 }
 

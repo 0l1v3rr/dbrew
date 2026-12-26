@@ -7,6 +7,7 @@ import type {
   TableStructure_Serialize,
 } from "@/bindings.gen.ts";
 import type { SchemaNode } from "@/features/connections/types.ts";
+import { demoAccessSql } from "@/features/users/demo-access-sql.ts";
 import { demoForeignKeys, demoSchema, demoTableDetails } from "@/features/demo/demo-schema.ts";
 
 const comments: Record<string, string> = {
@@ -246,6 +247,8 @@ export const demoDatabaseOptions: DatabaseOptions = {
 export function demoChangeSql(change: StructureChange): string {
   const cascade = "cascade" in change && change.cascade ? " CASCADE" : "";
   switch (change.kind) {
+    case "access":
+      return demoAccessSql(change.change);
     case "createDatabase":
       return `CREATE DATABASE "${change.name}"${change.encoding ? ` ENCODING '${change.encoding}'` : ""}${change.collation ? ` LOCALE '${change.collation}'` : ""};`;
     case "createTable": {

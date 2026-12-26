@@ -9,6 +9,7 @@ use dbrew_core::ServerEndpoint;
 
 use crate::DriverError;
 
+pub(crate) mod access;
 mod details;
 mod names;
 mod relation;

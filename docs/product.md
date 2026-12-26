@@ -73,7 +73,7 @@ use AI coding tools such as Claude Code.
   MariaDB: engine, collation, auto increment, created, updated; SQLite: strict, without rowid).
   Search by name or comment, sort by name, rows or a size.
 - A schema has sections (D-053): Tables and Views, Functions, Triggers and Types; a table has
-  Columns, Indexes, Foreign Keys, Checks, Triggers and Information. Each shows its count.
+  Columns, Indexes, Foreign Keys, Checks, Triggers, Permissions and Information. Each shows its count.
 - Functions and triggers are read only: a list, and the source with what it is (arguments, what
   it returns, language; for a trigger its table, when it runs and the function it calls). The
   search looks into the source too. A click on a function in the sidebar opens it here.
@@ -104,6 +104,29 @@ use AI coding tools such as Claude Code.
 - Count Rows: the calculator button next to the rows of a table or view, or its right-click
   menu, counts them exactly (D-052). Another click stops it. Information counts by itself.
 - Not built yet, on purpose: see Structure extras in [ideas.md](ideas.md).
+
+### Users and Permissions
+
+- For PostgreSQL, MySQL and MariaDB (D-055). No superuser is needed, only the right to do it: what
+  the user of the connection may not change is disabled, and the database has the last word.
+- Users (right-click a connection) opens a tab with the users and roles of the server, without the
+  ones that came with it. New User and Edit: name, host (MySQL, MariaDB), password, connection
+  limit, password expiry (PostgreSQL), log in, create databases, manage users, superuser
+  (PostgreSQL, for a superuser). A role is a set of permissions for several users.
+- Generate makes a password of 24 letters, digits and underscores, shown and ready to copy. The SQL
+  on screen has it masked.
+- A user has Permissions, Member Of (its roles) and Settings. Permissions is a grid of checkboxes
+  for one schema: the database or server, the schema, and each table. PostgreSQL also has Future
+  Tables (what the user of the connection creates later) and All Tables, which ticks every table.
+  The All column ticks a whole row, and its head the whole grid (never every database of a server).
+- The Permissions section of a table in the Structure tab is the same grid with every user.
+- Ticks stay pending until Review shows the SQL and it runs. They survive looking at another
+  part of the tab, and closing the tab asks first.
+- A dimmed tick is inherited (a role, a wider grant, the owner, a superuser): it says from where
+  and is changed there.
+- When a user gets a table in a PostgreSQL schema it cannot reach, the review offers USAGE on it.
+- Drop User asks for the name. PostgreSQL refuses while the user owns something or has permissions;
+  a checkbox takes those back and hands over what it owns in this database first.
 
 ### Data Grid
 
@@ -184,7 +207,7 @@ use AI coding tools such as Claude Code.
 ## Non-Goals
 
 - Cloud features: hosted databases, accounts, team sync, sharing.
-- Being a full administration suite (user management, backups, server monitoring).
+- Being a full administration suite. Users and permissions are in (D-055); server monitoring is not.
 - Supporting every database. Four engines, done well.
 
 More ideas, not yet planned, are in [ideas.md](ideas.md).

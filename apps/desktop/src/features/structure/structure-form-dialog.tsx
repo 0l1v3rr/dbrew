@@ -111,7 +111,7 @@ export function StructureFormDialog({
               )}
             </DialogDescription>
           </div>
-          <FieldGroup className="min-h-0 gap-5 overflow-y-auto px-6 pt-1 pb-6">
+          <FieldGroup className="min-h-0 gap-5 overflow-y-auto px-6 pt-1 pb-6 empty:hidden">
             {children}
           </FieldGroup>
           <div className="flex shrink-0 flex-col gap-3 border-t bg-inset px-6 py-4">

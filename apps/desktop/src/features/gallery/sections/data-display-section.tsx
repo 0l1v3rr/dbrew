@@ -31,6 +31,7 @@ import {
 import { demoConnections, demoProjects } from "@/features/connections/demo-connections.ts";
 import { ProjectIcon } from "@/features/connections/project-icon.tsx";
 import { connectionName } from "@/features/connections/types.ts";
+import { PermissionGridDemo } from "@/features/gallery/blocks/permission-grid-demo.tsx";
 import { GalleryExample } from "@/features/gallery/gallery-example.tsx";
 import { GallerySection } from "@/features/gallery/gallery-section.tsx";
 
@@ -127,6 +128,13 @@ export function DataDisplaySection(): React.JSX.Element {
             ))}
           </TableBody>
         </Table>
+      </GalleryExample>
+      <GalleryExample
+        title="Permission Grid"
+        description="PermissionGrid with a PendingBar: a box for every permission. A changed one is tinted until it is reviewed, one that is inherited is dimmed and says where it comes from."
+        className="p-0"
+      >
+        <PermissionGridDemo />
       </GalleryExample>
       <GalleryExample
         title="Code Block"

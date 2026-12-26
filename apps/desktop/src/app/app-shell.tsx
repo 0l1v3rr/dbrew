@@ -154,6 +154,26 @@ export function AppShell(): React.JSX.Element {
     setActiveConnectionId(structureConnectionId);
   }
 
+  function openUsers(usersConnectionId: string, name: string): void {
+    const id = `${usersConnectionId}:users`;
+    setTabs((current) => ({
+      tabs: current.tabs.some((tab) => tab.id === id)
+        ? current.tabs
+        : [
+            ...current.tabs,
+            {
+              kind: "users",
+              id,
+              title: `${name} Users`,
+              connectionId: usersConnectionId,
+              userId: null,
+            },
+          ],
+      activeId: id,
+    }));
+    setActiveConnectionId(usersConnectionId);
+  }
+
   function showDatabase(serverConnectionId: string, database: string): void {
     store
       .addDatabase(serverConnectionId, database)
@@ -211,6 +231,9 @@ export function AppShell(): React.JSX.Element {
             onViewStructure={(next, node) => {
               openStructure(next.id, connectionName(next), node && locationOf(next.schema, node));
             }}
+            onViewUsers={(next) => {
+              openUsers(next.id, connectionName(next));
+            }}
             onCreateDatabase={setCreatingDatabaseOn}
             onNewQuery={(next, node) => {
               openQuery(next.id, node?.id ?? null);
@@ -267,6 +290,14 @@ export function AppShell(): React.JSX.Element {
                 ...current,
                 tabs: current.tabs.map((tab) =>
                   tab.kind === "structure" && tab.id === tabId ? { ...tab, ...location } : tab,
+                ),
+              }));
+            }}
+            onUsersChange={(tabId, userId) => {
+              setTabs((current) => ({
+                ...current,
+                tabs: current.tabs.map((tab) =>
+                  tab.kind === "users" && tab.id === tabId ? { ...tab, userId } : tab,
                 ),
               }));
             }}

@@ -2,9 +2,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use dbrew_core::{
-    Connection, ConnectionSecrets, DatabaseOptions, ForeignKey, QueryResult, RowChange, SchemaNode,
-    SchemaObjects, SchemaStructure, StructureChange, TableDetails, TablePage, TableQuery,
-    TableStructure,
+    AccessGrid, Connection, ConnectionSecrets, DatabaseOptions, ForeignKey, QueryResult, RowChange,
+    SchemaNode, SchemaObjects, SchemaStructure, StructureChange, TableDetails, TablePage,
+    TableQuery, TableStructure, UserList,
 };
 use tokio::sync::RwLock;
 
@@ -83,12 +83,49 @@ impl Sessions {
         self.driver(id).await?.database_options().await
     }
 
+    pub async fn users(&self, id: &str) -> Result<UserList, DriverError> {
+        self.driver(id).await?.users().await
+    }
+
+    pub async fn table_access(&self, id: &str, table: &str) -> Result<AccessGrid, DriverError> {
+        self.driver(id).await?.table_access(table).await
+    }
+
+    pub async fn user_access(
+        &self,
+        id: &str,
+        user: &str,
+        schema: &str,
+    ) -> Result<AccessGrid, DriverError> {
+        self.driver(id).await?.user_access(user, schema).await
+    }
+
+    /// The SQL of a change for the user to read, so without the password in it.
     pub async fn structure_sql(
         &self,
         id: &str,
         change: &StructureChange,
     ) -> Result<String, DriverError> {
-        self.driver(id).await?.structure_sql(change).await
+        self.driver(id).await?.structure_sql(&change.masked()).await
+    }
+
+    /// Runs a change with a password in it. `shown` is the SQL the user read: when the change
+    /// would be another one by now, nothing runs.
+    pub async fn run_change(
+        &self,
+        id: &str,
+        run_id: &str,
+        change: &StructureChange,
+        shown: &str,
+    ) -> Result<QueryResult, DriverError> {
+        let driver = self.driver(id).await?;
+        if driver.structure_sql(&change.masked()).await? != shown {
+            return Err(DriverError::InvalidChange(
+                "the database changed in the meantime: check the SQL again",
+            ));
+        }
+        let sql = driver.structure_sql(change).await?;
+        driver.run_query(run_id, &sql).await
     }
 
     pub async fn table_page(

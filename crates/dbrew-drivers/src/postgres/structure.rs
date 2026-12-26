@@ -1,16 +1,17 @@
 use async_trait::async_trait;
 use dbrew_core::{
-    CheckStructure, ColumnInput, ColumnKey, ColumnStructure, DatabaseOptions, ForeignKeyStructure,
-    IndexStructure, Property, RelationKind, RelationSummary, SchemaStructure, TableStructure,
+    AccessChange, CheckStructure, ColumnInput, ColumnKey, ColumnStructure, DatabaseOptions,
+    ForeignKeyStructure, IndexStructure, Property, RelationKind, RelationSummary, SchemaStructure,
+    TableStructure,
 };
 use sqlx::PgPool;
 
-use super::{DIALECT, Postgres, relation_detail};
+use super::{DIALECT, Postgres, access, relation_detail};
 use crate::DriverError;
 use crate::sql::quote;
 use crate::sql::structure::{self, Comments, Ddl, Structures, Target};
 
-const DDL: Ddl = Ddl {
+pub(super) const DDL: Ddl = Ddl {
     dialect: &DIALECT,
     quote: '"',
     truncate: "TRUNCATE TABLE",
@@ -491,6 +492,10 @@ impl Structures for Postgres {
             .fetch_one(&self.pool)
             .await?;
         Ok(create_database(name, encoding, collation, has_providers))
+    }
+
+    async fn access_sql(&self, change: &AccessChange) -> Result<String, DriverError> {
+        access::change_sql(&self.pool, change).await
     }
 
     async fn schema_ident(&self, id: &str) -> Result<String, DriverError> {

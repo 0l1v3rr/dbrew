@@ -1,3 +1,4 @@
+pub mod access;
 pub mod connection;
 pub mod engine;
 pub mod favicon;
@@ -10,6 +11,10 @@ pub mod settings;
 pub mod structure;
 pub mod table;
 
+pub use access::{
+    AccessCell, AccessChange, AccessGrid, AccessRow, DatabaseUser, GrantChange, GrantTarget,
+    NewPassword, Privilege, UserInput, UserList, UserSupport,
+};
 pub use connection::{
     Connection, ConnectionConfig, ConnectionInput, ConnectionSecrets, ConnectionTest, Endpoint,
     Environment, FieldValue, FileEndpoint, InvalidConnection, SSH_PASSPHRASE, SSH_PASSWORD,

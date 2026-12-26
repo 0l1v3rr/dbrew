@@ -2,6 +2,17 @@
 
 One line per lesson: date, what happened, the rule now. Newest first.
 
+- 2026-12-26: The permission grid got its own Discard and Review buttons and a native date input,
+  though the table's bottom bar had Save, Cancel and "N pending" and shadcn has a calendar. Oliver
+  had asked for consistency many times. Before building a bar, button or input, look for the screen
+  that already does the same job and extract its part (now `PendingActions`, `DateField`).
+- 2026-12-26: One tick in a grid of 3,500 checkboxes took 760 ms, though React needed 10: Base UI
+  puts a hidden form input next to every checkbox, and painting them all is slow. Hide the input
+  where nothing submits a form, and measure a large list in the browser, not only in React.
+- 2026-12-26: Disabled checkboxes were not dimmed. Base UI renders a `span`, which `disabled:`
+  never matches. Style its states with `data-disabled:`, and look at every state on a screenshot.
+- 2026-12-26: PostgreSQL answers a `REVOKE` of a grant someone else made with success and changes
+  nothing. Check the catalog after a change to permissions, never only that the SQL ran.
 - 2026-12-25: `ORDER BY collation` is a syntax error in PostgreSQL, where `collation` is a reserved
   word, though `AS collation` works. Use `ORDER BY 1, 2` or another alias, and run catalog queries
   against the test databases before building on them.

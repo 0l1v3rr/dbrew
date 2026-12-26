@@ -3,9 +3,10 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use dbrew_core::{
-    ConnectionConfig, ConnectionSecrets, ConnectionTest, DatabaseOptions, Endpoint, Engine, Field,
-    ForeignKey, QueryResult, RowChange, SSH_PASSPHRASE, SchemaNode, SchemaObjects, SchemaStructure,
-    ServerEndpoint, SshAuth, StructureChange, TableDetails, TablePage, TableQuery, TableStructure,
+    AccessGrid, ConnectionConfig, ConnectionSecrets, ConnectionTest, DatabaseOptions, Endpoint,
+    Engine, Field, ForeignKey, QueryResult, RowChange, SSH_PASSPHRASE, SchemaNode, SchemaObjects,
+    SchemaStructure, ServerEndpoint, SshAuth, StructureChange, TableDetails, TablePage, TableQuery,
+    TableStructure, UserList,
 };
 
 use crate::tunnel::Tunnel;
@@ -45,6 +46,10 @@ pub enum DriverError {
     UnknownSchema(String),
     #[error("table {0} does not exist")]
     UnknownTable(String),
+    #[error("user {0} does not exist")]
+    UnknownUser(String),
+    #[error("{0}")]
+    Forbidden(&'static str),
     #[error("column {0} does not exist")]
     UnknownColumn(String),
     #[error("{0}")]
@@ -81,6 +86,13 @@ pub trait Driver: Send + Sync {
     async fn table_structure(&self, table: &str) -> Result<TableStructure, DriverError>;
     /// The encodings and collations a new database on this server can have.
     async fn database_options(&self) -> Result<DatabaseOptions, DriverError>;
+    /// The users and roles of the server.
+    async fn users(&self) -> Result<UserList, DriverError>;
+    /// What every user may do with a table or view. `table` is the id of its node.
+    async fn table_access(&self, table: &str) -> Result<AccessGrid, DriverError>;
+    /// What a user may do in a schema: with the schema itself and what is above it, and with
+    /// each of its tables.
+    async fn user_access(&self, user: &str, schema: &str) -> Result<AccessGrid, DriverError>;
     /// The SQL that makes a change to the structure. It runs nothing: the user reads the SQL
     /// first, and `run_query` runs it.
     async fn structure_sql(&self, change: &StructureChange) -> Result<String, DriverError>;
@@ -143,6 +155,18 @@ impl Driver for Tunneled {
 
     async fn database_options(&self) -> Result<DatabaseOptions, DriverError> {
         self.driver.database_options().await
+    }
+
+    async fn users(&self) -> Result<UserList, DriverError> {
+        self.driver.users().await
+    }
+
+    async fn table_access(&self, table: &str) -> Result<AccessGrid, DriverError> {
+        self.driver.table_access(table).await
+    }
+
+    async fn user_access(&self, user: &str, schema: &str) -> Result<AccessGrid, DriverError> {
+        self.driver.user_access(user, schema).await
     }
 
     async fn structure_sql(&self, change: &StructureChange) -> Result<String, DriverError> {

@@ -1,7 +1,8 @@
 use dbrew_core::{
-    ConnectionConfig, ConnectionInput, ConnectionSecrets, ConnectionTest, DatabaseOptions, Field,
-    ForeignKey, QueryResult, RowChange, SchemaNode, SchemaObjects, SchemaStructure,
-    StructureChange, TableDetails, TablePage, TableQuery, TableStructure,
+    AccessGrid, ConnectionConfig, ConnectionInput, ConnectionSecrets, ConnectionTest,
+    DatabaseOptions, Field, ForeignKey, QueryResult, RowChange, SchemaNode, SchemaObjects,
+    SchemaStructure, StructureChange, TableDetails, TablePage, TableQuery, TableStructure,
+    UserList,
 };
 use dbrew_drivers::{DriverError, Sessions};
 use dbrew_store::Store;
@@ -232,6 +233,45 @@ pub async fn add_database_connection(
     Ok(Some(
         store.add_database_connection(&id, &database).await?.id,
     ))
+}
+
+#[tauri::command]
+pub async fn load_users(
+    sessions: State<'_, Sessions>,
+    id: String,
+) -> Result<UserList, CommandError> {
+    Ok(sessions.users(&id).await?)
+}
+
+#[tauri::command]
+pub async fn load_table_access(
+    sessions: State<'_, Sessions>,
+    id: String,
+    table: String,
+) -> Result<AccessGrid, CommandError> {
+    Ok(sessions.table_access(&id, &table).await?)
+}
+
+#[tauri::command]
+pub async fn load_user_access(
+    sessions: State<'_, Sessions>,
+    id: String,
+    user: String,
+    schema: String,
+) -> Result<AccessGrid, CommandError> {
+    Ok(sessions.user_access(&id, &user, &schema).await?)
+}
+
+/// Runs a change with a password, which `structure_change_sql` masks in the SQL it shows.
+#[tauri::command]
+pub async fn run_password_change(
+    sessions: State<'_, Sessions>,
+    id: String,
+    run_id: String,
+    change: StructureChange,
+    sql: String,
+) -> Result<QueryResult, CommandError> {
+    Ok(sessions.run_change(&id, &run_id, &change, &sql).await?)
 }
 
 /// The SQL of a change to the structure, for the user to read. `run_query` runs it.

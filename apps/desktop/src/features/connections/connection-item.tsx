@@ -41,6 +41,7 @@ export type ConnectionItemProps = {
   onNewQuery: (node?: SchemaNode) => void;
   onViewDiagram: () => void;
   onViewStructure: (node?: SchemaNode) => void;
+  onViewUsers: () => void;
   onCreateDatabase: () => void;
   onEdit: () => void;
   onDuplicate: () => void;
@@ -73,6 +74,7 @@ export function ConnectionItem({
   onNewQuery,
   onViewDiagram,
   onViewStructure,
+  onViewUsers,
   onCreateDatabase,
   onEdit,
   onDuplicate,
@@ -103,6 +105,7 @@ export function ConnectionItem({
     onViewStructure: () => {
       onViewStructure();
     },
+    onViewUsers: engine?.managesUsers ? onViewUsers : undefined,
     onCreateDatabase: engine?.createsDatabases ? onCreateDatabase : undefined,
     onConnect,
     onDisconnect,

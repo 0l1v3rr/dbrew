@@ -29,6 +29,9 @@ its own is the update check, which you can turn off.
   Create a new database on a server, with its encoding and collation, and get a connection to it.
   Production is always marked in red.
 - **Schema tree:** schemas, tables, views, functions and columns with their types and keys.
+- **Users and permissions:** create users and roles with a generated password, and set what each may
+  do with every table in a grid of checkboxes. See the SQL before it runs (PostgreSQL, MySQL,
+  MariaDB).
 - **Structure:** the tables and views of a schema with their rows, sizes and comments, and for a
   table its columns, indexes, foreign keys and checks. Create and rename tables, add, change and
   drop their parts, count rows exactly, truncate or drop tables, with the SQL shown before it

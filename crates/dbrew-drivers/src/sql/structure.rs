@@ -3,8 +3,9 @@
 
 use async_trait::async_trait;
 use dbrew_core::{
-    ColumnInput, ColumnStructure, DatabaseEncoding, ForeignKeyInput, ForeignKeyStructure,
-    IndexKind, IndexStructure, ReferentialAction, StructureChange, StructureSupport,
+    AccessChange, ColumnInput, ColumnStructure, DatabaseEncoding, ForeignKeyInput,
+    ForeignKeyStructure, IndexKind, IndexStructure, ReferentialAction, StructureChange,
+    StructureSupport,
 };
 
 use super::{Dialect, check_filter, quote};
@@ -79,6 +80,8 @@ pub(crate) trait Structures: Sync {
         encoding: Option<&str>,
         collation: Option<&str>,
     ) -> Result<String, DriverError>;
+    /// The SQL of a change to the users or their permissions.
+    async fn access_sql(&self, change: &AccessChange) -> Result<String, DriverError>;
     /// The quoted name of the schema with this node id.
     async fn schema_ident(&self, id: &str) -> Result<String, DriverError>;
     async fn target(&self, id: &str) -> Result<Target, DriverError>;
@@ -152,6 +155,7 @@ pub(crate) async fn change_sql(
                 .create_database(&ddl.name(name)?, encoding.as_deref(), collation.as_deref())
                 .await
         }
+        StructureChange::Access { change } => engine.access_sql(change).await,
         StructureChange::CreateTable {
             schema,
             name,

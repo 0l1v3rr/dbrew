@@ -2,18 +2,18 @@ use std::collections::HashSet;
 
 use async_trait::async_trait;
 use dbrew_core::{
-    CheckStructure, ColumnInput, ColumnKey, ColumnStructure, DatabaseOptions, Property,
-    RelationKind, RelationSummary, SchemaStructure, TableStructure,
+    AccessChange, CheckStructure, ColumnInput, ColumnKey, ColumnStructure, DatabaseOptions,
+    Property, RelationKind, RelationSummary, SchemaStructure, TableStructure,
 };
 use sqlx::MySqlPool;
 
-use super::{DIALECT, Flavor, Mysql, error_number, quote, split_table_id, table_id};
+use super::{DIALECT, Flavor, Mysql, access, error_number, quote, split_table_id, table_id};
 use crate::DriverError;
 use crate::sql::structure::{self, Comments, Ddl, IndexColumn, KeyColumn, Structures, Target};
 use crate::sql::{take_quoted, unquote, unwrapped};
 
 // MySQL has no CASCADE that does anything, and it truncates one table per statement.
-const DDL: Ddl = Ddl {
+pub(super) const DDL: Ddl = Ddl {
     dialect: &DIALECT,
     quote: '`',
     truncate: "TRUNCATE TABLE",
@@ -628,6 +628,10 @@ impl Structures for Mysql {
         collation: Option<&str>,
     ) -> Result<String, DriverError> {
         create_database(name, encoding, collation)
+    }
+
+    async fn access_sql(&self, change: &AccessChange) -> Result<String, DriverError> {
+        access::change_sql(&self.pool, self.flavor, change).await
     }
 
     async fn schema_ident(&self, id: &str) -> Result<String, DriverError> {

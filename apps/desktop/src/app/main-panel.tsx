@@ -3,6 +3,7 @@ import {
   NetworkIcon,
   PanelLeftOpenIcon,
   TableIcon,
+  UsersIcon,
   WorkflowIcon,
 } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
@@ -55,11 +56,16 @@ const StructureView = lazy(async () => ({
   default: (await import("@/features/structure/structure-view.tsx")).StructureView,
 }));
 
+const UsersView = lazy(async () => ({
+  default: (await import("@/features/users/users-view.tsx")).UsersView,
+}));
+
 const tabIcons = {
   table: TableIcon,
   query: FileCodeIcon,
   diagram: WorkflowIcon,
   structure: NetworkIcon,
+  users: UsersIcon,
 };
 
 export type MainPanelProps = {
@@ -74,6 +80,7 @@ export type MainPanelProps = {
   onQueryChange: (tabId: string, sql: string) => void;
   onDiagramChange: (tabId: string, layout: DiagramLayout) => void;
   onStructureChange: (tabId: string, location: StructureTarget) => void;
+  onUsersChange: (tabId: string, userId: string | null) => void;
   onOpenTable: (connectionId: string, table: { id: string; label: string }) => void;
   onOpenQuery: (connectionId: string, tableId: string) => void;
   onConnect: (connectionId: string) => void;
@@ -92,6 +99,7 @@ export function MainPanel({
   onQueryChange,
   onDiagramChange,
   onStructureChange,
+  onUsersChange,
   onOpenTable,
   onOpenQuery,
   onConnect,
@@ -238,6 +246,23 @@ export function MainPanel({
                       }}
                       onRefreshConnection={() => {
                         onRefreshConnection(tab.connectionId);
+                      }}
+                      onPendingCountChange={(count) => {
+                        setPendingCount(tab.id, count);
+                      }}
+                    />
+                  ) : tab.kind === "users" ? (
+                    <UsersView
+                      connection={tabConnection}
+                      userId={tab.userId}
+                      onNavigate={(userId) => {
+                        onUsersChange(tab.id, userId);
+                      }}
+                      onConnect={() => {
+                        onConnect(tab.connectionId);
+                      }}
+                      onPendingCountChange={(count) => {
+                        setPendingCount(tab.id, count);
                       }}
                     />
                   ) : (

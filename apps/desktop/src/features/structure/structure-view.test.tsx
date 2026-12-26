@@ -12,6 +12,7 @@ import type {
 } from "@/features/structure/api.ts";
 import type { StructureLocation } from "@/features/structure/structure-model.ts";
 import { StructureView } from "@/features/structure/structure-view.tsx";
+import type { AccessGrid } from "@/features/users/api.ts";
 import { mockCommands } from "@/test/tauri.ts";
 
 const schema: SchemaNode[] = [
@@ -210,6 +211,7 @@ function renderView(
           onNewQuery={vi.fn()}
           onConnect={vi.fn()}
           onRefreshConnection={onRefreshConnection}
+          onPendingCountChange={vi.fn()}
         />
       </Toaster>
     </TooltipProvider>,
@@ -696,6 +698,7 @@ describe("StructureView", () => {
           onOpenTable={vi.fn()}
           onNewQuery={vi.fn()}
           onConnect={vi.fn()}
+          onPendingCountChange={vi.fn()}
           onRefreshConnection={() => {
             setStatus("connecting");
             setTimeout(() => {
@@ -945,5 +948,39 @@ describe("StructureView", () => {
 
     await screen.findByText("Dropped orders_total_check");
     expect(screen.getByRole("tab", { name: /Checks/ })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("shows what every user may do with a table, and only where the engine has users", async () => {
+    const access: AccessGrid = {
+      privileges: [{ name: "SELECT", hint: "Read rows" }],
+      gate: "public",
+      rows: [
+        {
+          user: "app",
+          current: false,
+          target: { kind: "table", table: "public.orders" },
+          name: "app",
+          detail: null,
+          gated: false,
+          cells: [
+            { privilege: "SELECT", granted: true, grantable: false, via: [], canChange: true },
+          ],
+        },
+      ],
+    };
+    const load = vi.fn(() => access);
+    renderView(onOrders, { load_table_access: load });
+
+    fireEvent.click(await screen.findByRole("tab", { name: "Permissions" }));
+
+    expect(await screen.findByRole("checkbox", { name: "Select for app" })).toBeChecked();
+    expect(load).toHaveBeenCalledExactlyOnceWith({ id: "c1", table: "public.orders" });
+  });
+
+  it("has no permissions for an engine without users", async () => {
+    renderView(onOrders, {}, connection({ engine: "sqlite" }));
+
+    expect(await screen.findByRole("tab", { name: "Information" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Permissions" })).not.toBeInTheDocument();
   });
 });

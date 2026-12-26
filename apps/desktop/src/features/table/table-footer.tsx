@@ -1,6 +1,7 @@
 import type { ReadOnlyReason } from "@/bindings.gen.ts";
 import type { SelectionStats } from "@/components/data-grid/selection-stats.ts";
 import { OptionSelect } from "@/components/option-select.tsx";
+import { PendingActions } from "@/components/pending-actions.tsx";
 import { ProductionBadge } from "@/components/production-badge.tsx";
 import { ReadOnlyBadge } from "@/components/read-only-badge.tsx";
 import { StatusBar } from "@/components/status-bar.tsx";
@@ -10,14 +11,12 @@ import { Spinner } from "@/components/ui/spinner.tsx";
 import { rowLimits } from "@/features/settings/preferences-store.ts";
 import {
   CalculatorIcon,
-  CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CopyPlusIcon,
   PlusIcon,
   RotateCwIcon,
   Trash2Icon,
-  Undo2Icon,
 } from "lucide-react";
 
 export type TableFooterProps = {
@@ -135,32 +134,14 @@ export function TableFooter({
         }}
       />
       {divider}
-      <TooltipIconButton
-        label="Save Changes"
+      <PendingActions
+        count={pendingCount}
+        action="Save"
         shortcut={["mod", "s"]}
-        size="xs"
-        variant={pendingCount > 0 ? "default" : "ghost"}
-        disabled={pendingCount === 0 || saving}
-        onClick={onSave}
-      >
-        {saving ? <Spinner data-icon="inline-start" /> : <CheckIcon data-icon="inline-start" />}
-        <span className="@max-2xl:hidden">Save</span>
-      </TooltipIconButton>
-      <TooltipIconButton
-        label="Cancel Changes"
-        size="xs"
-        className="hover:text-destructive"
-        disabled={pendingCount === 0 || saving}
-        onClick={onCancel}
-      >
-        <Undo2Icon data-icon="inline-start" />
-        <span className="@max-2xl:hidden">Cancel</span>
-      </TooltipIconButton>
-      {pendingCount > 0 && (
-        <span className="px-1.5 font-medium whitespace-nowrap text-warning">
-          {pendingCount.toLocaleString()} <span className="@max-2xl:hidden">pending</span>
-        </span>
-      )}
+        busy={saving}
+        onAction={onSave}
+        onCancel={onCancel}
+      />
       {divider}
       <TooltipIconButton label="Add Row" size="xs" disabled={locked} onClick={onAddRow}>
         <PlusIcon data-icon="inline-start" />

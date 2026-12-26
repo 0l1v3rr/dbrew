@@ -4,13 +4,14 @@ use std::sync::atomic::AtomicBool;
 
 use async_trait::async_trait;
 use dbrew_core::{
-    ColumnKey, ConnectionConfig, DataKind, DatabaseOptions, Endpoint, ForeignKey, QueryResult,
-    RowChange, SchemaNode, SchemaNodeKind, SchemaObjects, SchemaStructure, StructureChange,
-    TableDetails, TablePage, TableQuery, TableStructure,
+    AccessGrid, ColumnKey, ConnectionConfig, DataKind, DatabaseOptions, Endpoint, ForeignKey,
+    QueryResult, RowChange, SchemaNode, SchemaNodeKind, SchemaObjects, SchemaStructure,
+    StructureChange, TableDetails, TablePage, TableQuery, TableStructure, UserList,
 };
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow, SqliteValueRef};
 use sqlx::{ConnectOptions, Connection, Decode, Row, SqlitePool, TypeInfo, ValueRef};
 
+use crate::sql::access::NO_USERS;
 use crate::sql::{self, Catalog, Dialect, Escapes, ForeignKeyPart, IndexPart, Indexes};
 use crate::{CONNECT_TIMEOUT, Driver, DriverError, tunnel};
 
@@ -362,6 +363,18 @@ impl Driver for Sqlite {
 
     async fn database_options(&self) -> Result<DatabaseOptions, DriverError> {
         Err(structure::NO_SERVER)
+    }
+
+    async fn users(&self) -> Result<UserList, DriverError> {
+        Err(NO_USERS)
+    }
+
+    async fn table_access(&self, _table: &str) -> Result<AccessGrid, DriverError> {
+        Err(NO_USERS)
+    }
+
+    async fn user_access(&self, _user: &str, _schema: &str) -> Result<AccessGrid, DriverError> {
+        Err(NO_USERS)
     }
 
     async fn structure_sql(&self, change: &StructureChange) -> Result<String, DriverError> {

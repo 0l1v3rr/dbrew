@@ -22,6 +22,8 @@ pub struct EngineSpec {
     pub auth_methods: &'static [AuthMethod],
     /// The user can create a database on the server of a connection.
     pub creates_databases: bool,
+    /// The server has users with permissions of their own.
+    pub manages_users: bool,
     pub coming_soon: bool,
 }
 
@@ -125,6 +127,7 @@ const POSTGRES: EngineSpec = EngineSpec {
         fields: &[text("user", "User", "postgres"), PASSWORD],
     }],
     creates_databases: true,
+    manages_users: true,
     coming_soon: false,
 };
 
@@ -138,6 +141,7 @@ const MYSQL: EngineSpec = EngineSpec {
         fields: &[text("user", "User", "root"), PASSWORD],
     }],
     creates_databases: true,
+    manages_users: true,
     coming_soon: false,
 };
 
@@ -152,6 +156,7 @@ const SQLITE: EngineSpec = EngineSpec {
     fields: &[],
     auth_methods: &[],
     creates_databases: false,
+    manages_users: false,
     coming_soon: false,
 };
 
@@ -177,6 +182,7 @@ const REDIS: EngineSpec = EngineSpec {
         ],
     }],
     creates_databases: false,
+    manages_users: false,
     coming_soon: true,
 };
 
@@ -371,6 +377,7 @@ mod tests {
                     ]
                 }],
                 "createsDatabases": false,
+                "managesUsers": false,
                 "comingSoon": true
             })
         );

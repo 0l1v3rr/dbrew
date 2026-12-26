@@ -69,7 +69,7 @@ export function InputsSection(): React.JSX.Element {
     >
       <GalleryExample
         title="Form Components"
-        description="ChoiceCardGroup (a card that is not ready yet is disabled with a ComingSoonBadge), then a FormSection card with TextField, FormField, PasswordInput and SwitchField. Errors sit under the field."
+        description="ChoiceCardGroup (a card that is not ready yet is disabled with a ComingSoonBadge), then a FormSection card with TextField, FormField, PasswordInput, NewPasswordField, DateField and SwitchField. Errors sit under the field."
       >
         <FormComponentsDemo />
       </GalleryExample>

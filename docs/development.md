@@ -97,6 +97,9 @@ run. These are local test logins, not secrets. Keep this table in step with `com
 | Redis 8       | `localhost` | `63790` | index 0 (`shop:*`), 1 and 15 (`playground:*`)                         | no user, no password               | ACL user `dbrew_readonly`: read commands only        |
 | SSH bastion   | `localhost` | `22220` | tunnel to `postgres:5432`, `mysql:3306`, `mariadb:3306`, `redis:6379` | `dbrew` / `dbrew` or a key (below) |                                                      |
 
+The database servers also have `dbrew_analyst` (reads `reporting` through the role `dbrew_reporting`)
+and `dbrew_admin` (manages users), password `dbrew`. MySQL and MariaDB have `root` / `dbrew`.
+
 To try an SSH tunnel, use the bastion as the SSH server (user `dbrew`) and the name and port the
 bastion sees as the database host, for example `postgres` and `5432`. Not `localhost`: the bastion
 is its own container, so nothing listens on its port 5432. It accepts the password

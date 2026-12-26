@@ -2,9 +2,10 @@ use std::collections::HashSet;
 
 use async_trait::async_trait;
 use dbrew_core::{
-    ColumnKey, ConnectionConfig, ConnectionSecrets, DataKind, DatabaseOptions, Endpoint,
-    ForeignKey, QueryResult, RowChange, SchemaNode, SchemaNodeKind, SchemaObjects, SchemaStructure,
-    StructureChange, TableDetails, TablePage, TableQuery, TableStructure,
+    AccessGrid, ColumnKey, ConnectionConfig, ConnectionSecrets, DataKind, DatabaseOptions,
+    Endpoint, ForeignKey, QueryResult, RowChange, SchemaNode, SchemaNodeKind, SchemaObjects,
+    SchemaStructure, StructureChange, TableDetails, TablePage, TableQuery, TableStructure,
+    UserList,
 };
 use sqlx::mysql::{MySqlConnectOptions, MySqlPoolOptions, MySqlSslMode};
 use sqlx::{ConnectOptions, Connection, Executor, MySqlPool};
@@ -14,6 +15,7 @@ use crate::sql::{
 };
 use crate::{CONNECT_TIMEOUT, Driver, DriverError};
 
+mod access;
 mod objects;
 mod query;
 mod structure;
@@ -358,6 +360,18 @@ impl Driver for Mysql {
 
     async fn database_options(&self) -> Result<DatabaseOptions, DriverError> {
         structure::database_options(&self.pool, self.database.is_none()).await
+    }
+
+    async fn users(&self) -> Result<UserList, DriverError> {
+        access::users(&self.pool, self.flavor).await
+    }
+
+    async fn table_access(&self, table: &str) -> Result<AccessGrid, DriverError> {
+        access::table(&self.pool, self.flavor, table).await
+    }
+
+    async fn user_access(&self, user: &str, schema: &str) -> Result<AccessGrid, DriverError> {
+        access::user_grid(&self.pool, self.flavor, user, schema).await
     }
 
     async fn structure_sql(&self, change: &StructureChange) -> Result<String, DriverError> {

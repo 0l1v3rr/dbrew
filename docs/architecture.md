@@ -69,7 +69,8 @@ update it when the spec or the stored config changes.
   the spec; the UI builds the same rules with Zod in `connection-draft.ts`.
 - Drivers implement one `Driver` trait (D-016, D-031): `server_version`, `schema`, `table_page`,
   `count_rows`, `apply_changes`, `run_query`, `run_read_only`, `foreign_keys`, `table_details`,
-  `schema_structure`, `schema_objects`, `table_structure`, `database_options`, `structure_sql`, `close`. The
+  `schema_structure`, `schema_objects`, `table_structure`, `database_options`, `users`, `table_access`, `user_access`,
+  `structure_sql`, `close`. The
   factory `dbrew_drivers::connect(engine, config, secrets)` is the one place that maps an `Engine`
   to its driver; commands and the MCP server only use the trait. A driver reads `values` into its
   own settings. PostgreSQL, MySQL (D-044) and SQLite (D-047) have one, MariaDB shares MySQL's (D-046); the others are `coming_soon` in their spec, so the
@@ -80,7 +81,8 @@ update it when the spec or the stored config changes.
   statement, `Results` collects a run (D-039), `Runs` keeps what `stop_query` cancels, `tree`
   builds the schema tree from the engine's catalog rows, `details` works out from an engine's
   index and key rows which keys and columns are unique or indexed (D-045), `structure` writes
-  the SQL of a change to the structure from a `Ddl` that says how the engine differs (D-050) and
+  the SQL of a change to the structure from a `Ddl` that says how the engine differs (D-050),
+  `access` works out where a permission comes from (D-055) and
   `names` quotes and splits names. An engine says how its SQL differs in
   one `Dialect` (placeholders, the row of defaults, quotes and comments) and keeps only its
   catalog queries, connect options and value conversions in `<engine>.rs`, `<engine>/table.rs`
@@ -131,6 +133,8 @@ src/
                            (run_query; demo rows in the browser)
   features/structure/      The structure view of a tab: the tables of a schema, the columns,
                            indexes and keys of a table, truncate and drop (D-050)
+  features/users/          The users view of a tab, the permission grid and its review dialog,
+                           also for the Permissions section of a table (D-055)
   components/ui/           shadcn/ui (generated)
   components/data-grid/    DataGrid on Glide Data Grid, pending changes, clipboard, cell, header
                            and row menus, cell inspector
@@ -265,6 +269,12 @@ release; a Vitest test enforces it.
   looked up in the catalog (`<engine>/structure.rs` implements the `Structures` trait of
   `sql/structure.rs`, which writes most of it from the engine's `Ddl`), the dialog shows it,
   and `run_query` runs exactly that text. The tab saves only where it is (schema, table, section and the open function).
+- Users (right-click a connection whose spec has `manages_users`) opens the users tab with
+  `features/users/users-view.tsx` (D-055). `load_users` lists users and roles, `load_user_access`
+  and `load_table_access` return an `AccessGrid` (`dbrew-core/src/access.rs`), read by
+  `<engine>/access.rs`. `PermissionsPanel` loads a grid, `useEdits` keeps the pending ticks per grid
+  for the whole tab, `access-model.ts` turns them into a `setGrants` change. A change with a
+  password runs through `run_password_change`, every other one through `run_query`.
 - Create Database (right-click an open connection whose spec has `creates_databases`) opens
   `CreateDatabaseForm` from the app shell (D-054). It is a `StructureChange` like any other, so
   `structure_change_sql` writes the SQL and `run_query` runs it; `load_database_options` gives the

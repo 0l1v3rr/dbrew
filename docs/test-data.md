@@ -29,6 +29,8 @@ folder per engine, files run in name order.
 | `products_search`                         |     |       |         | yes    | FTS5 virtual table and its shadow tables                        |
 | `playground` database                     | yes | yes   | yes     |        | Switching databases                                             |
 | `dbrew_readonly` user (password `dbrew`)  | yes | yes   | yes     |        | Permission errors on write (Redis has an ACL user, see below)   |
+| `dbrew_reporting` role, `dbrew_analyst`   | yes | yes   | yes     |        | A user that reads `reporting` only through its role             |
+| `dbrew_admin` user (password `dbrew`)     | yes | yes   | yes     |        | Manages users without being root, grant option on `orders`      |
 
 `all_types` rows, by `label`:
 

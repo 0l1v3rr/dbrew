@@ -40,6 +40,11 @@ export const commands = {
 	addDatabaseConnection: (id: string, database: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("add_database_connection", { id, database }, options),
 	/** The SQL of a change to the structure, for the user to read. `run_query` runs it. */
 	structureChangeSql: (id: string, change: StructureChange_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("structure_change_sql", { id, change }, options),
+	loadUsers: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<UserList_Serialize>("load_users", { id }, options),
+	loadTableAccess: (id: string, table: string, options?: InvokeOptions) => __TAURI_INVOKE<AccessGrid_Serialize>("load_table_access", { id, table }, options),
+	loadUserAccess: (id: string, user: string, schema: string, options?: InvokeOptions) => __TAURI_INVOKE<AccessGrid_Serialize>("load_user_access", { id, user, schema }, options),
+	/** Runs a change with a password, which `structure_change_sql` masks in the SQL it shows. */
+	runPasswordChange: (id: string, runId: string, change: StructureChange_Deserialize, sql: string, options?: InvokeOptions) => __TAURI_INVOKE<QueryResult>("run_password_change", { id, runId, change, sql }, options),
 	loadTable: (id: string, table: string, query: TableQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TablePage_Serialize>("load_table", { id, table, query }, options),
 	/** Every row the filter leaves, counted. `stop_query` stops it by `run_id`. */
 	countRows: (id: string, runId: string, table: string, filter: string, options?: InvokeOptions) => __TAURI_INVOKE<number | null>("count_rows", { id, runId, table, filter }, options),
@@ -118,6 +123,102 @@ export const tauriEvents = {
 };
 
 /* Types */
+export type AccessCell = {
+	privilege: string,
+	/**  Granted on the target to the user itself, so it can be taken away here. */
+	granted: boolean,
+	/**  The user may grant it to others. */
+	grantable: boolean,
+	/**  Where else it comes from: a role, a wider grant, being the owner. */
+	via: string[],
+	/**  The user of this connection may change it, as far as the engine can tell. */
+	canChange: boolean,
+};
+
+/**  A change to the users of a server or to what they may do. Users are the ids of `DatabaseUser`. */
+export type AccessChange = AccessChange_Serialize | AccessChange_Deserialize;
+
+/**  A change to the users of a server or to what they may do. Users are the ids of `DatabaseUser`. */
+export type AccessChange_Deserialize = { kind: "createUser"; user: UserInput_Deserialize } | 
+/**  Changes `user` into `to`: only what differs from the user as it is. */
+{ kind: "editUser"; user: string; to: UserInput_Deserialize } | 
+/**
+ *  With `release`, what it owns in this database goes to the user of the connection and its
+ *  permissions there are taken back first.
+ */
+{ kind: "dropUser"; user: string; release: boolean } | { kind: "setGrants"; changes: GrantChange[]; 
+/**  Also lets the users who get a permission on a table reach its schema. */
+openGate: boolean } | 
+/**  Gives and takes away roles. */
+{ kind: "setRoles"; user: string; grant: string[]; revoke: string[] };
+
+/**  A change to the users of a server or to what they may do. Users are the ids of `DatabaseUser`. */
+export type AccessChange_Serialize = { kind: "createUser"; user: UserInput_Serialize } | 
+/**  Changes `user` into `to`: only what differs from the user as it is. */
+{ kind: "editUser"; user: string; to: UserInput_Serialize } | 
+/**
+ *  With `release`, what it owns in this database goes to the user of the connection and its
+ *  permissions there are taken back first.
+ */
+{ kind: "dropUser"; user: string; release: boolean } | { kind: "setGrants"; changes: GrantChange[]; 
+/**  Also lets the users who get a permission on a table reach its schema. */
+openGate: boolean } | 
+/**  Gives and takes away roles. */
+{ kind: "setRoles"; user: string; grant: string[]; revoke: string[] };
+
+/**  Who may do what: the users of one table, or the places of one user. */
+export type AccessGrid = AccessGrid_Serialize | AccessGrid_Deserialize;
+
+/**  Who may do what: the users of one table, or the places of one user. */
+export type AccessGrid_Deserialize = {
+	/**  The columns. */
+	privileges: Privilege[],
+	rows: AccessRow_Deserialize[],
+	/**  The schema of the tables, where a user needs a permission on it to reach them. */
+	gate?: string | null,
+};
+
+/**  Who may do what: the users of one table, or the places of one user. */
+export type AccessGrid_Serialize = {
+	/**  The columns. */
+	privileges: Privilege[],
+	rows: AccessRow_Serialize[],
+	/**  The schema of the tables, where a user needs a permission on it to reach them. */
+	gate: string | null,
+};
+
+export type AccessRow = AccessRow_Serialize | AccessRow_Deserialize;
+
+export type AccessRow_Deserialize = {
+	/**  The id of the user. */
+	user: string,
+	/**  It is the user of this connection. */
+	current: boolean,
+	target: GrantTarget,
+	/**  What tells the row from the others: the user, or the target. */
+	name: string,
+	detail?: string | null,
+	/**  The user cannot reach the table, whatever it was granted on it: see `AccessGrid::gate`. */
+	gated: boolean,
+	/**  One for every privilege the target knows. */
+	cells: AccessCell[],
+};
+
+export type AccessRow_Serialize = {
+	/**  The id of the user. */
+	user: string,
+	/**  It is the user of this connection. */
+	current: boolean,
+	target: GrantTarget,
+	/**  What tells the row from the others: the user, or the target. */
+	name: string,
+	detail: string | null,
+	/**  The user cannot reach the table, whatever it was granted on it: see `AccessGrid::gate`. */
+	gated: boolean,
+	/**  One for every privilege the target knows. */
+	cells: AccessCell[],
+};
+
 /**
  *  What an AI client may do on a connection through the MCP server (D-041). Each level includes
  *  the ones before it.
@@ -343,6 +444,65 @@ export type DatabaseOptions = {
 	showsEveryDatabase: boolean,
 };
 
+/**  A login or role of a server. `id` is the name its driver finds it by. */
+export type DatabaseUser = DatabaseUser_Serialize | DatabaseUser_Deserialize;
+
+/**  A login or role of a server. `id` is the name its driver finds it by. */
+export type DatabaseUser_Deserialize = {
+	id: string,
+	name: string,
+	/**  Where it may connect from, for an engine where that is part of the user. */
+	host?: string | null,
+	/**  A set of permissions to give to users, not somebody who logs in. */
+	role: boolean,
+	/**  The user of this connection. */
+	current: boolean,
+	/**  It came with the server. */
+	system: boolean,
+	superuser: boolean,
+	canLogIn: boolean,
+	createDatabases: boolean,
+	createUsers: boolean,
+	/**  When its password stops working, as the engine writes a time. */
+	expires?: string | null,
+	connectionLimit?: number | null,
+	properties: Property[],
+	/**  The ids of the roles it was given. */
+	memberOf: string[],
+	canEdit: boolean,
+	canDrop: boolean,
+	/**  The user of this connection may give it to others and take it away. */
+	canGrant: boolean,
+};
+
+/**  A login or role of a server. `id` is the name its driver finds it by. */
+export type DatabaseUser_Serialize = {
+	id: string,
+	name: string,
+	/**  Where it may connect from, for an engine where that is part of the user. */
+	host: string | null,
+	/**  A set of permissions to give to users, not somebody who logs in. */
+	role: boolean,
+	/**  The user of this connection. */
+	current: boolean,
+	/**  It came with the server. */
+	system: boolean,
+	superuser: boolean,
+	canLogIn: boolean,
+	createDatabases: boolean,
+	createUsers: boolean,
+	/**  When its password stops working, as the engine writes a time. */
+	expires: string | null,
+	connectionLimit: number | null,
+	properties: Property[],
+	/**  The ids of the roles it was given. */
+	memberOf: string[],
+	canEdit: boolean,
+	canDrop: boolean,
+	/**  The user of this connection may give it to others and take it away. */
+	canGrant: boolean,
+};
+
 /**  What a bug report needs: the version, the system and the end of the log file. */
 export type Diagnostics = {
 	version: string,
@@ -394,6 +554,8 @@ export type EngineSpec_Deserialize = {
 	authMethods: AuthMethod_Deserialize[],
 	/**  The user can create a database on the server of a connection. */
 	createsDatabases: boolean,
+	/**  The server has users with permissions of their own. */
+	managesUsers: boolean,
 	comingSoon: boolean,
 };
 
@@ -404,6 +566,8 @@ export type EngineSpec_Serialize = {
 	authMethods: AuthMethod_Serialize[],
 	/**  The user can create a database on the server of a connection. */
 	createsDatabases: boolean,
+	/**  The server has users with permissions of their own. */
+	managesUsers: boolean,
 	comingSoon: boolean,
 };
 
@@ -540,6 +704,23 @@ export type ForeignKeyStructure_Serialize = {
 	onUpdate: string,
 	onDelete: string,
 };
+
+export type GrantChange = {
+	user: string,
+	target: GrantTarget,
+	privileges: string[],
+	/**  Grants the privileges, or takes them away. */
+	grant: boolean,
+};
+
+/**  What a permission is about. Schemas and tables are the ids of their schema nodes. */
+export type GrantTarget = 
+/**  Every database of the server. */
+{ kind: "server" } | 
+/**  The database of the connection. */
+{ kind: "database" } | { kind: "schema"; schema: string } | 
+/**  The tables the user of the connection creates in the schema from now on. */
+{ kind: "futureTables"; schema: string } | { kind: "table"; table: string };
 
 /**
  *  The key an SSH server shows that the user has not trusted yet. `changed` means an earlier,
@@ -773,6 +954,9 @@ export type McpStatus_Serialize = {
 	error: string | null,
 };
 
+/**  A password on its way to the server. It never shows up in a log or an error. */
+export type NewPassword = string;
+
 export type OpenOutcome = OpenOutcome_Serialize | OpenOutcome_Deserialize;
 
 export type OpenOutcome_Deserialize = { status: "connected" } | 
@@ -815,6 +999,12 @@ export type Preferences_Serialize = {
 	fontSize: number,
 	lineNumbers: boolean,
 	checkForUpdates: boolean,
+};
+
+/**  A permission as SQL names it: "SELECT", "CREATE VIEW". */
+export type Privilege = {
+	name: string,
+	hint: string,
 };
 
 export type Project = Project_Serialize | Project_Deserialize;
@@ -967,13 +1157,15 @@ export type RowChange = { kind: "insert"; values: { [key in string]: string | nu
 
 /**
  *  A tab of the main panel, kept so the next start can open it again: a table, a query with
- *  its text, a diagram with what the user arranged in it, or the structure of a schema.
+ *  its text, a diagram with what the user arranged in it, the structure of a schema, or the users of
+ *  a server.
  */
 export type SavedTab = SavedTab_Serialize | SavedTab_Deserialize;
 
 /**
  *  A tab of the main panel, kept so the next start can open it again: a table, a query with
- *  its text, a diagram with what the user arranged in it, or the structure of a schema.
+ *  its text, a diagram with what the user arranged in it, the structure of a schema, or the users of
+ *  a server.
  */
 export type SavedTab_Deserialize = { kind: "table"; id: string; title: string; connectionId: string; nodeId: string } | { kind: "query"; id: string; title: string; connectionId: string; 
 /**  The table or view the tab was opened on, which its sample statements are for. */
@@ -987,11 +1179,14 @@ schemaId?: string | null;
 /**  The id of the node of the table it is opened on; none shows the schema. */
 tableId?: string | null; section?: SchemaSection; 
 /**  The function or trigger that is open in its section. */
-itemId?: string | null };
+itemId?: string | null } | { kind: "users"; id: string; title: string; connectionId: string; 
+/**  The id of the user it is opened on; none shows the list. */
+userId?: string | null };
 
 /**
  *  A tab of the main panel, kept so the next start can open it again: a table, a query with
- *  its text, a diagram with what the user arranged in it, or the structure of a schema.
+ *  its text, a diagram with what the user arranged in it, the structure of a schema, or the users of
+ *  a server.
  */
 export type SavedTab_Serialize = { kind: "table"; id: string; title: string; connectionId: string; nodeId: string } | { kind: "query"; id: string; title: string; connectionId: string; 
 /**  The table or view the tab was opened on, which its sample statements are for. */
@@ -1005,7 +1200,9 @@ schemaId: string | null;
 /**  The id of the node of the table it is opened on; none shows the schema. */
 tableId: string | null; section: SchemaSection; 
 /**  The function or trigger that is open in its section. */
-itemId: string | null };
+itemId: string | null } | { kind: "users"; id: string; title: string; connectionId: string; 
+/**  The id of the user it is opened on; none shows the list. */
+userId: string | null };
 
 export type SavedTabs = SavedTabs_Serialize | SavedTabs_Deserialize;
 
@@ -1110,16 +1307,16 @@ export type SshTunnel = {
 };
 
 /**
- *  A change to the structure of a database, or a new database. Schemas, relations and tables are
- *  the ids of their schema nodes, columns are column names. What an engine cannot do
+ *  A change to the structure of a database or to its users, or a new database. Schemas, relations
+ *  and tables are the ids of their schema nodes, columns are column names. What an engine cannot do
  *  (`StructureSupport`) is refused, or left out where it only adds to a change (`cascade`,
  *  `restart_identity`).
  */
 export type StructureChange = StructureChange_Serialize | StructureChange_Deserialize;
 
 /**
- *  A change to the structure of a database, or a new database. Schemas, relations and tables are
- *  the ids of their schema nodes, columns are column names. What an engine cannot do
+ *  A change to the structure of a database or to its users, or a new database. Schemas, relations
+ *  and tables are the ids of their schema nodes, columns are column names. What an engine cannot do
  *  (`StructureSupport`) is refused, or left out where it only adds to a change (`cascade`,
  *  `restart_identity`).
  */
@@ -1133,11 +1330,13 @@ export type StructureChange_Deserialize =
 /**  Changes `column` into `to`: only what differs from the column as it is. */
 { kind: "editColumn"; table: string; column: string; to: ColumnInput_Deserialize } | { kind: "dropColumns"; table: string; columns: string[]; cascade: boolean } | { kind: "addIndex"; table: string; index: IndexInput } | { kind: "dropIndex"; table: string; index: string; cascade: boolean } | { kind: "addForeignKey"; table: string; key: ForeignKeyInput_Deserialize } | { kind: "dropForeignKey"; table: string; name: string } | 
 /**  `condition` is SQL, written as it is. Without a name the database picks one. */
-{ kind: "addCheck"; table: string; name?: string | null; condition: string } | { kind: "dropCheck"; table: string; name: string };
+{ kind: "addCheck"; table: string; name?: string | null; condition: string } | { kind: "dropCheck"; table: string; name: string } | 
+/**  Changes the users or their permissions. */
+{ kind: "access"; change: AccessChange_Deserialize };
 
 /**
- *  A change to the structure of a database, or a new database. Schemas, relations and tables are
- *  the ids of their schema nodes, columns are column names. What an engine cannot do
+ *  A change to the structure of a database or to its users, or a new database. Schemas, relations
+ *  and tables are the ids of their schema nodes, columns are column names. What an engine cannot do
  *  (`StructureSupport`) is refused, or left out where it only adds to a change (`cascade`,
  *  `restart_identity`).
  */
@@ -1151,7 +1350,9 @@ export type StructureChange_Serialize =
 /**  Changes `column` into `to`: only what differs from the column as it is. */
 { kind: "editColumn"; table: string; column: string; to: ColumnInput_Serialize } | { kind: "dropColumns"; table: string; columns: string[]; cascade: boolean } | { kind: "addIndex"; table: string; index: IndexInput } | { kind: "dropIndex"; table: string; index: string; cascade: boolean } | { kind: "addForeignKey"; table: string; key: ForeignKeyInput_Serialize } | { kind: "dropForeignKey"; table: string; name: string } | 
 /**  `condition` is SQL, written as it is. Without a name the database picks one. */
-{ kind: "addCheck"; table: string; name: string | null; condition: string } | { kind: "dropCheck"; table: string; name: string };
+{ kind: "addCheck"; table: string; name: string | null; condition: string } | { kind: "dropCheck"; table: string; name: string } | 
+/**  Changes the users or their permissions. */
+{ kind: "access"; change: AccessChange_Serialize };
 
 /**  What the engine can do to a structure, so the UI offers only that without knowing the engine. */
 export type StructureSupport = {
@@ -1357,6 +1558,67 @@ export type Trigger_Serialize = {
 	/**  The statement that creates it. */
 	source: string,
 	function: TriggerFunction | null,
+};
+
+/**  A user as the form fills it in. What the engine does not know (`UserSupport`) is left out. */
+export type UserInput = UserInput_Serialize | UserInput_Deserialize;
+
+/**  A user as the form fills it in. What the engine does not know (`UserSupport`) is left out. */
+export type UserInput_Deserialize = {
+	name: string,
+	host?: string | null,
+	/**  Creates a role: a name that takes permissions and nothing else. Counts only for a new one. */
+	role: boolean,
+	/**  None keeps the password as it is. */
+	password?: NewPassword | null,
+	canLogIn: boolean,
+	expires?: string | null,
+	connectionLimit?: number | null,
+	createDatabases: boolean,
+	createUsers: boolean,
+	superuser: boolean,
+};
+
+/**  A user as the form fills it in. What the engine does not know (`UserSupport`) is left out. */
+export type UserInput_Serialize = {
+	name: string,
+	host: string | null,
+	/**  Creates a role: a name that takes permissions and nothing else. Counts only for a new one. */
+	role: boolean,
+	/**  None keeps the password as it is. */
+	password: NewPassword | null,
+	canLogIn: boolean,
+	expires: string | null,
+	connectionLimit: number | null,
+	createDatabases: boolean,
+	createUsers: boolean,
+	superuser: boolean,
+};
+
+export type UserList = UserList_Serialize | UserList_Deserialize;
+
+export type UserList_Deserialize = {
+	users: DatabaseUser_Deserialize[],
+	canCreate: boolean,
+	support: UserSupport,
+};
+
+export type UserList_Serialize = {
+	users: DatabaseUser_Serialize[],
+	canCreate: boolean,
+	support: UserSupport,
+};
+
+/**  What an engine knows about a user, so the UI offers only that without knowing the engine. */
+export type UserSupport = {
+	/**  A user has a host it connects from. */
+	hosts: boolean,
+	/**  A password can stop working at a date. */
+	expiry: boolean,
+	/**  The user of this connection can make others superusers. */
+	superuser: boolean,
+	/**  A drop can hand over what the user owns and take back its permissions first. */
+	release: boolean,
 };
 
 /**  An AI client changed a project or added a connection: the UI loads them again. */

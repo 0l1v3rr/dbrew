@@ -225,6 +225,21 @@
   font-size: 11px;
 }
 
+/* A box for several things shows a dash when only some of them are ticked. The generated checkbox shows the check mark of a full tick. */
+[data-slot="checkbox"][data-indeterminate] {
+  &::before {
+    content: "";
+    width: 8px;
+    height: 2px;
+    border-radius: 9999px;
+    background-color: var(--primary);
+  }
+
+  > [data-slot="checkbox-indicator"] {
+    display: none;
+  }
+}
+
 /* A long path or host name in an error wraps instead of running out of the toast. */
 [data-slot="toast-description"] {
   overflow-wrap: anywhere;

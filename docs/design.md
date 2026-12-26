@@ -83,7 +83,7 @@ regardless of theme.
   line of SQL for a condition, Enter applies), `OptionSelect` (a small select for a fixed list of
   text options, with an optional `icon`), `PrimaryKeyIcon` and `ForeignKeyIcon` (the key icons in their colors), `CodeViewer`,
   `SqlDiffViewer`, `TreeView`, `WorkspaceTabs`, `EnvironmentBadge`, `EngineIcon`, `Shortcut`,
-  `PasswordInput`, `FormField` (label, control, then error or hint), `TextField` (a `FormField`
+  `PasswordInput`, `DateField` (a day from the shadcn `Calendar` in a popover, or none, with a label for what none means: never `<input type="date">`), `PendingActions` (Save or Review, Cancel and "N pending": the one way to finish or drop changes that wait, in the bottom bar of a table and of the permission grids), `NewPasswordField` (a password someone makes up: a `PasswordInput` with Generate, which shows it, and Copy), `FormField` (label, control, then error or hint), `TextField` (a `FormField`
   with an `Input`), `SelectField` (a `FormField` with a `Select`), `SuggestInput` (a text input that suggests values and takes any other: a column type), `NameCombobox` (picks one database name, a column or a table, from a list that can be searched), `SwitchField` (label and hint
   left, `Switch` right), `SecretField` (a `PasswordInput` with its Save checkbox), `FormSection` (a title over a `bg-inset` card; each child is a row with a divider, like `SettingsSection`), `ConfirmDeleteDialog`, `CodeBlock` (text to read or copy as it is, in mono on `bg-background`: a fingerprint, a command, SQL to approve; long lines wrap), `SqlCode` (SQL to read in the colors of the Monaco editor; every SQL preview is a `CodeBlock` with a `SqlCode` in it), `BrandMark` (the glyph or tile that follows the theme), `ChoiceCardGroup`
   and `ChoiceCard` (big selectable cards: color scheme, engine picker; `disabled` dims one),
@@ -217,11 +217,20 @@ regardless of theme.
   action, which is off until the SQL is there. Every drop and truncate opens
   `ConfirmDeleteDialog` with the highlighted SQL, checkboxes for CASCADE and RESTART
   IDENTITY where the engine has them, and the name to type.
+- **Users view:** the bars, tables, forms and dialogs of the Structure view. Users have the `User`
+  icon, roles the `Users` icon. A `PermissionGrid` has a column per permission and a name column
+  that stays while it scrolls sideways. Its boxes are `GrantCheckbox`es: dimmed when inherited or
+  not allowed, with the reason as `title` (a tooltip component on thousands of cells is too slow).
+  A changed cell is tinted `bg-warning/15`. The All column ticks a whole row, its head everything
+  shown but the row for every database of the server; a dash means some. The `PendingBar` under it
+  is the bottom bar of a table: Review, Cancel, "N pending", then what the ticks mean. `OwnUserAlert` warns before a change to the
+  user the connection logs in with.
 - **Tooltips in a list** open to the side (`TooltipIconButton side="right"`): above, they cover the
   same button of the next row.
 - **Tabs:** a table tab has the table icon, a query tab the file-code icon and the title
   "Query N", a diagram tab the workflow icon and the title "<Connection> Diagram", a structure
-  tab the network icon and the title "<Connection> Structure". The plus next
+  tab the network icon and the title "<Connection> Structure", a users tab the users icon and the
+  title "<Connection> Users". The plus next
   to the tabs opens a query on the connection in the header.
 - **Grid selection:** the row number column shows a checkbox on hover and when selected; a
   selected row or column is tinted with `primary`. Grid text follows Settings > Font Size.

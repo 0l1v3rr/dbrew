@@ -1,5 +1,22 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "type": "added",
+      "text": "Users and roles: right-click a PostgreSQL, MySQL or MariaDB connection and pick Users. Create, edit and drop them: name, password, connection limit, whether they may log in, create databases or manage users, and on PostgreSQL when the password expires. MySQL and MariaDB users also have the host they connect from."
+    },
+    {
+      "type": "added",
+      "text": "Generate a safe password for a new user with one click, shown and ready to copy. The SQL preview never shows it."
+    },
+    {
+      "type": "added",
+      "text": "Permissions as a grid of checkboxes: what one user may do with each table of a schema, or, in the new Permissions section of a table in the Structure tab, what every user may do with it. Tick what you want, or a whole row or everything with the All column, review the SQL, then run it. A dimmed tick is inherited, and says from which role or wider grant."
+    },
+    {
+      "type": "added",
+      "text": "Give users roles in the Member Of section of a user. On PostgreSQL a permission can also be set for tables that are created later, and DBrew offers to let a user into the schema when it could not reach the table otherwise."
+    }
+  ],
   "releases": [
     {
       "version": "0.10.0",
