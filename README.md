@@ -105,7 +105,8 @@ http_headers = { Authorization = "Bearer <token>" }
 ```
 
 Each connection has an **AI access** level: No Access, Schema Only, Read (the default) or Read and Write.
-Read queries run in a read-only transaction, and a change on a production connection waits until
+Read queries run in a read-only transaction (on Redis only commands the server marks as reading
+run), and a change on a production connection waits until
 you approve it in DBrew. Then just ask:
 
 - "Which tables in shop-dev hold customer data, and how are they related?"
