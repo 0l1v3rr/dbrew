@@ -37,7 +37,7 @@ export function sampleStatements(table: SchemaNode, limit: number): SampleStatem
   const where = keys.length === 0 ? "false" : keys.join(" AND ");
 
   return [
-    { label: "SELECT *", sql: defaultQuery(table.id, limit).trimEnd() },
+    { label: "SELECT *", sql: defaultQuery("sql", table.id, limit).trimEnd() },
     { label: "SELECT", sql: `SELECT ${names}\nFROM ${table.id}\nLIMIT ${String(limit)};` },
     { label: "INSERT", sql: `INSERT INTO ${table.id} (${names})\nVALUES (${values});` },
     { label: "UPDATE", sql: `UPDATE ${table.id}\nSET ${assignments}\nWHERE ${where};` },

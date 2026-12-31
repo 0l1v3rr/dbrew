@@ -1,3 +1,4 @@
+import type { QueryLanguage } from "@/bindings.gen.ts";
 import type { SavedTab } from "@/features/settings/api.ts";
 import type { SqlTable } from "@/components/sql-editor/sql-completions.ts";
 import type { SchemaNode } from "@/features/connections/types.ts";
@@ -6,7 +7,10 @@ export type QueryTab = Extract<SavedTab, { kind: "query" }>;
 
 const queryTitle = /^Query (\d+)$/;
 
-export function defaultQuery(table: string | null, limit: number): string {
+export function defaultQuery(language: QueryLanguage, table: string | null, limit: number): string {
+  if (language === "redis") {
+    return `SCAN 0 MATCH * COUNT ${String(limit)}\n`;
+  }
   return `SELECT * FROM ${table ?? "table_name"} LIMIT ${String(limit)};\n`;
 }
 

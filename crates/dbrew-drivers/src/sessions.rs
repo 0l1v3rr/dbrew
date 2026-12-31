@@ -2,9 +2,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use dbrew_core::{
-    AccessGrid, Connection, ConnectionSecrets, DatabaseOptions, ForeignKey, KeyPage, KeyQuery,
-    KeyValue, QueryResult, RowChange, SchemaNode, SchemaObjects, SchemaStructure, StructureChange,
-    TableDetails, TablePage, TableQuery, TableStructure, UserList,
+    AccessGrid, Connection, ConnectionSecrets, DatabaseOptions, ForeignKey, KeyChange, KeyPage,
+    KeyQuery, KeyValue, QueryResult, RowChange, SchemaNode, SchemaObjects, SchemaStructure,
+    StructureChange, TableDetails, TablePage, TableQuery, TableStructure, UserList,
 };
 use tokio::sync::RwLock;
 
@@ -127,13 +127,13 @@ impl Sessions {
         shown: &str,
     ) -> Result<QueryResult, DriverError> {
         let driver = self.driver(id).await?;
-        let driver = driver.sql()?;
-        if driver.structure_sql(&change.masked()).await? != shown {
+        let structure = driver.sql()?;
+        if structure.structure_sql(&change.masked()).await? != shown {
             return Err(DriverError::InvalidChange(
                 "the database changed in the meantime: check the SQL again",
             ));
         }
-        let sql = driver.structure_sql(change).await?;
+        let sql = structure.structure_sql(change).await?;
         driver.run_query(run_id, &sql).await
     }
 
@@ -179,11 +179,11 @@ impl Sessions {
         run_id: &str,
         sql: &str,
     ) -> Result<QueryResult, DriverError> {
-        self.driver(id).await?.sql()?.run_query(run_id, sql).await
+        self.driver(id).await?.run_query(run_id, sql).await
     }
 
     pub async fn stop_query(&self, id: &str, run_id: &str) -> Result<(), DriverError> {
-        self.driver(id).await?.sql()?.stop_query(run_id).await
+        self.driver(id).await?.stop_query(run_id).await
     }
 
     pub async fn key_page(&self, id: &str, query: &KeyQuery) -> Result<KeyPage, DriverError> {
@@ -197,6 +197,31 @@ impl Sessions {
         cursor: Option<&str>,
     ) -> Result<KeyValue, DriverError> {
         self.driver(id).await?.keys()?.key_value(key, cursor).await
+    }
+
+    pub async fn key_change_commands(
+        &self,
+        id: &str,
+        change: &KeyChange,
+    ) -> Result<String, DriverError> {
+        self.driver(id)
+            .await?
+            .keys()?
+            .key_change_commands(change)
+            .await
+    }
+
+    pub async fn change_key(
+        &self,
+        id: &str,
+        change: &KeyChange,
+        shown: &str,
+    ) -> Result<(), DriverError> {
+        self.driver(id)
+            .await?
+            .keys()?
+            .change_key(change, shown)
+            .await
     }
 
     /// The driver of an open connection, for a caller that works with it directly.

@@ -24,9 +24,17 @@ pub struct EngineSpec {
     pub creates_databases: bool,
     /// The server has users with permissions of their own.
     pub manages_users: bool,
-    /// The engine has tables and speaks SQL; one that does not has keys.
-    pub speaks_sql: bool,
+    pub language: QueryLanguage,
     pub coming_soon: bool,
+}
+
+/// What the user writes in a query tab. An engine with SQL has tables, the others have keys.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum QueryLanguage {
+    Sql,
+    /// Redis commands, one per line.
+    Redis,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
@@ -130,7 +138,7 @@ const POSTGRES: EngineSpec = EngineSpec {
     }],
     creates_databases: true,
     manages_users: true,
-    speaks_sql: true,
+    language: QueryLanguage::Sql,
     coming_soon: false,
 };
 
@@ -145,7 +153,7 @@ const MYSQL: EngineSpec = EngineSpec {
     }],
     creates_databases: true,
     manages_users: true,
-    speaks_sql: true,
+    language: QueryLanguage::Sql,
     coming_soon: false,
 };
 
@@ -161,7 +169,7 @@ const SQLITE: EngineSpec = EngineSpec {
     auth_methods: &[],
     creates_databases: false,
     manages_users: false,
-    speaks_sql: true,
+    language: QueryLanguage::Sql,
     coming_soon: false,
 };
 
@@ -200,7 +208,7 @@ const REDIS: EngineSpec = EngineSpec {
     }],
     creates_databases: false,
     manages_users: false,
-    speaks_sql: false,
+    language: QueryLanguage::Redis,
     coming_soon: false,
 };
 
@@ -410,7 +418,7 @@ mod tests {
                 }],
                 "createsDatabases": false,
                 "managesUsers": false,
-                "speaksSql": false,
+                "language": "redis",
                 "comingSoon": false
             })
         );

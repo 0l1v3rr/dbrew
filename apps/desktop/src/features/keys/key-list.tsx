@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { TreeView } from "@/components/tree-view/tree-view.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { ScrollArea } from "@/components/ui/scroll-area.tsx";
+import type { KeyRequest } from "@/features/keys/key-dialog.tsx";
 import type { KeyEntry } from "@/features/keys/api.ts";
 import { type KeyNode, keyNodeId, toKeyTree } from "@/features/keys/key-model.ts";
 import { KeyNodeMenu } from "@/features/keys/key-node-menu.tsx";
@@ -18,6 +19,7 @@ export type KeyListProps = {
   hasMore: boolean;
   loadingMore: boolean;
   onOpen: (name: string) => void;
+  onRequest: (request: KeyRequest) => void;
   onLoadMore: () => void;
   onClearFilter: () => void;
 };
@@ -30,6 +32,7 @@ export function KeyList({
   hasMore,
   loadingMore,
   onOpen,
+  onRequest,
   onLoadMore,
   onClearFilter,
 }: KeyListProps): React.JSX.Element {
@@ -52,7 +55,9 @@ export function KeyList({
             defaultExpandedIds={nodes.length === 1 ? nodes.map((node) => node.id) : []}
             onSelect={open}
             onActivate={open}
-            contextMenu={(node) => <KeyNodeMenu node={node} onOpen={onOpen} />}
+            contextMenu={(node) => (
+              <KeyNodeMenu node={node} onOpen={onOpen} onRequest={onRequest} />
+            )}
             className="p-1.5"
           />
         </ScrollArea>

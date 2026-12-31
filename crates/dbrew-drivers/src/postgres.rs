@@ -245,6 +245,18 @@ impl Driver for Postgres {
         }))
     }
 
+    async fn run_query(&self, run_id: &str, sql: &str) -> Result<QueryResult, DriverError> {
+        query::run(&self.pool, &self.runs, run_id, sql).await
+    }
+
+    async fn run_read_only(&self, run_id: &str, sql: &str) -> Result<QueryResult, DriverError> {
+        query::run_read_only(&self.pool, &self.runs, run_id, sql).await
+    }
+
+    async fn stop_query(&self, run_id: &str) -> Result<(), DriverError> {
+        query::stop(&self.pool, &self.runs, run_id).await
+    }
+
     fn sql(&self) -> Result<&(dyn SqlDriver + 'static), DriverError> {
         Ok(self)
     }
@@ -338,18 +350,6 @@ impl SqlDriver for Postgres {
 
     async fn apply_changes(&self, table: &str, changes: &[RowChange]) -> Result<(), DriverError> {
         table::apply(&self.pool, table, changes).await
-    }
-
-    async fn run_query(&self, run_id: &str, sql: &str) -> Result<QueryResult, DriverError> {
-        query::run(&self.pool, &self.runs, run_id, sql).await
-    }
-
-    async fn run_read_only(&self, run_id: &str, sql: &str) -> Result<QueryResult, DriverError> {
-        query::run_read_only(&self.pool, &self.runs, run_id, sql).await
-    }
-
-    async fn stop_query(&self, run_id: &str) -> Result<(), DriverError> {
-        query::stop(&self.pool, &self.runs, run_id).await
     }
 }
 

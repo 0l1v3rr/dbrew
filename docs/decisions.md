@@ -693,8 +693,8 @@ browsing; commands and editing get their own decisions. The plan is in [roadmap.
   `Driver::sql()` and `Driver::keys()` give the one an engine has, or an error that says it has
   none. So Redis needs no 16 methods that only fail, `Tunneled` forwards five methods instead of
   all of them, and the MCP tools refuse a Redis connection with a clear message. Neither accessor has
-  a default, so the compiler finds a wrapper that forgets one. `EngineSpec.speaks_sql` hides New
-  Query, View Diagram and Structure; the UI still never asks for an engine by name.
+  a default, so the compiler finds a wrapper that forgets one. `EngineSpec.language` (D-058)
+  hides View Diagram and Structure; the UI still never asks for an engine by name.
 - **`KeyDriver` has two methods.** `key_page(filter, kind, cursor)` lists keys, `key_value(key,
 cursor)` reads one: its type, TTL, size and one page of its content.
 - **Only `SCAN`, never `KEYS`,** which blocks the server. A page goes on until it has about 1,000
@@ -740,6 +740,64 @@ Approved by Oliver on 2026-12-31.
   trip, and the first click after a dropped connection works instead of failing.
 - **Errors say what to change:** the server is out of reach, it has no TLS, something other than
   Redis answered (a proxy that wants TLS), or what is wrong with the certificate.
+
+**D-058: Redis commands in the query tab and through MCP (extends D-039, D-041 and D-056).** Set on
+2026-12-31, after Oliver asked for it.
+
+- **The same path as SQL.** `run_query`, `run_read_only` and `stop_query` move from `SqlDriver` to
+  `Driver`: every engine runs what the user writes in its own language. So Redis gets the query
+  tab, Stop, the MCP tools `query` and `execute`, the approval on production and the activity log
+  without a second version of any of them. `EngineSpec.language` (`sql` or `redis`) replaces
+  `speaks_sql`: the editor, the first text of a tab and the menus follow it.
+- **One command per line,** quoted as in `redis-cli`, `#` starts a comment line. A quoted text may go
+  over several lines. Several commands of one run share a connection, so `MULTI` works, and the
+  result is the last reply. Redis has no rollback: when one fails, the error says which, and that
+  the ones before it did run.
+- **A connection per run,** as in D-039, so `SELECT` or `AUTH` does not reach the next run. There is
+  no time limit; Stop closes the connection, which ends a command that waits (`BLPOP`). A command
+  that computes goes on in the server: Redis cannot be told to stop it.
+- **Replies are rows.** RESP3 tells maps, lists and numbers apart: a map is Field and Value, lists of
+  one length are a table, a list is one column, anything deeper is JSON. A single text of several
+  lines (`INFO`) shows in the code viewer instead of the grid.
+- **Only endless commands are refused** in the query tab: `MONITOR`, `SUBSCRIBE` and the like.
+- **Read-only is what the server says.** Redis has no read-only session, so `run_read_only` asks
+  `COMMAND INFO` for the command (and its subcommand) and runs it only with the flag `readonly`,
+  which is what a replica goes by. No list of ours can miss a new or a module command. Commands
+  in the categories `@dangerous` and `@scripting` are refused as well: `KEYS` or an endless
+  `EVAL_RO` would hold up the server for everybody, and nothing could stop it. `INFO` is the one
+  exception that is allowed. `CONFIG`, `CLIENT` and `ACL` do not count as reading, which also keeps
+  passwords and addresses from an AI with read access.
+- **MCP has no new tools.** `sql` takes Redis commands, and `describe_schema` answers with the number
+  of keys and how to read them.
+- **Left out:** completion of commands and key names, commands without a reply in the tab, warnings
+  before `FLUSHALL`; see Redis extras in [ideas.md](ideas.md).
+
+**D-059: Editing keys: the commands first, and only on what the user saw (extends D-050, D-056 and
+D-058).** Set on 2026-12-31, after Oliver asked for it.
+
+- **A change is a `KeyChange`,** like a `StructureChange`: the driver writes the commands
+  (`key_change_commands`), a dialog shows them, and `change_key` runs them. It writes them again and
+  refuses when they are not the ones that were shown.
+- **Edits wait.** Cells and texts are edited in place, stay while the user looks at another key, and
+  end in Review, which shows the commands. New Key, Rename, Set Expiry and Delete are dialogs;
+  Delete asks to type `delete`, not the name: key names are often far too long, and the command shows the key. On production every one of them says so.
+- **Nothing is overwritten unseen.** An edit carries what the user saw. The driver watches the key
+  (`WATCH`), compares, and runs everything in one `MULTI`: when the key has changed, nothing runs.
+  That matters most for lists, whose entries have only a place: an `LPUSH` by a program would
+  make the edit hit another entry. New fields, members and names must not exist yet.
+- **All commands run together, but Redis does not undo.** One that fails at `EXEC` leaves the others
+  done, and the message says so. The comparison before it makes that unlikely.
+- **An expiry survives.** `SET` gets `KEEPTTL`. `JSON.SET` and `HSET` forget the expiry of the key and of
+  the field, so the same change sets it again.
+- **List entries are removed by a marker:** Redis removes by value only, so the entries to delete
+  first get the value `dbrew:removed`, then `LREM` takes them out.
+- **What is not text is not edited.** `\xff` on screen can be a byte or four characters: the driver
+  finds out which one the key has, deletes and renames it, and refuses to edit its value. A text over
+  1 MiB is read only too.
+- **One form dialog.** `ChangeFormDialog`, `ChangePreview` and `useChangePreview` come out of the
+  Structure tab and serve both.
+- **Left out:** adding to a stream (the command tab does it), the expiry of a single hash field,
+  deleting a group of keys, and disabling what the user may not do: the server's message says it.
 
 ## Proposed
 

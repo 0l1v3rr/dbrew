@@ -59,7 +59,6 @@ export function AppShell(): React.JSX.Element {
   const activeTab = tabs.tabs.find((tab) => tab.id === tabs.activeId);
   const connectionId = activeTab?.connectionId ?? activeConnectionId;
   const connection = connectionId ? store.connections.get(connectionId) : undefined;
-  const speaksSql = engines.some((engine) => engine.id === connection?.engine && engine.speaksSql);
   const keysNode = connection?.schema.find((node) => node.kind === "keys");
   const selection =
     activeTab?.kind === "table"
@@ -80,11 +79,13 @@ export function AppShell(): React.JSX.Element {
   const asking = secretRequest ? store.connections.get(secretRequest.connectionId) : undefined;
 
   function openQuery(queryConnectionId: string, table: string | null): void {
+    const engineId = store.connections.get(queryConnectionId)?.engine;
+    const language = engines.find((engine) => engine.id === engineId)?.language ?? "sql";
     const tab = newQueryTab(
       tabs.tabs,
       queryConnectionId,
       table,
-      defaultQuery(table, getPreferences().rowLimit),
+      defaultQuery(language, table, getPreferences().rowLimit),
     );
     setTabs((current) => ({ tabs: [...current.tabs, tab], activeId: tab.id }));
     setActiveConnectionId(queryConnectionId);
@@ -297,11 +298,10 @@ export function AppShell(): React.JSX.Element {
             onExpandSidebar={toggleSidebar}
             onTabsChange={setTabs}
             onNewQuery={
-              connection && speaksSql
-                ? () => {
-                    openQuery(connection.id, null);
-                  }
-                : undefined
+              connection &&
+              (() => {
+                openQuery(connection.id, null);
+              })
             }
             onQueryChange={(tabId, sql) => {
               setTabs((current) => ({

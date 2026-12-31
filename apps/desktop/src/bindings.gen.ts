@@ -50,6 +50,9 @@ export const commands = {
 	loadKeys: (id: string, query: KeyQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<KeyPage_Serialize>("load_keys", { id, query }, options),
 	/** The type and lifetime of a key and one page of its content. */
 	loadKey: (id: string, key: string, cursor: string | null, options?: InvokeOptions) => __TAURI_INVOKE<KeyValue_Serialize>("load_key", { id, key, cursor }, options),
+	/** The commands of a change to a key, for the user to read. `change_key` runs them. */
+	keyChangeCommands: (id: string, change: KeyChange_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("key_change_commands", { id, change }, options),
+	changeKey: (id: string, change: KeyChange_Deserialize, shown: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("change_key", { id, change, shown }, options),
 	/** Every row the filter leaves, counted. `stop_query` stops it by `run_id`. */
 	countRows: (id: string, runId: string, table: string, filter: string, options?: InvokeOptions) => __TAURI_INVOKE<number | null>("count_rows", { id, runId, table, filter }, options),
 	saveTable: (id: string, table: string, changes: RowChange[], options?: InvokeOptions) => __TAURI_INVOKE<null>("save_table", { id, table, changes }, options),
@@ -560,8 +563,7 @@ export type EngineSpec_Deserialize = {
 	createsDatabases: boolean,
 	/**  The server has users with permissions of their own. */
 	managesUsers: boolean,
-	/**  The engine has tables and speaks SQL; one that does not has keys. */
-	speaksSql: boolean,
+	language: QueryLanguage,
 	comingSoon: boolean,
 };
 
@@ -574,10 +576,12 @@ export type EngineSpec_Serialize = {
 	createsDatabases: boolean,
 	/**  The server has users with permissions of their own. */
 	managesUsers: boolean,
-	/**  The engine has tables and speaks SQL; one that does not has keys. */
-	speaksSql: boolean,
+	language: QueryLanguage,
 	comingSoon: boolean,
 };
+
+/**  A change to one entry of a collection. `from` has the cells the user saw. */
+export type EntryChange = { kind: "insert"; values: string[] } | { kind: "update"; from: string[]; to: string[] } | { kind: "delete"; from: string[] };
 
 export type EnumType = EnumType_Serialize | EnumType_Deserialize;
 
@@ -778,17 +782,42 @@ export type IndexStructure_Serialize = {
 	canDrop: boolean,
 };
 
+/**  A change to one key. Keys are named as in `KeyEntry`, cells are the ones `KeyContent` shows. */
+export type KeyChange = KeyChange_Serialize | KeyChange_Deserialize;
+
+/**  A change to one key. Keys are named as in `KeyEntry`, cells are the ones `KeyContent` shows. */
+export type KeyChange_Deserialize = 
+/**  A new key with its text, or the cells of its first entry. */
+{ kind: "create"; key: string; keyKind: KeyKind; values: string[]; seconds?: number | null } | 
+/**  Another text for a string or a JSON document. `from` is the one the user saw. */
+{ kind: "setText"; key: string; from: string; to: string } | { kind: "setEntries"; key: string; changes: EntryChange[] } | { kind: "rename"; key: string; to: string } | 
+/**  The key expires after `seconds`, or never. */
+{ kind: "expire"; key: string; seconds?: number | null } | { kind: "delete"; key: string };
+
+/**  A change to one key. Keys are named as in `KeyEntry`, cells are the ones `KeyContent` shows. */
+export type KeyChange_Serialize = 
+/**  A new key with its text, or the cells of its first entry. */
+{ kind: "create"; key: string; keyKind: KeyKind; values: string[]; seconds: number | null } | 
+/**  Another text for a string or a JSON document. `from` is the one the user saw. */
+{ kind: "setText"; key: string; from: string; to: string } | { kind: "setEntries"; key: string; changes: EntryChange[] } | { kind: "rename"; key: string; to: string } | 
+/**  The key expires after `seconds`, or never. */
+{ kind: "expire"; key: string; seconds: number | null } | { kind: "delete"; key: string };
+
 export type KeyContent = KeyContent_Serialize | KeyContent_Deserialize;
 
 export type KeyContent_Deserialize = 
 /**  `length` is the whole length in bytes, also when only the start was read. */
-{ type: "text"; text: string; length: number | null; truncated: boolean } | 
+{ type: "text"; text: string; length: number | null; truncated: boolean; 
+/**  It is no text, so it shows as `\xff` and cannot be edited. */
+binary: boolean } | 
 /**  One page of a collection with `total` entries. `cursor` leads to the next page. */
 { type: "rows"; columns: QueryColumn[]; rows: ((string | null)[])[]; total: number | null; cursor?: string | null } | { type: "unsupported" };
 
 export type KeyContent_Serialize = 
 /**  `length` is the whole length in bytes, also when only the start was read. */
-{ type: "text"; text: string; length: number | null; truncated: boolean } | 
+{ type: "text"; text: string; length: number | null; truncated: boolean; 
+/**  It is no text, so it shows as `\xff` and cannot be edited. */
+binary: boolean } | 
 /**  One page of a collection with `total` entries. `cursor` leads to the next page. */
 { type: "rows"; columns: QueryColumn[]; rows: ((string | null)[])[]; total: number | null; cursor: string | null } | { type: "unsupported" };
 
@@ -1147,6 +1176,11 @@ export type QueryColumn = {
 	dataType: string,
 	kind: DataKind,
 };
+
+/**  What the user writes in a query tab. An engine with SQL has tables, the others have keys. */
+export type QueryLanguage = "sql" | 
+/**  Redis commands, one per line. */
+"redis";
 
 /**
  *  What a run of SQL gave back: the rows of its last statement that returned any, every value as

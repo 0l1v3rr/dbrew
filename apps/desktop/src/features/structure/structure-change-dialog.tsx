@@ -1,8 +1,6 @@
 import { useMemo, useState } from "react";
-import { CodeBlock } from "@/components/code-block.tsx";
-import { SqlCode } from "@/components/sql-code.tsx";
+import { ChangePreview } from "@/components/change-preview.tsx";
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog.tsx";
-import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
 import { Checkbox } from "@/components/ui/checkbox.tsx";
 import { Field, FieldLabel } from "@/components/ui/field.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
@@ -50,7 +48,7 @@ export function StructureChangeDialog({
     [shownRequest, options],
   );
 
-  const { sql, error } = useChangeSql(connectionId, change);
+  const { text: sql, error } = useChangeSql(connectionId, change);
   const text = shownRequest ? describeChange(shownRequest) : null;
 
   return (
@@ -110,19 +108,7 @@ export function StructureChangeDialog({
           </FieldLabel>
         </Field>
       )}
-      {sql === null && error !== null ? (
-        <Alert variant="destructive" className="border-transparent bg-destructive/10">
-          <AlertDescription className="font-mono text-xs break-words whitespace-pre-wrap">
-            {error}
-          </AlertDescription>
-        </Alert>
-      ) : sql === null ? (
-        <Skeleton className="h-9" />
-      ) : (
-        <CodeBlock className="max-h-40">
-          <SqlCode>{sql}</SqlCode>
-        </CodeBlock>
-      )}
+      <ChangePreview text={sql} error={error} fallback={<Skeleton className="h-9" />} />
     </ConfirmDeleteDialog>
   );
 }

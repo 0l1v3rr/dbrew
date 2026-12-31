@@ -6,8 +6,8 @@ import {
   type KeyNode,
   mergeKeys,
   mergeRows,
+  toEntryGrid,
   toKeyTree,
-  withoutEmptyColumns,
 } from "@/features/keys/key-model.ts";
 
 function entries(...names: string[]): KeyEntry[] {
@@ -128,21 +128,37 @@ describe("pages", () => {
   });
 });
 
-describe("withoutEmptyColumns", () => {
-  it("leaves out a column without a value and keeps one with any", () => {
-    expect(withoutEmptyColumns({ columns, rows: [["a", null]] })).toEqual({
-      columns: columns.slice(0, 1),
-      rows: [["a"]],
-    });
+describe("toEntryGrid", () => {
+  const content = (rows: (string | null)[][]): KeyRows => ({
+    type: "rows",
+    columns,
+    rows,
+    total: rows.length,
+    cursor: null,
+  });
+
+  it("names the entries by their first cell and leaves out a column without a value", () => {
+    const grid = toEntryGrid("hash", content([["a", null]]));
+
+    expect(grid.columns.map((column) => column.title)).toEqual(["Field"]);
+    expect(grid.rows.map((row) => row.key)).toEqual(["a"]);
     expect(
-      withoutEmptyColumns({
-        columns,
-        rows: [
+      toEntryGrid(
+        "hash",
+        content([
           ["a", null],
           ["b", "5"],
-        ],
-      }).columns,
+        ]),
+      ).columns,
     ).toHaveLength(2);
+  });
+
+  it("does not let the place of a list entry be edited", () => {
+    const readOnly = (kind: "list" | "hash"): (boolean | undefined)[] =>
+      toEntryGrid(kind, content([["0", "5"]])).columns.map((column) => column.readOnly);
+
+    expect(readOnly("list")).toEqual([true, false]);
+    expect(readOnly("hash")).toEqual([false, false]);
   });
 });
 

@@ -7,8 +7,8 @@ export type TooltipIconButtonProps = Omit<React.ComponentProps<typeof Button>, "
   /** What the action does, on a second line of the tooltip. */
   description?: string;
   shortcut?: ShortcutKey[];
-  /** Where the tooltip opens; to the side in a dense list, where above it is the next button. */
-  side?: "top" | "right";
+  /** Where the tooltip opens: away from the buttons right above it or next to it in a list. */
+  side?: "top" | "right" | "bottom";
 };
 
 export function TooltipIconButton({

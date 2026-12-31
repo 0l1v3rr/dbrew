@@ -1,7 +1,8 @@
 import { FolderIcon } from "lucide-react";
 import type { TreeNode } from "@/components/tree-view/flatten-tree.ts";
-import type { KeyEntry, KeyPage, KeyRows, KeyValue } from "@/features/keys/api.ts";
+import type { KeyEntry, KeyKind, KeyPage, KeyRows, KeyValue } from "@/features/keys/api.ts";
 import { keyKinds } from "@/features/keys/key-kinds.ts";
+import { type ResultGrid, toResultGrid } from "@/features/query/query-result.ts";
 
 export type KeyNode = Omit<TreeNode, "children"> & {
   /** What the names of a group start with, or the name of the key. */
@@ -185,17 +186,24 @@ export function isJson(text: string): boolean {
   }
 }
 
-/** The columns that have a value in at least one row: most hashes have no field with a TTL. */
-export function withoutEmptyColumns({
-  columns,
-  rows,
-}: Pick<KeyRows, "columns" | "rows">): Pick<KeyRows, "columns" | "rows"> {
-  const used = columns.map((_, index) => rows.some((row) => row[index] != null));
-  if (rows.length === 0 || used.every(Boolean)) {
-    return { columns, rows };
-  }
+/** The values are what matters, and there are never more than three columns. */
+const valueWidth = 480;
+
+/**
+ * The entries of a collection for the grid, each named by its first cell. A column without any
+ * value is left out: most hashes have no field with a TTL.
+ */
+export function toEntryGrid(kind: KeyKind, content: KeyRows): ResultGrid {
+  const grid = toResultGrid(content);
+  const rows = grid.rows.map((row) => ({ ...row, key: row.values["0"] ?? row.key }));
   return {
-    columns: columns.filter((_, index) => used[index]),
-    rows: rows.map((row) => row.filter((_, index) => used[index])),
+    columns: grid.columns
+      .filter(({ id }) => rows.length === 0 || rows.some((row) => row.values[id] != null))
+      .map((column) => ({
+        ...column,
+        width: column.id === "1" && column.type !== "number" ? valueWidth : undefined,
+        readOnly: column.id === "2" || (kind === "list" && column.id === "0"),
+      })),
+    rows,
   };
 }

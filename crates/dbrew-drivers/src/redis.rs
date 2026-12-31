@@ -1,24 +1,31 @@
-//! Redis has keys instead of tables and speaks no SQL (D-056). Only read commands are sent, with
-//! what the user typed as their arguments.
+//! Redis has keys instead of tables and speaks no SQL (D-056). Browsing sends only read commands,
+//! with what the user typed as their arguments; `command.rs` runs what the user writes (D-058).
 
 use std::collections::HashSet;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use dbrew_core::{
-    ConnectionConfig, ConnectionSecrets, Endpoint, FieldValue, KeyEntry, KeyKind, KeyPage,
-    KeyQuery, KeyValue, SchemaNode, SchemaNodeKind,
+    ConnectionConfig, ConnectionSecrets, Endpoint, FieldValue, KeyChange, KeyEntry, KeyKind,
+    KeyPage, KeyQuery, KeyValue, QueryResult, SchemaNode, SchemaNodeKind,
 };
 use redis::aio::MultiplexedConnection;
-use redis::{AsyncConnectionConfig, ErrorKind, RedisConnectionInfo, RedisError, cmd};
+use redis::{
+    AsyncConnectionConfig, ErrorKind, ProtocolVersion, RedisConnectionInfo, RedisError, Value, cmd,
+};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::TcpStream;
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, Notify};
 
+use self::command::Command;
 use self::text::{escape, unescape};
 use self::tls::Tls;
+use crate::sql::Runs;
 use crate::{CONNECT_TIMEOUT, Driver, DriverError, KeyDriver, SqlDriver};
 
+mod change;
+mod command;
 mod text;
 mod tls;
 mod value;
@@ -69,6 +76,7 @@ fn connect_error(error: RedisError, tls: bool) -> DriverError {
 pub(crate) struct Redis {
     server: Server,
     connection: Mutex<MultiplexedConnection>,
+    runs: Runs<Arc<Notify>>,
 }
 
 /// How to reach the server and log in.
@@ -114,13 +122,23 @@ pub(crate) async fn connect(
         settings,
     };
     Ok(Redis {
-        connection: Mutex::new(server.open().await?),
+        connection: Mutex::new(
+            server
+                .open(&server.settings, Some(RESPONSE_TIMEOUT))
+                .await?,
+        ),
         server,
+        runs: Runs::default(),
     })
 }
 
 impl Server {
-    async fn open(&self) -> Result<MultiplexedConnection, DriverError> {
+    async fn open(
+        &self,
+        settings: &RedisConnectionInfo,
+        response_timeout: Option<Duration>,
+    ) -> Result<MultiplexedConnection, DriverError> {
+        let options = AsyncConnectionConfig::new().set_response_timeout(response_timeout);
         let unreachable = |reason| DriverError::Unreachable {
             address: format!("{}:{}", self.host, self.port),
             reason,
@@ -134,19 +152,23 @@ impl Server {
             .set_nodelay(true)
             .map_err(|error| unreachable(error.to_string()))?;
         match &self.tls {
-            Some(tls) => self.log_in(tls.connect(stream).await?).await,
-            None => self.log_in(stream).await,
+            Some(tls) => {
+                let stream = tls.connect(stream).await?;
+                self.log_in(stream, settings, options).await
+            }
+            None => self.log_in(stream, settings, options).await,
         }
     }
 
     async fn log_in(
         &self,
         stream: impl AsyncRead + AsyncWrite + Unpin + Send + 'static,
+        settings: &RedisConnectionInfo,
+        options: AsyncConnectionConfig,
     ) -> Result<MultiplexedConnection, DriverError> {
-        let options = AsyncConnectionConfig::new().set_response_timeout(Some(RESPONSE_TIMEOUT));
         let problem = |error| connect_error(error, self.tls.is_some());
         let (mut connection, traffic) =
-            MultiplexedConnection::new_with_config(&self.settings, stream, options)
+            MultiplexedConnection::new_with_config(settings, stream, options)
                 .await
                 .map_err(problem)?;
         // Ends when the last clone of the connection is dropped.
@@ -172,11 +194,76 @@ impl Redis {
             Err(_) => false,
         };
         if !alive {
-            *connection = tokio::time::timeout(CONNECT_TIMEOUT, self.server.open())
+            let opening = self
+                .server
+                .open(&self.server.settings, Some(RESPONSE_TIMEOUT));
+            *connection = tokio::time::timeout(CONNECT_TIMEOUT, opening)
                 .await
                 .map_err(|_| DriverError::Timeout)??;
         }
         Ok(connection.clone())
+    }
+
+    /// Runs the commands on a connection of its own until they are done or `stop_query` closes
+    /// it, which also ends a command that waits, such as `BLPOP`.
+    async fn run(
+        &self,
+        run_id: &str,
+        text: &str,
+        read_only: bool,
+    ) -> Result<QueryResult, DriverError> {
+        let commands = command::parse(text)?;
+        for command in &commands {
+            command.check_ends()?;
+        }
+        if read_only && commands.len() > 1 {
+            return Err(DriverError::Forbidden(
+                "a read-only query is one command: send the commands one by one",
+            ));
+        }
+        let stop = Arc::new(Notify::new());
+        self.runs.start(run_id, Arc::clone(&stop)).await;
+        let result = tokio::select! {
+            result = self.run_all(&commands, read_only) => result,
+            () = stop.notified() => Err(DriverError::Database("the run was stopped".to_owned())),
+        };
+        self.runs.end(run_id).await;
+        result
+    }
+
+    /// Gives back the reply of the last command.
+    async fn run_all(
+        &self,
+        commands: &[Command],
+        read_only: bool,
+    ) -> Result<QueryResult, DriverError> {
+        // RESP3 tells maps and numbers apart from lists and text. A command may take any time.
+        let settings = self
+            .server
+            .settings
+            .clone()
+            .set_protocol(ProtocolVersion::RESP3);
+        let opening = self.server.open(&settings, None);
+        let mut connection = tokio::time::timeout(CONNECT_TIMEOUT, opening)
+            .await
+            .map_err(|_| DriverError::Timeout)??;
+        let mut reply = Value::Nil;
+        for (index, command) in commands.iter().enumerate() {
+            if read_only {
+                command.check_reads(&mut connection).await?;
+            }
+            reply = command.run(&mut connection).await.map_err(|error| {
+                if index == 0 {
+                    return error;
+                }
+                DriverError::Database(format!(
+                    "{error} (command {} of {}; the ones before it did run)",
+                    index + 1,
+                    commands.len()
+                ))
+            })?;
+        }
+        Ok(command::result(reply))
     }
 }
 
@@ -216,6 +303,21 @@ impl Driver for Redis {
             }),
             children: Vec::new(),
         }])
+    }
+
+    async fn run_query(&self, run_id: &str, text: &str) -> Result<QueryResult, DriverError> {
+        self.run(run_id, text, false).await
+    }
+
+    async fn run_read_only(&self, run_id: &str, text: &str) -> Result<QueryResult, DriverError> {
+        self.run(run_id, text, true).await
+    }
+
+    async fn stop_query(&self, run_id: &str) -> Result<(), DriverError> {
+        if let Some(stop) = self.runs.session(run_id).await {
+            stop.notify_one();
+        }
+        Ok(())
     }
 
     fn sql(&self) -> Result<&(dyn SqlDriver + 'static), DriverError> {
@@ -258,6 +360,32 @@ impl KeyDriver for Redis {
                 });
             }
         }
+    }
+
+    async fn key_change_commands(&self, change: &KeyChange) -> Result<String, DriverError> {
+        let commands = change::plan(&mut self.connection().await?, change).await?;
+        Ok(change::to_text(&commands))
+    }
+
+    async fn change_key(&self, change: &KeyChange, shown: &str) -> Result<(), DriverError> {
+        // On a connection of its own: what one watches counts for everything that uses it.
+        let opening = self
+            .server
+            .open(&self.server.settings, Some(RESPONSE_TIMEOUT));
+        let mut connection = tokio::time::timeout(CONNECT_TIMEOUT, opening)
+            .await
+            .map_err(|_| DriverError::Timeout)??;
+        let _: () = cmd("WATCH")
+            .arg(change::watched(change))
+            .query_async(&mut connection)
+            .await?;
+        let commands = change::plan(&mut connection, change).await?;
+        if change::to_text(&commands) != shown {
+            return Err(DriverError::InvalidChange(
+                "the key changed in the meantime: check the commands again",
+            ));
+        }
+        change::run(&mut connection, &commands).await
     }
 
     async fn key_value(&self, key: &str, cursor: Option<&str>) -> Result<KeyValue, DriverError> {

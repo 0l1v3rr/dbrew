@@ -65,6 +65,22 @@ fn describe(node: &SchemaNode, keys: &[ForeignKey], text: &mut String) {
     }
 }
 
+/// What a database with keys has instead of tables, for an AI client.
+pub(crate) fn keys_text(schema: &[SchemaNode]) -> String {
+    let mut text = String::new();
+    for node in schema {
+        let detail = node.detail.as_deref().unwrap_or_default();
+        let _ = writeln!(text, "{}: {detail}", node.label);
+    }
+    text.push_str(
+        "Redis has keys instead of tables. Pass one Redis command to query, for example \
+         `SCAN 0 MATCH user:* COUNT 1000` to list keys (go on with the cursor it returns until \
+         that is 0), `TYPE key`, then `GET`, `HGETALL`, `LRANGE key 0 99`, `ZRANGE key 0 99 \
+         WITHSCORES` or `XREVRANGE key + - COUNT 100`. KEYS and scripts are not allowed there.",
+    );
+    text
+}
+
 /// The tables and views of a schema tree as text for an AI client: every one with its columns,
 /// or only the names when there are many and none were asked for by name.
 pub(crate) fn schema_text(

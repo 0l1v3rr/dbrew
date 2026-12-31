@@ -1,6 +1,7 @@
 import { CircleCheckIcon, PlayIcon, SquareIcon, SquareTerminalIcon } from "lucide-react";
 import { useMemo, useRef } from "react";
 import { DataGrid } from "@/components/data-grid/data-grid.tsx";
+import { CodeViewer } from "@/components/sql-editor/code-viewer.tsx";
 import { PanelHandle } from "@/components/panel-handle.tsx";
 import { ProductionBadge } from "@/components/production-badge.tsx";
 import { Shortcut } from "@/components/shortcut.tsx";
@@ -19,7 +20,9 @@ import { ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable.t
 import { Spinner } from "@/components/ui/spinner.tsx";
 import { NotConnected } from "@/features/connections/not-connected.tsx";
 import { type Connection, connectionName } from "@/features/connections/types.ts";
-import { describeResult, toResultGrid } from "@/features/query/query-result.ts";
+import { useEngines } from "@/features/engines/use-engines.ts";
+import { isJson } from "@/features/keys/key-model.ts";
+import { describeResult, resultText, toResultGrid } from "@/features/query/query-result.ts";
 import { toSqlTables } from "@/features/query/query-tabs.ts";
 import { SampleBar } from "@/features/query/sample-bar.tsx";
 import { findSchemaNode } from "@/features/query/sample-statements.ts";
@@ -57,6 +60,8 @@ export function QueryView({
   const { status } = connection;
   const { result } = query;
   const tables = useMemo(() => toSqlTables(connection.schema), [connection.schema]);
+  const language = useEngines().find((engine) => engine.id === connection.engine)?.language;
+  const text = result && resultText(result);
   const grid = useMemo(() => (result ? toResultGrid(result) : null), [result]);
   const sampleTable = useMemo(
     () => (table === null ? null : findSchemaNode(connection.schema, table)),
@@ -100,6 +105,7 @@ export function QueryView({
             <SqlEditor
               ref={editor}
               defaultValue={sql}
+              language={language}
               schema={tables}
               lineNumbers={lineNumbers}
               fontSize={fontSize}
@@ -128,7 +134,9 @@ export function QueryView({
           <div className="flex h-full flex-col">
             {status === "disconnected" || status === "failed" ? (
               <NotConnected
-                message={connection.error ?? `Connect to ${connectionName(connection)} to run SQL.`}
+                message={
+                  connection.error ?? `Connect to ${connectionName(connection)} to run queries.`
+                }
                 onConnect={onConnect}
               />
             ) : (
@@ -139,7 +147,17 @@ export function QueryView({
                     message={query.error}
                   />
                 )}
-                {result !== null && grid !== null && grid.columns.length > 0 && (
+                {text !== null && (
+                  <div className="min-h-0 flex-1">
+                    <CodeViewer
+                      value={text}
+                      language={isJson(text) ? "json" : "plaintext"}
+                      fill
+                      aria-label="Result"
+                    />
+                  </div>
+                )}
+                {text === null && grid !== null && grid.columns.length > 0 && (
                   <DataGrid
                     className="min-h-0 flex-1"
                     columns={grid.columns}

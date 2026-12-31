@@ -76,7 +76,9 @@ export function ConfirmDeleteDialog({
             <Field>
               <FieldLabel htmlFor="confirm-delete-text" className="font-normal">
                 <span>
-                  Enter <span className="font-semibold">{confirmText}</span> to continue:
+                  Enter{" "}
+                  <span className="font-semibold wrap-anywhere select-text">{confirmText}</span> to
+                  continue:
                 </span>
               </FieldLabel>
               <Input

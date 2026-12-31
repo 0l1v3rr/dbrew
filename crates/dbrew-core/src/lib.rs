@@ -23,11 +23,11 @@ pub use connection::{
 };
 pub use engine::{
     AuthMethod, ChoiceOption, EndpointSpec, Engine, EngineInfo, EngineSpec, Field, FieldKind,
-    UnknownEngine,
+    QueryLanguage, UnknownEngine,
 };
 pub use favicon::{FaviconError, fetch_favicon};
 pub use icon_file::{IconFileError, read_icon_file};
-pub use key::{KeyContent, KeyEntry, KeyKind, KeyPage, KeyQuery, KeyValue};
+pub use key::{EntryChange, KeyChange, KeyContent, KeyEntry, KeyKind, KeyPage, KeyQuery, KeyValue};
 pub use mcp::{
     AiAccess, McpApproval, McpCall, McpConnectionDraft, McpDiagram, McpDrawing, McpFieldChange,
     McpLogEntry, McpSettings, McpStatus, UnknownAiAccess,

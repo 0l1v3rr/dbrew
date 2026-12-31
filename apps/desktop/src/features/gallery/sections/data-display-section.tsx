@@ -1,5 +1,6 @@
 import { ClockIcon, FileCodeIcon } from "lucide-react";
 import { CodeBlock } from "@/components/code-block.tsx";
+import { ChangePreview } from "@/components/change-preview.tsx";
 import { SqlCode } from "@/components/sql-code.tsx";
 import { ForeignKeyIcon } from "@/components/foreign-key-icon.tsx";
 import { PrimaryKeyIcon } from "@/components/primary-key-icon.tsx";
@@ -149,6 +150,20 @@ export function DataDisplaySection(): React.JSX.Element {
               }
             </SqlCode>
           </CodeBlock>
+        </div>
+      </GalleryExample>
+      <GalleryExample
+        title="Change Preview"
+        description="What a change will run, and why another one cannot."
+      >
+        <div className="flex w-full flex-col gap-3">
+          <ChangePreview
+            text={'HSET shop:customer:1 name "Ada Lovelace"\nEXPIRE shop:customer:1 3600'}
+            error={null}
+            language="redis"
+            fallback={null}
+          />
+          <ChangePreview text={null} error="there already is a key shop:cart:1" fallback={null} />
         </div>
       </GalleryExample>
       <div className="grid gap-6 md:grid-cols-2">

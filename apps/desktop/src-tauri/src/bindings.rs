@@ -42,6 +42,8 @@ pub fn builder() -> Builder<tauri::Wry> {
             commands::sessions::load_table,
             commands::sessions::load_keys,
             commands::sessions::load_key,
+            commands::sessions::key_change_commands,
+            commands::sessions::change_key,
             commands::sessions::count_rows,
             commands::sessions::save_table,
             commands::sessions::run_query,

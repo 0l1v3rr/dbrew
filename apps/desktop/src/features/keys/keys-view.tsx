@@ -1,6 +1,6 @@
 import { Spinner } from "@/components/ui/spinner.tsx";
 import { NotConnected } from "@/features/connections/not-connected.tsx";
-import { connectionName } from "@/features/connections/types.ts";
+import { connectionName, isOpen } from "@/features/connections/types.ts";
 import { ConnectedKeys, type ConnectedKeysProps } from "@/features/keys/connected-keys.tsx";
 
 export type KeysViewProps = ConnectedKeysProps & {
@@ -10,7 +10,7 @@ export type KeysViewProps = ConnectedKeysProps & {
 /** The keys of a key-value database, and what is in the one that is picked. */
 export function KeysView({ onConnect, ...props }: KeysViewProps): React.JSX.Element {
   const { connection } = props;
-  if (connection.status === "connected") {
+  if (isOpen(connection)) {
     return <ConnectedKeys {...props} />;
   }
   return connection.status === "connecting" ? (

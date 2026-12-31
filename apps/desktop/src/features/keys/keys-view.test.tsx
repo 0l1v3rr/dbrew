@@ -46,7 +46,13 @@ function unsupported(values: Partial<KeyValue> = {}): KeyValue {
   };
 }
 
-function Keys({ start }: { start: Partial<KeysLocation> }): React.JSX.Element {
+type KeysProps = {
+  start: Partial<KeysLocation>;
+  onRefreshConnection: () => void;
+  onPendingCountChange: (count: number) => void;
+};
+
+function Keys({ start, onRefreshConnection, onPendingCountChange }: KeysProps): React.JSX.Element {
   const [location, setLocation] = useState<KeysLocation>({
     filter: "",
     keyKind: null,
@@ -61,6 +67,8 @@ function Keys({ start }: { start: Partial<KeysLocation> }): React.JSX.Element {
         setLocation((current) => ({ ...current, ...next }));
       }}
       onConnect={vi.fn()}
+      onRefreshConnection={onRefreshConnection}
+      onPendingCountChange={onPendingCountChange}
     />
   );
 }
@@ -68,12 +76,18 @@ function Keys({ start }: { start: Partial<KeysLocation> }): React.JSX.Element {
 function renderKeys(
   handlers: Parameters<typeof mockCommands>[0],
   start: Partial<KeysLocation> = {},
+  onPendingCountChange = vi.fn(),
+  onRefreshConnection = vi.fn(),
 ): void {
   mockCommands({ load_keys: () => firstPage, load_key: () => unsupported(), ...handlers });
   render(
     <TooltipProvider>
       <Toaster>
-        <Keys start={start} />
+        <Keys
+          start={start}
+          onPendingCountChange={onPendingCountChange}
+          onRefreshConnection={onRefreshConnection}
+        />
       </Toaster>
     </TooltipProvider>,
   );
@@ -81,7 +95,11 @@ function renderKeys(
 
 describe("KeysView", () => {
   beforeEach(() => {
-    // jsdom has neither, and the scroll areas need both.
+    // jsdom has none of these: the grid waits for its fonts, the scroll areas need the rest.
+    Object.defineProperty(document, "fonts", {
+      configurable: true,
+      value: { load: () => Promise.resolve([]) },
+    });
     Element.prototype.getAnimations = () => [];
     vi.stubGlobal(
       "ResizeObserver",
@@ -134,6 +152,28 @@ describe("KeysView", () => {
       id: "c1",
       query: { filter: "", kind: null, cursor: "7" },
     });
+  });
+
+  it("reloads the keys, the open key and the number of keys at once", async () => {
+    const loadKeys = vi.fn(() => firstPage);
+    const loadKey = vi.fn(() => unsupported());
+    const onRefreshConnection = vi.fn();
+    renderKeys(
+      { load_keys: loadKeys, load_key: loadKey },
+      { key: "shop:session" },
+      undefined,
+      onRefreshConnection,
+    );
+    await screen.findByText("Cannot Show This Type");
+    await screen.findByRole("tree", { name: "Keys" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Reload All" }));
+
+    await waitFor(() => {
+      expect(loadKeys).toHaveBeenCalledTimes(2);
+    });
+    expect(loadKey).toHaveBeenCalledTimes(2);
+    expect(onRefreshConnection).toHaveBeenCalledOnce();
   });
 
   it("applies the filter on Enter, and clears it", async () => {
@@ -198,5 +238,144 @@ describe("KeysView", () => {
       expect(screen.getByText(/it may have expired/)).toBeInTheDocument();
     });
     expect(loadKey).toHaveBeenCalledTimes(2);
+  });
+
+  const tags: KeyValue = {
+    kind: "set",
+    typeName: "set",
+    ttlMs: null,
+    sizeBytes: 64,
+    content: {
+      type: "rows",
+      columns: [{ name: "Member", dataType: "string", kind: "text" }],
+      rows: [["sale"]],
+      total: 1,
+      cursor: null,
+    },
+  };
+
+  it("shows the commands of the edits before it runs them", async () => {
+    const changeKey = vi.fn(() => null);
+    const commands = vi.fn(() => 'SADD shop:tags ""');
+    const onPendingCountChange = vi.fn();
+    renderKeys(
+      { load_key: () => tags, key_change_commands: commands, change_key: changeKey },
+      { key: "shop:tags" },
+      onPendingCountChange,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Add Entry" }));
+    expect(onPendingCountChange).toHaveBeenLastCalledWith(1);
+    fireEvent.click(screen.getByRole("button", { name: "Review Changes" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Review Changes" }));
+    expect(await dialog.findByText('SADD shop:tags ""')).toBeInTheDocument();
+    expect(changeKey).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole("button", { name: "Save Changes" }));
+
+    expect(await screen.findByText("Changes Saved")).toBeInTheDocument();
+    const change = {
+      kind: "setEntries",
+      key: "shop:tags",
+      changes: [{ kind: "insert", values: [""] }],
+    };
+    expect(commands).toHaveBeenCalledWith({ id: "c1", change });
+    expect(changeKey).toHaveBeenCalledExactlyOnceWith({
+      id: "c1",
+      change,
+      shown: 'SADD shop:tags ""',
+    });
+    expect(onPendingCountChange).toHaveBeenLastCalledWith(0);
+  });
+
+  it("keeps the edits while the connection is refreshed", async () => {
+    mockCommands({ load_keys: () => firstPage, load_key: () => tags });
+    const view = (status: Connection["status"]): React.JSX.Element => (
+      <TooltipProvider>
+        <KeysView
+          connection={{ ...connection, status }}
+          location={{ filter: "", keyKind: null, key: "shop:tags" }}
+          onNavigate={vi.fn()}
+          onConnect={vi.fn()}
+          onRefreshConnection={vi.fn()}
+          onPendingCountChange={vi.fn()}
+        />
+      </TooltipProvider>
+    );
+    const { rerender } = render(view("connected"));
+    fireEvent.click(await screen.findByRole("button", { name: "Add Entry" }));
+
+    rerender(view("connecting"));
+    rerender(view("connected"));
+
+    expect(screen.getByRole("button", { name: "Review Changes" })).toBeEnabled();
+  });
+
+  it("keeps the edits and shows the message when a change fails", async () => {
+    const onPendingCountChange = vi.fn();
+    renderKeys(
+      {
+        load_key: () => tags,
+        key_change_commands: () => "SADD shop:tags x",
+        change_key: () => {
+          throw new Error("NOPERM no permissions");
+        },
+      },
+      { key: "shop:tags" },
+      onPendingCountChange,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Add Entry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review Changes" }));
+    await screen.findByText("SADD shop:tags x");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    expect(await screen.findByText("NOPERM no permissions")).toBeInTheDocument();
+    expect(onPendingCountChange).toHaveBeenLastCalledWith(1);
+  });
+
+  it("creates a key and opens it", async () => {
+    const changeKey = vi.fn(() => null);
+    renderKeys({ key_change_commands: () => "HSET shop:new a b", change_key: changeKey });
+
+    fireEvent.click(await screen.findByRole("button", { name: "New Key" }));
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "shop:new" } });
+    fireEvent.change(screen.getByLabelText("Expires After"), { target: { value: "2" } });
+    await screen.findByText("HSET shop:new a b");
+    fireEvent.click(screen.getByRole("button", { name: "Create Key" }));
+
+    expect(await screen.findByRole("article", { name: "shop:new" })).toBeInTheDocument();
+    expect(changeKey).toHaveBeenCalledWith(
+      expect.objectContaining({
+        change: {
+          kind: "create",
+          key: "shop:new",
+          keyKind: "string",
+          values: [""],
+          seconds: 120,
+        },
+      }),
+    );
+  });
+
+  it("deletes a key only after the word delete was typed", async () => {
+    const changeKey = vi.fn(() => null);
+    renderKeys(
+      { key_change_commands: () => "UNLINK shop:session", change_key: changeKey },
+      { key: "shop:session" },
+    );
+    const page = within(await screen.findByRole("article", { name: "shop:session" }));
+
+    fireEvent.click(page.getByRole("button", { name: "Key Actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete Key" }));
+    await screen.findByText("UNLINK shop:session");
+    const confirm = screen.getByRole("button", { name: "Delete Key" });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(screen.getByRole("textbox", { name: /to continue/ }), {
+      target: { value: "delete" },
+    });
+    fireEvent.click(confirm);
+
+    expect(await screen.findByText("No Key Selected")).toBeInTheDocument();
+    expect(changeKey).toHaveBeenCalledOnce();
   });
 });

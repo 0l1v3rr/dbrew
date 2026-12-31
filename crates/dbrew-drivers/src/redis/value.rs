@@ -67,19 +67,28 @@ async fn json(
     connection: &mut MultiplexedConnection,
     key: &[u8],
 ) -> Result<KeyContent, DriverError> {
-    // The server formats it: reading it as JSON here would round large numbers.
-    let mut bytes: Vec<u8> = cmd("JSON.GET")
-        .arg(key)
-        .arg(&["INDENT", "  ", "NEWLINE", "\n", "SPACE", " "])
-        .query_async(connection)
-        .await?;
+    let mut bytes = json_text(connection, key).await?;
     let length = bytes.len();
     bytes.truncate(TEXT_BYTES);
     Ok(text(bytes, length))
 }
 
+/// A JSON document, formatted by the server: reading it as JSON here would round large numbers.
+pub(super) async fn json_text(
+    connection: &mut MultiplexedConnection,
+    key: &[u8],
+) -> Result<Vec<u8>, DriverError> {
+    Ok(cmd("JSON.GET")
+        .arg(key)
+        .arg(&["INDENT", "  ", "NEWLINE", "\n", "SPACE", " "])
+        .query_async(connection)
+        .await?)
+}
+
 fn text(bytes: Vec<u8>, length: usize) -> KeyContent {
     let truncated = bytes.len() < length;
+    let binary =
+        std::str::from_utf8(&bytes).is_err_and(|error| !truncated || error.error_len().is_some());
     KeyContent::Text {
         text: if truncated {
             cut_text(bytes)
@@ -88,6 +97,7 @@ fn text(bytes: Vec<u8>, length: usize) -> KeyContent {
         },
         length: length as f64,
         truncated,
+        binary,
     }
 }
 
@@ -318,7 +328,8 @@ mod tests {
             KeyContent::Text {
                 text: "abc".to_owned(),
                 length: 5.0,
-                truncated: true
+                truncated: true,
+                binary: false
             }
         );
     }

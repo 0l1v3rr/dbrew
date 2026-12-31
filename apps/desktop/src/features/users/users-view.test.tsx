@@ -345,6 +345,28 @@ describe("UsersView", () => {
     expect(screen.getByLabelText("Password Expires")).toHaveTextContent("No Expiration");
   });
 
+  it("keeps the ticks while the connection is refreshed", async () => {
+    mockCommands({ load_users: () => list, load_user_access: () => grid });
+    const view = (status: Connection["status"]): React.JSX.Element => (
+      <TooltipProvider>
+        <UsersView
+          connection={{ ...connection, status }}
+          userId="app"
+          onNavigate={vi.fn()}
+          onConnect={vi.fn()}
+          onPendingCountChange={vi.fn()}
+        />
+      </TooltipProvider>
+    );
+    const { rerender } = render(view("connected"));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select for orders" }));
+
+    rerender(view("connecting"));
+    rerender(view("connected"));
+
+    expect(await screen.findByRole("checkbox", { name: "Select for orders" })).toBeChecked();
+  });
+
   it("keeps the ticks while another section is open", async () => {
     renderView({}, "app");
     fireEvent.click(await screen.findByRole("checkbox", { name: "Select for orders" }));

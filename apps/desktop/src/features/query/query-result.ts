@@ -22,6 +22,12 @@ export function toResultGrid(result: Pick<QueryResult, "columns" | "rows">): Res
   };
 }
 
+/** The reply when it is one text of several lines, which a grid cannot show. */
+export function resultText({ columns, rows }: QueryResult): string | null {
+  const value = columns.length === 1 && rows.length === 1 ? rows[0]?.[0] : null;
+  return value?.includes("\n") ? value : null;
+}
+
 function count(value: number, noun: string): string {
   return `${value.toLocaleString()} ${value === 1 ? noun : `${noun}s`}`;
 }

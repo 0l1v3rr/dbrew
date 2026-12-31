@@ -26,7 +26,8 @@ use crate::workspace::ProjectFields;
 const INSTRUCTIONS: &str = "DBrew gives you the databases the user saved in the DBrew app. \
 Call list_connections first: every other tool takes a connection id from it, and its `access` \
 says what you may do there (none, schema, read or write). Call describe_schema before you write \
-SQL, and write the SQL in the dialect of the connection's engine. query runs one read-only \
+SQL, and write the SQL in the dialect of the connection's engine. On a Redis connection, pass \
+Redis commands wherever a tool takes SQL. query runs one read-only \
 statement. execute changes data: it needs write access, and on a production connection the user \
 approves every call in DBrew, so say what you are about to change before you call it. \
 create_database creates a new, empty database on a server and has the same rules. To add a \
@@ -58,7 +59,8 @@ struct GetDiagramParams {
 struct QueryParams {
     /// The connection id from list_connections.
     connection: String,
-    /// One statement that only reads, for example a SELECT or an EXPLAIN.
+    /// One statement that only reads, for example a SELECT or an EXPLAIN. For Redis one command,
+    /// quoted as in redis-cli.
     sql: String,
     /// The most rows to return: 100 when left out, at most 1000.
     max_rows: Option<u32>,
@@ -68,7 +70,8 @@ struct QueryParams {
 struct ExecuteParams {
     /// The connection id from list_connections.
     connection: String,
-    /// One statement or several. Several run as one transaction: all of them or none.
+    /// One statement or several. Several run as one transaction: all of them or none. For Redis one
+    /// command per line, quoted as in redis-cli; when one fails, the ones before it did run.
     sql: String,
 }
 
@@ -159,7 +162,7 @@ impl Handler {
     }
 
     #[tool(
-        description = "Shows the tables and views of a connection with their columns, types, primary keys and foreign keys. Needs schema access.",
+        description = "Shows the tables and views of a connection with their columns, types, primary keys and foreign keys; for Redis the number of keys and how to read them. Needs schema access.",
         annotations(title = "Describe Schema", read_only_hint = true)
     )]
     async fn describe_schema(
@@ -203,7 +206,7 @@ impl Handler {
     }
 
     #[tool(
-        description = "Runs one read-only SQL statement and returns its rows as JSON, every value as text. The database refuses anything that writes. Needs read access.",
+        description = "Runs one read-only SQL statement, or one Redis command that only reads, and returns its rows as JSON, every value as text. Anything that writes is refused. Needs read access.",
         annotations(title = "Query", read_only_hint = true)
     )]
     async fn query(
@@ -223,7 +226,7 @@ impl Handler {
     }
 
     #[tool(
-        description = "Runs SQL that changes data or the schema and returns the rows affected. Needs write access. On a production connection the user approves the SQL in DBrew first.",
+        description = "Runs SQL that changes data or the schema, or Redis commands, and returns the rows affected or the reply. Needs write access. On a production connection the user approves the SQL in DBrew first.",
         annotations(title = "Execute", read_only_hint = false, destructive_hint = true)
     )]
     async fn execute(

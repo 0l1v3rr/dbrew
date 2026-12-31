@@ -231,6 +231,9 @@ Takeaways for the form model:
 
 Checked against Redis 8.12 in the test container and the docs of the `redis` crate.
 
+- **Expiry:** `JSON.SET` on the whole document and `HSET` on a field drop the expiry; `SET` has
+  `KEEPTTL`. `PEXPIRETIME` and `HPEXPIRETIME` give the moment to set again.
+- **`MULTI`** runs the other commands even when one of them fails at `EXEC`.
 - **TLS:** the crate's `insecure` mode turns SNI off, so a proxy that routes by name (Traefik
   `HostSNI`) cannot find the server. `MultiplexedConnection::new_with_config` takes any open stream.
   `SSL_CERT_FILE` replaces the trusted certificates of the system and is read by

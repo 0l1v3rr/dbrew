@@ -66,7 +66,7 @@ use AI coding tools such as Claude Code.
 ### Keys
 
 - For Redis (D-056), which has keys instead of tables: a click on the database under a connection,
-  or Keys in the connection's menu, opens its Keys tab. Read only for now.
+  or Keys in the connection's menu, opens its Keys tab.
 - TLS is a switch in the connection settings, off by default (D-057). The certificate is checked
   against the trusted certificates of the system, also through an SSH tunnel, unless Verify
   Certificate is off.
@@ -77,7 +77,15 @@ use AI coding tools such as Claude Code.
   strings and JSON documents as text (at most the first 1 MiB), lists, sets, hashes, sorted sets and
   streams (newest entry first) as a grid, 500 entries at a time. Hash fields show their own time
   left. Time series, Bloom filters and vector sets show no content yet.
+- Editing (D-059): change a text or JSON document in place, and the cells of a list, set, hash or
+  sorted set in the grid; add and delete entries (of a stream only delete). Review shows the
+  commands before they run. New Key, Rename, Set Expiry and Delete are in the bar above the keys,
+  the key's menu and its right-click menu. A key that was changed in the meantime is not
+  overwritten, and expiry times are kept. Values that are not text or over 1 MiB are read only.
 - Names and values that are not text show their bytes as `\xff`.
+- New Query opens a query tab for Redis commands (D-058): one command per line, quoted as in
+  `redis-cli`. A map or list shows as rows, a long text such as `INFO` as text. AI clients use the
+  same commands through `query` (only what reads) and `execute`.
 - The filter and the open key come back with the tab at the next start.
 
 ### Structure

@@ -102,16 +102,17 @@ export function ConnectionItem({
     host: connection.host,
     groupId,
     otherProjects: projects.filter((project) => project.id !== groupId),
-    sql: engine?.speaksSql
-      ? {
-          onNewQuery,
-          onViewDiagram,
-          onViewStructure: () => {
-            onViewStructure();
-          },
-        }
-      : undefined,
-    onViewKeys: engine?.speaksSql ? undefined : onViewKeys,
+    onNewQuery,
+    tables:
+      engine?.language === "sql"
+        ? {
+            onViewDiagram,
+            onViewStructure: () => {
+              onViewStructure();
+            },
+          }
+        : undefined,
+    onViewKeys: engine?.language === "sql" ? undefined : onViewKeys,
     onViewUsers: engine?.managesUsers ? onViewUsers : undefined,
     onCreateDatabase: engine?.createsDatabases ? onCreateDatabase : undefined,
     onConnect,

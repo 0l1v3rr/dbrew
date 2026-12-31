@@ -71,6 +71,8 @@ pub enum KeyContent {
         text: String,
         length: f64,
         truncated: bool,
+        /// It is no text, so it shows as `\xff` and cannot be edited.
+        binary: bool,
     },
     /// One page of a collection with `total` entries. `cursor` leads to the next page.
     Rows {
@@ -80,4 +82,52 @@ pub enum KeyContent {
         cursor: Option<String>,
     },
     Unsupported,
+}
+
+/// A change to one key. Keys are named as in `KeyEntry`, cells are the ones `KeyContent` shows.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum KeyChange {
+    /// A new key with its text, or the cells of its first entry.
+    Create {
+        key: String,
+        key_kind: KeyKind,
+        values: Vec<String>,
+        seconds: Option<u32>,
+    },
+    /// Another text for a string or a JSON document. `from` is the one the user saw.
+    SetText {
+        key: String,
+        from: String,
+        to: String,
+    },
+    SetEntries {
+        key: String,
+        changes: Vec<EntryChange>,
+    },
+    Rename {
+        key: String,
+        to: String,
+    },
+    /// The key expires after `seconds`, or never.
+    Expire {
+        key: String,
+        seconds: Option<u32>,
+    },
+    Delete {
+        key: String,
+    },
+}
+
+/// A change to one entry of a collection. `from` has the cells the user saw.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum EntryChange {
+    Insert { values: Vec<String> },
+    Update { from: Vec<String>, to: Vec<String> },
+    Delete { from: Vec<String> },
 }

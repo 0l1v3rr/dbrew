@@ -8,7 +8,8 @@ import {
   monaco,
 } from "@/components/sql-editor/monaco.ts";
 import { type SqlTable, tableForQualifier } from "@/components/sql-editor/sql-completions.ts";
-import { statementAtCursor } from "@/components/sql-editor/statement-at-cursor.ts";
+import { splitCommands } from "@/components/sql-editor/split-commands.ts";
+import { splitStatements, statementAtCursor } from "@/components/sql-editor/statement-at-cursor.ts";
 import { cn } from "@/lib/utils.ts";
 
 export type SqlLanguage = "sql" | "pgsql" | "mysql" | "redis";
@@ -38,6 +39,7 @@ type CodeEditor = monaco.editor.IStandaloneCodeEditor;
 
 function statementToRun(
   editor: monaco.editor.ICodeEditor,
+  language: SqlLanguage,
 ): { text: string; range: monaco.IRange } | null {
   const model = editor.getModel();
   const selection = editor.getSelection();
@@ -50,7 +52,11 @@ function statementToRun(
     return { text: model.getValueInRange(selection), range: selection };
   }
 
-  const statement = statementAtCursor(model.getValue(), model.getOffsetAt(selection.getPosition()));
+  const statement = statementAtCursor(
+    model.getValue(),
+    model.getOffsetAt(selection.getPosition()),
+    language === "redis" ? splitCommands : splitStatements,
+  );
 
   if (!statement) {
     return null;
@@ -194,7 +200,7 @@ export function SqlEditor({
       contextMenuGroupId: "navigation",
       contextMenuOrder: 0,
       run: () => {
-        const statement = statementToRun(editor);
+        const statement = statementToRun(editor, language);
 
         if (!statement?.text.trim()) {
           return;
@@ -213,7 +219,7 @@ export function SqlEditor({
       clearTimeout(flashTimer);
       action.dispose();
     };
-  }, [editor]);
+  }, [editor, language]);
 
   useEffect(() => {
     if (!editor) {

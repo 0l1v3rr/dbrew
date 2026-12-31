@@ -23,7 +23,7 @@ its own is the update check, which you can turn off.
 
 ## Features
 
-- **Engines:** PostgreSQL, MySQL, MariaDB, SQLite and Redis (read only for now). More are coming.
+- **Engines:** PostgreSQL, MySQL, MariaDB, SQLite and Redis. More are coming.
 - **Connections:** grouped by project and environment (dev, test, prod) with icons and colors,
   SSH tunnels, passwords in the OS keychain, Duplicate for a second connection to the same server.
   Create a new database on a server, with its encoding and collation, and get a connection to it.
@@ -31,6 +31,8 @@ its own is the update check, which you can turn off.
 - **Schema tree:** schemas, tables, views, functions and columns with their types and keys.
 - **Redis keys:** browse keys in groups by name, filter by name and type, and read every value: text,
   JSON, lists, sets, hashes, sorted sets and streams, with the time a key has left counting down.
+  Edit values and entries, create, rename, expire and delete keys, with the commands shown before
+  they run. Run any command in a query tab.
 - **Users and permissions:** create users and roles with a generated password, and set what each may
   do with every table in a grid of checkboxes. See the SQL before it runs (PostgreSQL, MySQL,
   MariaDB).

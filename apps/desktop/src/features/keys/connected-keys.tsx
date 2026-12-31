@@ -1,5 +1,5 @@
-import { FilterIcon, KeyRoundIcon, RotateCwIcon, XIcon } from "lucide-react";
-import { useState } from "react";
+import { FilterIcon, KeyRoundIcon, PlusIcon, RotateCwIcon, XIcon } from "lucide-react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { OptionSelect } from "@/components/option-select.tsx";
 import { PanelHandle } from "@/components/panel-handle.tsx";
 import { ProductionBadge } from "@/components/production-badge.tsx";
@@ -9,12 +9,16 @@ import { TooltipIconButton } from "@/components/tooltip-icon-button.tsx";
 import { ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable.tsx";
 import { Separator } from "@/components/ui/separator.tsx";
 import { Spinner } from "@/components/ui/spinner.tsx";
+import { toast } from "@/components/ui/toast.tsx";
 import type { Connection } from "@/features/connections/types.ts";
-import { type KeyKind, loadKeys } from "@/features/keys/api.ts";
+import { changeKey, type KeyChange, type KeyKind, loadKeys } from "@/features/keys/api.ts";
+import { describeKeyChange } from "@/features/keys/key-change-model.ts";
+import { KeyDialog, type KeyRequest } from "@/features/keys/key-dialog.tsx";
 import { allKinds, keyKindOptions, toKeyKind } from "@/features/keys/key-kinds.ts";
 import { KeyList } from "@/features/keys/key-list.tsx";
 import { mergeKeys } from "@/features/keys/key-model.ts";
 import { KeyPage } from "@/features/keys/key-page.tsx";
+import { useKeyEdits } from "@/features/keys/use-key-edits.ts";
 import { usePages } from "@/features/keys/use-pages.ts";
 import { SectionEmpty } from "@/features/structure/section-empty.tsx";
 import { TableError } from "@/features/table/table-error.tsx";
@@ -31,21 +35,74 @@ export type ConnectedKeysProps = {
   connection: Connection;
   location: KeysLocation;
   onNavigate: (location: Partial<KeysLocation>) => void;
+  /** Loads the number of keys in the sidebar again. */
+  onRefreshConnection: () => void;
+  onPendingCountChange: (count: number) => void;
 };
 
 export function ConnectedKeys({
   connection,
   location,
   onNavigate,
+  onRefreshConnection,
+  onPendingCountChange,
 }: ConnectedKeysProps): React.JSX.Element {
   const { filter, keyKind, key } = location;
   const [draft, setDraft] = useState(filter);
+  const [version, setVersion] = useState(0);
+  const [request, setRequest] = useState<KeyRequest | null>(null);
+  const edits = useKeyEdits();
+  const production = connection.environment === "production";
+  const reportPendingCount = useEffectEvent(onPendingCountChange);
   const keys = usePages({
     subject: `${keyKind ?? allKinds} ${filter}`,
     load: (cursor) => loadKeys(connection.id, filter, keyKind, cursor),
     merge: mergeKeys,
     cursorOf: (page) => page.cursor,
   });
+
+  useEffect(() => {
+    reportPendingCount(edits.count);
+  }, [edits.count]);
+  useEffect(
+    () => () => {
+      reportPendingCount(0);
+    },
+    [],
+  );
+
+  const reloadKeys = (): void => {
+    keys.reload();
+    onRefreshConnection();
+  };
+
+  const run = async (change: KeyChange, commands: string): Promise<void> => {
+    await changeKey(connection.id, change, commands);
+    toast.add({ title: describeKeyChange(change), type: "success" });
+    if (change.kind !== "expire") {
+      edits.discard(change.key);
+    }
+    switch (change.kind) {
+      case "create":
+        onNavigate({ key: change.key });
+        reloadKeys();
+        break;
+      case "rename":
+        onNavigate({ key: change.to });
+        reloadKeys();
+        break;
+      case "delete":
+        if (key === change.key) {
+          onNavigate({ key: null });
+        }
+        reloadKeys();
+        break;
+      case "expire":
+      case "setText":
+      case "setEntries":
+        setVersion((current) => current + 1);
+    }
+  };
 
   const clearFilter = (): void => {
     setDraft("");
@@ -101,10 +158,24 @@ export function ConnectedKeys({
           className="mx-1 data-vertical:h-4 data-vertical:self-center"
         />
         <TooltipIconButton
-          label="Reload"
+          label="New Key"
+          size="xs"
+          variant="outline"
+          onClick={() => {
+            setRequest({ kind: "create" });
+          }}
+        >
+          <PlusIcon data-icon="inline-start" />
+          <span className="max-lg:hidden">New Key</span>
+        </TooltipIconButton>
+        <TooltipIconButton
+          label="Reload All"
           size="icon-xs"
           disabled={keys.loading}
-          onClick={keys.reload}
+          onClick={() => {
+            reloadKeys();
+            setVersion((current) => current + 1);
+          }}
         >
           {keys.loading ? <Spinner /> : <RotateCwIcon />}
         </TooltipIconButton>
@@ -127,6 +198,7 @@ export function ConnectedKeys({
               onOpen={(name) => {
                 onNavigate({ key: name });
               }}
+              onRequest={setRequest}
               onLoadMore={keys.loadMore}
               onClearFilter={clearFilter}
             />
@@ -143,14 +215,31 @@ export function ConnectedKeys({
               />
             </div>
           ) : (
-            <KeyPage connectionId={connection.id} name={key} />
+            <KeyPage
+              connectionId={connection.id}
+              name={key}
+              version={version}
+              edits={edits}
+              onRequest={setRequest}
+            />
           )}
         </ResizablePanel>
       </ResizablePanelGroup>
-      {connection.environment === "production" && (
+      {production && (
         <StatusBar>
           <ProductionBadge />
         </StatusBar>
+      )}
+      {request && (
+        <KeyDialog
+          connectionId={connection.id}
+          production={production}
+          request={request}
+          onRun={run}
+          onClose={() => {
+            setRequest(null);
+          }}
+        />
       )}
     </div>
   );

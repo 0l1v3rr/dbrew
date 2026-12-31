@@ -1,6 +1,6 @@
 import { Spinner } from "@/components/ui/spinner.tsx";
 import { NotConnected } from "@/features/connections/not-connected.tsx";
-import { connectionName } from "@/features/connections/types.ts";
+import { connectionName, isOpen } from "@/features/connections/types.ts";
 import { ConnectedUsers, type ConnectedUsersProps } from "@/features/users/connected-users.tsx";
 
 export type UsersViewProps = ConnectedUsersProps & {
@@ -10,7 +10,7 @@ export type UsersViewProps = ConnectedUsersProps & {
 /** The users of the server of a connection, and what each of them may do. */
 export function UsersView({ onConnect, ...props }: UsersViewProps): React.JSX.Element {
   const { connection } = props;
-  if (connection.status === "connected") {
+  if (isOpen(connection)) {
     return <ConnectedUsers {...props} />;
   }
   return connection.status === "connecting" ? (

@@ -16,6 +16,8 @@ export type CodeViewerProps = {
   /** Fills its parent and numbers the lines, for a source that is read on its own. */
   fill?: boolean;
   className?: string;
+  /** Makes the text editable. */
+  onChange?: (value: string) => void;
   "aria-label"?: string;
 };
 
@@ -40,6 +42,7 @@ export function CodeViewer({
   maxHeight = 320,
   fill = false,
   className,
+  onChange,
   "aria-label": ariaLabel = "Code",
 }: CodeViewerProps): React.JSX.Element {
   const [height, setHeight] = useState(Math.min(maxHeight, 120));
@@ -58,6 +61,9 @@ export function CodeViewer({
         language={language}
         theme={editorTheme}
         beforeMount={defineEditorTheme}
+        onChange={(next) => {
+          onChange?.(next ?? "");
+        }}
         onMount={(editor) => {
           const fit = (): void => {
             setHeight(Math.min(editor.getContentHeight(), maxHeight));
@@ -67,7 +73,13 @@ export function CodeViewer({
           fit();
         }}
         loading={<Skeleton className="size-full rounded-none" />}
-        options={{ ...viewerOptions, lineNumbers: fill ? "on" : "off", ariaLabel }}
+        options={{
+          ...viewerOptions,
+          lineNumbers: fill ? "on" : "off",
+          readOnly: onChange === undefined,
+          domReadOnly: onChange === undefined,
+          ariaLabel,
+        }}
       />
     </div>
   );

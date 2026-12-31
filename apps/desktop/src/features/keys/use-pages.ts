@@ -4,6 +4,8 @@ import { errorMessage } from "@/lib/error-message.ts";
 export type PagesOptions<T> = {
   /** What is loaded: another subject starts from nothing. */
   subject: string;
+  /** Another number loads the same subject again. */
+  version?: number;
   load: (cursor: string | null) => Promise<T>;
   /** Puts the next page after everything loaded before. */
   merge: (all: T, page: T) => T;
@@ -32,11 +34,17 @@ type State<T> = {
 };
 
 /** Something that comes in pages, each with the cursor of the next one. */
-export function usePages<T>({ subject, load, merge, cursorOf }: PagesOptions<T>): Pages<T> {
+export function usePages<T>({
+  subject,
+  version = 0,
+  load,
+  merge,
+  cursorOf,
+}: PagesOptions<T>): Pages<T> {
   const [state, setState] = useState<State<T> | null>(null);
   const [reloads, setReloads] = useState(0);
   const [loadingMore, setLoadingMore] = useState<string | null>(null);
-  const request = `${String(reloads)} ${subject}`;
+  const request = `${String(version)}.${String(reloads)} ${subject}`;
   const start = useEffectEvent(() => load(null));
 
   useEffect(() => {

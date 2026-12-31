@@ -22,6 +22,18 @@ impl SqlConnection {
         self.0.schema().await
     }
 
+    pub async fn run_query(&self, run_id: &str, sql: &str) -> Result<QueryResult, DriverError> {
+        self.0.run_query(run_id, sql).await
+    }
+
+    pub async fn run_read_only(&self, run_id: &str, sql: &str) -> Result<QueryResult, DriverError> {
+        self.0.run_read_only(run_id, sql).await
+    }
+
+    pub async fn stop_query(&self, run_id: &str) -> Result<(), DriverError> {
+        self.0.stop_query(run_id).await
+    }
+
     pub async fn close(&self) {
         self.0.close().await;
     }

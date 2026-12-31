@@ -281,6 +281,12 @@ export function MainPanel({
                       onNavigate={(location) => {
                         onKeysChange(tab.id, location);
                       }}
+                      onPendingCountChange={(count) => {
+                        setPendingCount(tab.id, count);
+                      }}
+                      onRefreshConnection={() => {
+                        onRefreshConnection(tab.connectionId);
+                      }}
                       onConnect={() => {
                         onConnect(tab.connectionId);
                       }}

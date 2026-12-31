@@ -15,6 +15,11 @@ import { StructureView } from "@/features/structure/structure-view.tsx";
 import type { AccessGrid } from "@/features/users/api.ts";
 import { mockCommands } from "@/test/tauri.ts";
 
+// The real one is an editor, which jsdom cannot show.
+vi.mock("@/components/sql-editor/code-viewer.tsx", () => ({
+  CodeViewer: ({ value }: { value: string }) => <pre>{value}</pre>,
+}));
+
 const schema: SchemaNode[] = [
   { id: "public", label: "public", kind: "schema" },
   { id: "audit", label: "audit", kind: "schema" },

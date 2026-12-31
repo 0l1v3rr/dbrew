@@ -1,8 +1,8 @@
 use dbrew_core::{
     AccessGrid, ConnectionConfig, ConnectionInput, ConnectionSecrets, ConnectionTest,
-    DatabaseOptions, Field, ForeignKey, KeyPage, KeyQuery, KeyValue, QueryResult, RowChange,
-    SchemaNode, SchemaObjects, SchemaStructure, StructureChange, TableDetails, TablePage,
-    TableQuery, TableStructure, UserList,
+    DatabaseOptions, Field, ForeignKey, KeyChange, KeyPage, KeyQuery, KeyValue, QueryResult,
+    RowChange, SchemaNode, SchemaObjects, SchemaStructure, StructureChange, TableDetails,
+    TablePage, TableQuery, TableStructure, UserList,
 };
 use dbrew_drivers::{DriverError, Sessions};
 use dbrew_store::Store;
@@ -313,6 +313,26 @@ pub async fn load_key(
     cursor: Option<String>,
 ) -> Result<KeyValue, CommandError> {
     Ok(sessions.key_value(&id, &key, cursor.as_deref()).await?)
+}
+
+/// The commands of a change to a key, for the user to read. `change_key` runs them.
+#[tauri::command]
+pub async fn key_change_commands(
+    sessions: State<'_, Sessions>,
+    id: String,
+    change: KeyChange,
+) -> Result<String, CommandError> {
+    Ok(sessions.key_change_commands(&id, &change).await?)
+}
+
+#[tauri::command]
+pub async fn change_key(
+    sessions: State<'_, Sessions>,
+    id: String,
+    change: KeyChange,
+    shown: String,
+) -> Result<(), CommandError> {
+    Ok(sessions.change_key(&id, &change, &shown).await?)
 }
 
 /// Every row the filter leaves, counted. `stop_query` stops it by `run_id`.

@@ -59,24 +59,24 @@ Rough order, not dates. Each milestone should end with a usable app.
   file and Copy Diagnostics (D-043), the README with a screenshot.
 - The repo is public; v0.7.0 is the first public release.
 
-## Next: Redis
+## Redis (done)
 
-Browse first, read only (D-056). Each step can be reviewed on its own, and `pnpm check` passes
+Browsing first, read only (D-056). Each step can be reviewed on its own, and `pnpm check` passes
 after each.
 
 1. **Test data.** Done: every `pnpm db:up` creates `dbrew_readonly` again, which Redis forgets when
    its container restarts, and renews the keys with a TTL.
 2. **Split the trait.** Done: `SqlDriver` out of `Driver`, reached through `Driver::sql()`. No
    change in behavior.
-3. **Driver.** Done: `redis.rs` with `KeyDriver`, `speaks_sql` in the spec, Redis can be picked and shows
+3. **Driver.** Done: `redis.rs` with `KeyDriver`, the engine spec, Redis can be picked and shows
    its database with the number of keys in the sidebar.
 4. **IPC and sidebar.** Done: `load_keys` and `load_key`, a `keys` kind of saved tab, menus without
    the SQL items.
 5. **Keys tab.** Done: `features/keys/`. `TreeView` draws only the visible rows of a long list.
 6. **Finish.** The Redis cases of [test-data.md](test-data.md#redis) in the running app.
 
-TLS is done too (D-057). Next, each with its own decision: a command tab with read-only access through MCP, and editing
-(values, TTLs, add, rename and delete keys, approval on production).
+TLS (D-057), commands in the query tab and through MCP (D-058) and editing keys (D-059) are done too.
+What is left is in [ideas.md](ideas.md) under Redis extras.
 
 ## Later
 

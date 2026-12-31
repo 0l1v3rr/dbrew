@@ -4,7 +4,32 @@ import { demoColumns } from "@/features/table/demo-table.ts";
 
 const stops = new Map<string, () => void>();
 
+function reply(columns: string[], rows: (string | null)[][]): QueryResult {
+  return {
+    columns: columns.map((name) => ({ name, dataType: "", kind: "text" })),
+    rows,
+    truncated: false,
+    rowsAffected: 0,
+  };
+}
+
+const demoReplies: Record<string, QueryResult> = {
+  SCAN: reply(["Value"], [["0"], ['["shop:tags","shop:events","shop:customer:1"]']]),
+  HGETALL: reply(
+    ["Field", "Value"],
+    [
+      ["email", "customer1@example.com"],
+      ["country", "HU"],
+    ],
+  ),
+  INFO: reply(["Reply"], [["# Server\nredis_version:8.12.2\nredis_mode:standalone"]]),
+};
+
 function demoResult(sql: string): QueryResult {
+  const known = demoReplies[sql.trim().split(/\s/)[0]?.toUpperCase() ?? ""];
+  if (known) {
+    return known;
+  }
   if (!/^\s*(select|with|show|explain|table|values)\b/i.test(sql)) {
     return { columns: [], rows: [], truncated: false, rowsAffected: 3 };
   }

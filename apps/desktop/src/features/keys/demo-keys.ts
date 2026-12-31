@@ -1,4 +1,11 @@
-import type { KeyContent, KeyEntry, KeyKind, KeyPage, KeyValue } from "@/features/keys/api.ts";
+import type {
+  KeyChange,
+  KeyContent,
+  KeyEntry,
+  KeyKind,
+  KeyPage,
+  KeyValue,
+} from "@/features/keys/api.ts";
 
 type DemoKey = {
   kind: KeyKind;
@@ -11,7 +18,7 @@ const keysPerPage = 1000;
 const rowsPerPage = 500;
 
 function text(value: string): KeyContent {
-  return { type: "text", text: value, length: value.length, truncated: false };
+  return { type: "text", text: value, length: value.length, truncated: false, binary: false };
 }
 
 function rows(columns: [string, "text" | "number" | "json"][], values: string[][]): KeyContent {
@@ -176,4 +183,30 @@ export function demoKey(name: string, cursor: string | null): KeyValue {
           }
         : content,
   };
+}
+
+/** Something like what the driver writes, for the browser build. */
+export function demoCommands(change: KeyChange): string {
+  switch (change.kind) {
+    case "create":
+      return `SET ${change.key} ${JSON.stringify(change.values.join(" "))}`;
+    case "setText":
+      return `SET ${change.key} ${JSON.stringify(change.to)} KEEPTTL`;
+    case "setEntries":
+      return change.changes
+        .map((entry) =>
+          entry.kind === "delete"
+            ? `HDEL ${change.key} ${entry.from[0] ?? ""}`
+            : `HSET ${change.key} ${(entry.kind === "insert" ? entry.values : entry.to).join(" ")}`,
+        )
+        .join("\n");
+    case "rename":
+      return `RENAMENX ${change.key} ${change.to}`;
+    case "expire":
+      return change.seconds == null
+        ? `PERSIST ${change.key}`
+        : `EXPIRE ${change.key} ${String(change.seconds)}`;
+    case "delete":
+      return `UNLINK ${change.key}`;
+  }
 }

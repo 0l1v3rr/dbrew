@@ -9,13 +9,14 @@ function queryTab(title: string): SavedTab {
 
 describe("defaultQuery", () => {
   it("selects from the table the query was opened on", () => {
-    expect(defaultQuery('public."Weird Names"', 500)).toBe(
+    expect(defaultQuery("sql", 'public."Weird Names"', 500)).toBe(
       'SELECT * FROM public."Weird Names" LIMIT 500;\n',
     );
   });
 
   it("leaves a placeholder when there is no table", () => {
-    expect(defaultQuery(null, 100)).toBe("SELECT * FROM table_name LIMIT 100;\n");
+    expect(defaultQuery("sql", null, 100)).toBe("SELECT * FROM table_name LIMIT 100;\n");
+    expect(defaultQuery("redis", null, 100)).toBe("SCAN 0 MATCH * COUNT 100\n");
   });
 });
 

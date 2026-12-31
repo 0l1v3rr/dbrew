@@ -85,7 +85,7 @@ regardless of theme.
   `SqlDiffViewer`, `TreeView`, `WorkspaceTabs`, `EnvironmentBadge`, `EngineIcon`, `Shortcut`,
   `PasswordInput`, `DateField` (a day from the shadcn `Calendar` in a popover, or none, with a label for what none means: never `<input type="date">`), `PendingActions` (Save or Review, Cancel and "N pending": the one way to finish or drop changes that wait, in the bottom bar of a table and of the permission grids), `NewPasswordField` (a password someone makes up: a `PasswordInput` with Generate, which shows it, and Copy), `FormField` (label, control, then error or hint), `TextField` (a `FormField`
   with an `Input`), `SelectField` (a `FormField` with a `Select`), `SuggestInput` (a text input that suggests values and takes any other: a column type), `NameCombobox` (picks one database name, a column or a table, from a list that can be searched), `SwitchField` (label and hint
-  left, `Switch` right), `SecretField` (a `PasswordInput` with its Save checkbox), `FormSection` (a title over a `bg-inset` card; each child is a row with a divider, like `SettingsSection`), `ConfirmDeleteDialog`, `CodeBlock` (text to read or copy as it is, in mono on `bg-background`: a fingerprint, a command, SQL to approve; long lines wrap), `SqlCode` (SQL to read in the colors of the Monaco editor; every SQL preview is a `CodeBlock` with a `SqlCode` in it), `BrandMark` (the glyph or tile that follows the theme), `ChoiceCardGroup`
+  left, `Switch` right), `SecretField` (a `PasswordInput` with its Save checkbox), `FormSection` (a title over a `bg-inset` card; each child is a row with a divider, like `SettingsSection`), `ConfirmDeleteDialog`, `CodeBlock` (text to read or copy as it is, in mono on `bg-background`: a fingerprint, a command, SQL to approve; long lines wrap), `SqlCode` (SQL or Redis commands to read in the colors of the Monaco editor), `ChangePreview` (what a change will run, or why it cannot: a `CodeBlock` with a `SqlCode`, or the message; long texts are cut), `ChangeFormDialog` (a form for one change: its fields, the preview, and the action that runs what is shown), `BrandMark` (the glyph or tile that follows the theme), `ChoiceCardGroup`
   and `ChoiceCard` (big selectable cards: color scheme, engine picker; `disabled` dims one),
   `ComingSoonBadge` (a small secondary badge on something listed but not usable yet),
   `WindowHeader` (the 48 px
@@ -153,7 +153,7 @@ regardless of theme.
   picker; typing the path still works.
 - **Dangerous actions:** every delete confirmation uses `ConfirmDeleteDialog` unless a spec says
   otherwise: title, what gets deleted, the "not reversible" warning, then on `bg-inset` any extras
-  (options as checkboxes, the SQL that will run) and one field to type the name, then Cancel and
+  (options as checkboxes, the SQL that will run) and one field to type the name (`delete` for a Redis key, whose name can be very long), then Cancel and
   the red action, which stays disabled until the name matches (and while `disabled` is set, for
   example until the SQL to show has loaded).
 - **Table view:** three rows around the grid. Top, `h-9`: a muted filter icon and a mono `WHERE`
@@ -170,7 +170,8 @@ regardless of theme.
   first). Above the editor a `h-10` toolbar with Run, the one `default` button (a spinner while it
   runs, disabled while not connected), and Stop (`outline`, enabled only while a statement runs).
   Under the editor of a tab opened on a table the `SampleBar`: the table name and one `xs`
-  `outline` button per sample statement. The result is the read-only grid, "Done" with the rows
+  `outline` button per sample statement. The result is the read-only grid, the code viewer for a single text of
+  several lines, "Done" with the rows
   affected for a statement without rows, or the hint to run something. A failed run shows the
   `Alert` strip with the database message and no stale rows; a stopped one is titled "Query
   Stopped". The `StatusBar` has the Production
@@ -226,12 +227,11 @@ regardless of theme.
   is the bottom bar of a table: Review, Cancel, "N pending", then what the ticks mean. `OwnUserAlert` warns before a change to the
   user the connection logs in with.
 - **Keys view:** a `h-9` bar like the filter bar of a table (filter icon, mono input, "Enter to
-  apply", Clear Filter, the type select, Reload), then the key tree and the key, split by a
+  apply", Clear Filter, the type select, New Key, and Reload All for the keys, the open key and the number in the sidebar), then the key tree and the key, split by a
   `PanelHandle`. A group has the folder icon and its number of keys, a key the icon of its type and
   the type in mono (`key-kinds.ts`). A group of one key is shown as that key, and groups with
   nothing but a group in them as one. The key has a `h-10` header: name in mono, type badge, on the
-  right the time left (`warning`, with a timer), its size, Copy Name, Copy Value and Reload. Under
-  whatever comes in pages is a `LoadMoreBar`: how much is there and Load More.
+  right the time left (`warning`, with a timer), its size, Copy Value, Reload and three dots with the items of its right-click menu (`KeyMenuItems`). Texts are edited in the code viewer, entries in the grid. The bar under them has Review, Cancel and "N pending", for entries also Add Entry, Delete, how much is there and Load More (`LoadMoreBar`). A value that cannot be edited says why there.
 - **Long trees:** `TreeView` draws only the rows near the visible part once there are more than 300
   (`useVisibleRows`). It needs a `ScrollArea` around it and rows of one height.
 - **Tooltips in a list** open to the side (`TooltipIconButton side="right"`): above, they cover the

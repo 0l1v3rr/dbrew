@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use dbrew_core::{
-    ConnectionConfig, ConnectionSecrets, Endpoint, Engine, FieldValue, KeyContent, KeyKind,
-    KeyQuery, KeyValue, SchemaNodeKind, ServerEndpoint,
+    ConnectionConfig, ConnectionSecrets, Endpoint, Engine, EntryChange, FieldValue, KeyChange,
+    KeyContent, KeyKind, KeyQuery, KeyValue, QueryResult, SchemaNodeKind, ServerEndpoint,
 };
 use dbrew_drivers::{Driver, DriverError, connect, test};
 use redis::aio::MultiplexedConnection;
@@ -322,11 +322,12 @@ async fn reads_only_the_start_of_a_huge_string() {
         text,
         length,
         truncated,
+        binary,
     } = cut.content
     else {
         panic!("no text");
     };
-    assert!(truncated);
+    assert!(truncated && !binary);
     assert_eq!(length, 1_200_001.0);
     assert_eq!(text.len(), 1024 * 1024 - 1);
     assert!(long.starts_with(&text));
@@ -584,4 +585,596 @@ async fn connects_again_after_the_connection_was_lost() {
     let again = driver.schema().await;
 
     assert!(again.is_ok(), "{again:?}");
+}
+
+async fn read_only(text: &str) -> Result<QueryResult, DriverError> {
+    open(0).await.run_read_only("run", text).await
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn runs_commands_and_shows_the_last_reply() {
+    let driver = open(2).await;
+
+    let result = driver
+        .run_query(
+            "run",
+            "# a note\nDEL test:run\nHSET test:run name \"Ada L\" age 36\nHGETALL test:run",
+        )
+        .await
+        .unwrap();
+    let deleted = driver.run_query("run", "DEL test:run").await.unwrap();
+
+    assert_eq!(common::names(&result), ["Field", "Value"]);
+    assert_eq!(result.rows, [row(&["name", "Ada L"]), row(&["age", "36"])]);
+    assert_eq!(deleted.rows, [row(&["1"])]);
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn shows_members_with_their_scores_as_a_table() {
+    let scores = read_only("ZRANGE shop:zset:special 0 2 WITHSCORES")
+        .await
+        .unwrap();
+
+    assert_eq!(
+        scores.rows,
+        [
+            row(&["minus-infinity", "-inf"]),
+            row(&["negative", "-1.5"]),
+            row(&["zero", "0"]),
+        ]
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn a_run_leaves_nothing_behind_for_the_next_one() {
+    let driver = open(0).await;
+
+    driver.run_query("run", "SELECT 15").await.unwrap();
+    let size = driver.run_query("run", "DBSIZE").await.unwrap();
+    let transaction = driver.run_query("run", "MULTI\nPING\nEXEC").await.unwrap();
+
+    assert_ne!(size.rows, [row(&["1"])]);
+    assert_eq!(transaction.rows, [row(&["PONG"])]);
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn says_which_command_failed_and_that_the_others_did_run() {
+    let error = open(0)
+        .await
+        .run_query("run", "PING\nLPUSH shop:string:counter x")
+        .await
+        .unwrap_err()
+        .to_string();
+
+    assert!(error.starts_with("WRONGTYPE"), "{error}");
+    assert!(
+        error.ends_with("(command 2 of 2; the ones before it did run)"),
+        "{error}"
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn stops_a_command_that_waits() {
+    let driver = open(2).await;
+    let waiting = Arc::clone(&driver);
+    let run = tokio::spawn(async move { waiting.run_query("wait", "BLPOP test:never 0").await });
+    tokio::time::sleep(Duration::from_millis(300)).await;
+
+    driver.stop_query("wait").await.unwrap();
+    let error = tokio::time::timeout(Duration::from_secs(2), run)
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap_err();
+
+    assert_eq!(error.to_string(), "the run was stopped");
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn refuses_a_command_that_never_ends() {
+    let driver = open(0).await;
+    for text in ["MONITOR", "subscribe news", "PING\nPSUBSCRIBE *"] {
+        let error = driver.run_query("run", text).await.unwrap_err().to_string();
+
+        assert!(error.contains("does not end"), "{text}: {error}");
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn read_only_runs_every_kind_of_read() {
+    for text in [
+        "GET shop:string:counter",
+        "get shop:string:counter",
+        "SCAN 0 MATCH shop:* COUNT 10",
+        "HGETALL shop:customer:1",
+        "XREVRANGE shop:events + - COUNT 1",
+        "XINFO STREAM shop:events",
+        "MEMORY USAGE shop:tags",
+        "OBJECT ENCODING shop:tags",
+        "JSON.GET shop:json:product:1",
+        "TS.RANGE shop:timeseries:cpu - + COUNT 1",
+        "VCARD shop:vectorset:products",
+        "DBSIZE",
+        "INFO server",
+    ] {
+        let result = read_only(text).await;
+
+        assert!(result.is_ok(), "{text}: {result:?}");
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn read_only_refuses_everything_else() {
+    let mut check = writer(0).await;
+    let size = |connection: MultiplexedConnection| async move {
+        let mut connection = connection;
+        cmd("DBSIZE")
+            .query_async::<u64>(&mut connection)
+            .await
+            .unwrap()
+    };
+    let before = size(check.clone()).await;
+    for text in [
+        "SET shop:string:counter 1",
+        "DEL shop:tags",
+        "\"DEL\" shop:tags",
+        "GETDEL shop:tags",
+        "GETEX shop:string:counter EX 1",
+        "EXPIRE shop:tags 1",
+        "RENAME shop:tags shop:gone",
+        "SORT shop:tags ALPHA STORE shop:sorted",
+        "ZRANGESTORE shop:copy shop:leaderboard 0 1",
+        "XREADGROUP GROUP workers w COUNT 1 STREAMS shop:events >",
+        "JSON.SET shop:json:product:1 $.price 1",
+        "MULTI",
+        "FLUSHDB",
+        "FLUSHALL",
+        "SELECT 1",
+        "PUBLISH news x",
+        "EVAL \"return redis.call('DEL', KEYS[1])\" 1 shop:tags",
+        "EVAL_RO \"while true do end\" 0",
+        "FCALL_RO f 0",
+        "SCRIPT FLUSH",
+        "FUNCTION FLUSH",
+        "KEYS *",
+        "CONFIG GET requirepass",
+        "CONFIG SET maxmemory 1",
+        "ACL LIST",
+        "CLIENT LIST",
+        "CLIENT KILL ID 1",
+        "MEMORY PURGE",
+        "DEBUG SLEEP 1",
+        "SHUTDOWN NOSAVE",
+        "SAVE",
+        "AUTH default x",
+        "NOSUCH command",
+    ] {
+        let result = read_only(text).await;
+
+        assert!(result.is_err(), "{text}: {result:?}");
+    }
+    let two = read_only("PING\nDEL shop:tags").await.unwrap_err();
+
+    assert!(two.to_string().contains("one command"), "{two}");
+    assert_eq!(size(check.clone()).await, before);
+    let counter: String = cmd("GET")
+        .arg("shop:string:counter")
+        .query_async(&mut check)
+        .await
+        .unwrap();
+    assert_eq!(counter, "42");
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn a_user_that_may_only_read_can_run_commands() {
+    let driver = connect(Engine::Redis, &read_only_user(), &password("dbrew"), None)
+        .await
+        .unwrap();
+
+    let read = driver.run_read_only("run", "GET shop:string:counter").await;
+    let write = driver.run_query("run", "SET shop:string:counter 1").await;
+
+    assert_eq!(read.unwrap().rows, [row(&["42"])]);
+    assert!(write.unwrap_err().to_string().starts_with("NOPERM"));
+}
+
+/// A key for a test that writes, in database 2, with the commands that make it.
+struct Scratch {
+    driver: Arc<dyn Driver>,
+    writer: MultiplexedConnection,
+    key: String,
+}
+
+impl Scratch {
+    async fn new(key: &str, commands: &str) -> Self {
+        let mut writer = writer(2).await;
+        let _: () = cmd("DEL").arg(key).query_async(&mut writer).await.unwrap();
+        let driver = open(2).await;
+        if !commands.is_empty() {
+            driver.run_query("make", commands).await.unwrap();
+        }
+        Self {
+            driver,
+            writer,
+            key: key.to_owned(),
+        }
+    }
+
+    async fn commands(&self, change: &KeyChange) -> Result<String, DriverError> {
+        self.driver
+            .keys()
+            .unwrap()
+            .key_change_commands(change)
+            .await
+    }
+
+    /// Shows the commands and runs them, as the app does.
+    async fn change(&self, change: KeyChange) -> Result<String, DriverError> {
+        let shown = self.commands(&change).await?;
+        self.driver
+            .keys()
+            .unwrap()
+            .change_key(&change, &shown)
+            .await?;
+        Ok(shown)
+    }
+
+    async fn entries(&self, changes: Vec<EntryChange>) -> Result<String, DriverError> {
+        self.change(KeyChange::SetEntries {
+            key: self.key.clone(),
+            changes,
+        })
+        .await
+    }
+
+    async fn reply<T: redis::FromRedisValue>(&mut self, words: &[&str]) -> T {
+        let mut command = redis::Cmd::new();
+        command.arg(words);
+        command.query_async(&mut self.writer).await.unwrap()
+    }
+
+    async fn drop(mut self) {
+        let key = self.key.clone();
+        let _: i64 = self.reply(&["DEL", &key]).await;
+    }
+}
+
+fn texts(cells: &[&str]) -> Vec<String> {
+    cells.iter().map(|cell| (*cell).to_owned()).collect()
+}
+
+fn insert(values: &[&str]) -> EntryChange {
+    EntryChange::Insert {
+        values: texts(values),
+    }
+}
+
+fn update(from: &[&str], to: &[&str]) -> EntryChange {
+    EntryChange::Update {
+        from: texts(from),
+        to: texts(to),
+    }
+}
+
+fn delete(from: &[&str]) -> EntryChange {
+    EntryChange::Delete { from: texts(from) }
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn edits_a_text_and_keeps_its_expiry() {
+    let mut scratch = Scratch::new("edit:text", "SET edit:text old EX 1000").await;
+    let set = |from: &str, to: &str| KeyChange::SetText {
+        key: "edit:text".to_owned(),
+        from: from.to_owned(),
+        to: to.to_owned(),
+    };
+
+    let shown = scratch.change(set("old", "new \"one\"\n")).await.unwrap();
+    let stale = scratch.change(set("old", "other")).await.unwrap_err();
+
+    assert_eq!(shown, r#"SET edit:text "new \"one\"\n" KEEPTTL"#);
+    assert!(
+        stale.to_string().contains("changed in the meantime"),
+        "{stale}"
+    );
+    let text: String = scratch.reply(&["GET", "edit:text"]).await;
+    let ttl: i64 = scratch.reply(&["TTL", "edit:text"]).await;
+    assert_eq!(text, "new \"one\"\n");
+    assert!(ttl > 900, "{ttl}");
+    scratch.drop().await;
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn edits_a_json_document_and_keeps_its_expiry() {
+    let mut scratch = Scratch::new(
+        "edit:json",
+        "JSON.SET edit:json $ '{\"id\":9007199254740993}'\nEXPIRE edit:json 1000",
+    )
+    .await;
+    let from = "{\n  \"id\": 9007199254740993\n}".to_owned();
+    let set = |to: &str| KeyChange::SetText {
+        key: "edit:json".to_owned(),
+        from: from.clone(),
+        to: to.to_owned(),
+    };
+
+    let broken = scratch.change(set("{")).await.unwrap_err();
+    scratch
+        .change(set("{\"id\": 9007199254740993, \"ok\": true}"))
+        .await
+        .unwrap();
+
+    assert!(broken.to_string().contains("not valid JSON"), "{broken}");
+    let text: String = scratch.reply(&["JSON.GET", "edit:json"]).await;
+    let ttl: i64 = scratch.reply(&["TTL", "edit:json"]).await;
+    assert_eq!(text, r#"{"id":9007199254740993,"ok":true}"#);
+    assert!(ttl > 900, "{ttl}");
+    scratch.drop().await;
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn edits_the_entries_of_a_list_by_their_place() {
+    let mut scratch = Scratch::new("edit:list", "RPUSH edit:list a b a c a").await;
+
+    scratch
+        .entries(vec![
+            update(&["1", "b"], &["1", "B"]),
+            delete(&["2", "a"]),
+            delete(&["3", "c"]),
+            insert(&["", "last"]),
+        ])
+        .await
+        .unwrap();
+    let after: Vec<String> = scratch.reply(&["LRANGE", "edit:list", "0", "-1"]).await;
+    let _: i64 = scratch.reply(&["LPUSH", "edit:list", "first"]).await;
+    let moved = scratch.entries(vec![delete(&["0", "a"])]).await;
+    let length: i64 = scratch.reply(&["LLEN", "edit:list"]).await;
+
+    assert_eq!(after, ["a", "B", "a", "last"]);
+    assert!(moved.unwrap_err().to_string().contains("in the meantime"));
+    assert_eq!(length, 5);
+    scratch.drop().await;
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn edits_the_members_of_a_set() {
+    let mut scratch = Scratch::new("edit:set", "SADD edit:set a b c").await;
+
+    scratch
+        .entries(vec![update(&["a"], &["A"]), delete(&["b"]), insert(&["d"])])
+        .await
+        .unwrap();
+    let known = scratch.entries(vec![insert(&["c"])]).await.unwrap_err();
+
+    let members: BTreeSet<String> = scratch.reply(&["SMEMBERS", "edit:set"]).await;
+    assert_eq!(members, ["A", "c", "d"].map(str::to_owned).into());
+    assert_eq!(known.to_string(), "there already is a member c");
+    scratch.drop().await;
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn edits_the_fields_of_a_hash_and_keeps_their_expiry() {
+    let mut scratch = Scratch::new(
+        "edit:hash",
+        "HSET edit:hash token abc name Ada old x\nHEXPIRE edit:hash 1000 FIELDS 1 token",
+    )
+    .await;
+
+    scratch
+        .entries(vec![
+            update(&["token", "abc"], &["key", "def"]),
+            update(&["name", "Ada"], &["name", "Ada L"]),
+            delete(&["old", "x"]),
+            insert(&["new", ""]),
+        ])
+        .await
+        .unwrap();
+    let known = scratch.entries(vec![insert(&["name", "x"])]).await;
+    let stale = scratch
+        .entries(vec![update(&["name", "Ada"], &["name", "B"])])
+        .await;
+
+    let fields: BTreeMap<String, String> = scratch.reply(&["HGETALL", "edit:hash"]).await;
+    let ttl: Vec<i64> = scratch
+        .reply(&["HTTL", "edit:hash", "FIELDS", "1", "key"])
+        .await;
+    assert_eq!(
+        fields,
+        [("key", "def"), ("name", "Ada L"), ("new", "")]
+            .map(|(field, value)| (field.to_owned(), value.to_owned()))
+            .into()
+    );
+    assert!(ttl[0] > 900, "{ttl:?}");
+    assert_eq!(
+        known.unwrap_err().to_string(),
+        "there already is a field name"
+    );
+    assert!(stale.is_err());
+    scratch.drop().await;
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn edits_the_members_and_scores_of_a_sorted_set() {
+    let mut scratch = Scratch::new("edit:zset", "ZADD edit:zset 1 a 2.5 b 3 c").await;
+
+    scratch
+        .entries(vec![
+            update(&["a", "1"], &["a", "-inf"]),
+            update(&["b", "2.5"], &["B", "2.5"]),
+            delete(&["c", "3"]),
+            insert(&["d", "4"]),
+        ])
+        .await
+        .unwrap();
+    let wrong = scratch.entries(vec![insert(&["e", "many"])]).await;
+
+    let members: Vec<(String, String)> = scratch
+        .reply(&["ZRANGE", "edit:zset", "0", "-1", "WITHSCORES"])
+        .await;
+    assert_eq!(
+        members,
+        [("a", "-inf"), ("B", "2.5"), ("d", "4")]
+            .map(|(member, score)| (member.to_owned(), score.to_owned()))
+    );
+    assert!(
+        wrong
+            .unwrap_err()
+            .to_string()
+            .contains("a score is a number")
+    );
+    scratch.drop().await;
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn deletes_entries_of_a_stream_and_adds_none() {
+    let mut scratch = Scratch::new(
+        "edit:stream",
+        "XADD edit:stream 1-0 a 1\nXADD edit:stream 2-0 a 2",
+    )
+    .await;
+
+    scratch.entries(vec![delete(&["1-0", "{}"])]).await.unwrap();
+    let added = scratch.entries(vec![insert(&["3-0", "{}"])]).await;
+
+    let length: i64 = scratch.reply(&["XLEN", "edit:stream"]).await;
+    assert_eq!(length, 1);
+    assert!(added.is_err());
+    scratch.drop().await;
+}
+
+/// `\xff` on screen can be the byte or the four characters, and an edit must hit the right one.
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn finds_entries_that_are_not_text_and_does_not_edit_their_bytes() {
+    let mut scratch = Scratch::new(
+        "edit:bytes",
+        "HSET edit:bytes \"\\xff\" byte plain \"\\xfe\"",
+    )
+    .await;
+
+    let edited = scratch
+        .entries(vec![update(&["plain", "\\xfe"], &["plain", "\\xfeA"])])
+        .await;
+    scratch
+        .entries(vec![update(&["plain", "\\xfe"], &["renamed", "\\xfe"])])
+        .await
+        .unwrap();
+    let kept: Vec<u8> = scratch.reply(&["HGET", "edit:bytes", "renamed"]).await;
+    let shown = scratch
+        .entries(vec![delete(&["\\xff", "byte"])])
+        .await
+        .unwrap();
+    let left: i64 = scratch.reply(&["HLEN", "edit:bytes"]).await;
+
+    assert!(edited.unwrap_err().to_string().contains("not text"));
+    assert_eq!(kept, b"\xfe");
+    assert_eq!(shown, r#"HDEL edit:bytes "\xff""#);
+    assert_eq!(left, 1);
+    scratch.drop().await;
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn creates_renames_and_deletes_a_key() {
+    let mut scratch = Scratch::new("edit:new key", "").await;
+    let _: i64 = scratch.reply(&["DEL", "edit:renamed"]).await;
+    let create = KeyChange::Create {
+        key: "edit:new key".to_owned(),
+        key_kind: KeyKind::Hash,
+        values: texts(&["field", "value"]),
+        seconds: Some(1000),
+    };
+    let expire = |seconds| KeyChange::Expire {
+        key: "edit:new key".to_owned(),
+        seconds,
+    };
+
+    let shown = scratch.change(create.clone()).await.unwrap();
+    let again = scratch.change(create).await.unwrap_err();
+    let ttl: i64 = scratch.reply(&["TTL", "edit:new key"]).await;
+    scratch.change(expire(None)).await.unwrap();
+    let never: i64 = scratch.reply(&["TTL", "edit:new key"]).await;
+    scratch.change(expire(Some(50))).await.unwrap();
+    let soon: i64 = scratch.reply(&["TTL", "edit:new key"]).await;
+    let rename = |to: &str| KeyChange::Rename {
+        key: "edit:new key".to_owned(),
+        to: to.to_owned(),
+    };
+    let same = scratch.change(rename("edit:new key")).await;
+    scratch.change(rename("edit:renamed")).await.unwrap();
+    let gone = scratch.change(expire(None)).await.unwrap_err();
+    scratch
+        .change(KeyChange::Delete {
+            key: "edit:renamed".to_owned(),
+        })
+        .await
+        .unwrap();
+    let left: i64 = scratch
+        .reply(&["EXISTS", "edit:new key", "edit:renamed"])
+        .await;
+
+    assert_eq!(
+        shown,
+        "HSET \"edit:new key\" field value\nEXPIRE \"edit:new key\" 1000"
+    );
+    assert_eq!(again.to_string(), "there already is a key edit:new key");
+    assert!(ttl > 900 && never == -1 && (1..=50).contains(&soon));
+    assert!(same.is_err());
+    assert_eq!(gone, DriverError::UnknownKey("edit:new key".to_owned()));
+    assert_eq!(left, 0);
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn runs_nothing_but_the_commands_that_were_shown() {
+    let mut scratch = Scratch::new("edit:shown", "SET edit:shown a").await;
+    let change = KeyChange::Delete {
+        key: "edit:shown".to_owned(),
+    };
+
+    let result = scratch
+        .driver
+        .keys()
+        .unwrap()
+        .change_key(&change, "UNLINK other")
+        .await;
+
+    let left: i64 = scratch.reply(&["EXISTS", "edit:shown"]).await;
+    assert!(result.is_err());
+    assert_eq!(left, 1);
+    scratch.drop().await;
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn a_user_that_may_only_read_cannot_change_a_key() {
+    let driver = connect(Engine::Redis, &read_only_user(), &password("dbrew"), None)
+        .await
+        .unwrap();
+    let keys = driver.keys().unwrap();
+    let change = KeyChange::Delete {
+        key: "shop:tags".to_owned(),
+    };
+
+    let shown = keys.key_change_commands(&change).await.unwrap();
+    let error = keys.change_key(&change, &shown).await.unwrap_err();
+
+    assert!(error.to_string().starts_with("NOPERM"), "{error}");
+    assert_eq!(value("shop:tags").await.kind, KeyKind::Set);
 }

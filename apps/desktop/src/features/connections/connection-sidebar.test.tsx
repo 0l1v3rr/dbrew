@@ -133,7 +133,7 @@ describe("ConnectionSidebar", () => {
     );
   });
 
-  it("opens the keys of a Redis connection, and offers nothing that needs SQL", async () => {
+  it("opens the keys of a Redis connection, and offers nothing that needs tables", async () => {
     const onViewKeys = vi.fn();
     await renderSidebar({ onViewKeys });
     fireEvent.click(screen.getByRole("button", { name: /Local Redis/ }));
@@ -145,7 +145,8 @@ describe("ConnectionSidebar", () => {
     fireEvent.contextMenu(screen.getByRole("button", { name: /Local Redis/ }));
 
     expect(await screen.findByRole("menuitem", { name: "Keys" })).toBeInTheDocument();
-    for (const name of ["New Query", "View Diagram", "Structure"]) {
+    expect(screen.getByRole("menuitem", { name: "New Query" })).toBeInTheDocument();
+    for (const name of ["View Diagram", "Structure"]) {
       expect(screen.queryByRole("menuitem", { name })).not.toBeInTheDocument();
     }
   });

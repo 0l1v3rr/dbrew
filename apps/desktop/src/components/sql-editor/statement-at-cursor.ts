@@ -101,8 +101,12 @@ export function splitStatements(sql: string): SqlStatement[] {
   return statements;
 }
 
-export function statementAtCursor(sql: string, offset: number): SqlStatement | null {
-  const statements = splitStatements(sql);
+export function statementAtCursor(
+  sql: string,
+  offset: number,
+  split: (sql: string) => SqlStatement[] = splitStatements,
+): SqlStatement | null {
+  const statements = split(sql);
   const containing = statements.find(
     (statement) => statement.start <= offset && offset <= statement.end,
   );

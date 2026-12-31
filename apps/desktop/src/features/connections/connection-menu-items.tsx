@@ -32,9 +32,9 @@ export type ConnectionMenuItemsProps = {
   host: string;
   groupId: string;
   otherProjects: Project[];
+  onNewQuery: () => void;
   /** Left out where the engine has no tables. */
-  sql?: {
-    onNewQuery: () => void;
+  tables?: {
     onViewDiagram: () => void;
     onViewStructure: () => void;
   };
@@ -58,7 +58,8 @@ export function ConnectionMenuItems({
   host,
   groupId,
   otherProjects,
-  sql,
+  onNewQuery,
+  tables,
   onViewKeys,
   onViewUsers,
   onCreateDatabase,
@@ -73,21 +74,21 @@ export function ConnectionMenuItems({
   return (
     <>
       <ContextMenuGroup>
-        {sql && (
+        <ContextMenuItem
+          onClick={() => {
+            onNewQuery();
+          }}
+        >
+          <FileCodeIcon />
+          New Query
+        </ContextMenuItem>
+        {tables && (
           <>
-            <ContextMenuItem
-              onClick={() => {
-                sql.onNewQuery();
-              }}
-            >
-              <FileCodeIcon />
-              New Query
-            </ContextMenuItem>
-            <ContextMenuItem onClick={sql.onViewDiagram}>
+            <ContextMenuItem onClick={tables.onViewDiagram}>
               <WorkflowIcon />
               View Diagram
             </ContextMenuItem>
-            <ContextMenuItem onClick={sql.onViewStructure}>
+            <ContextMenuItem onClick={tables.onViewStructure}>
               <NetworkIcon />
               Structure
             </ContextMenuItem>

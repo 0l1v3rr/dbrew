@@ -381,13 +381,13 @@ async fn reads_rows_from_the_database() {
 
 #[tokio::test]
 #[ignore = "needs pnpm db:up"]
-async fn says_that_redis_has_no_sql() {
-    let server = Server::start(true).await;
+async fn reads_redis_with_commands_and_refuses_a_write() {
+    let server = Server::start(false).await;
     let input = ConnectionInput {
         project_id: None,
         name: None,
         engine: Engine::Redis,
-        environment: None,
+        environment: Some(Environment::Production),
         ai_access: AiAccess::Write,
         config: ConnectionConfig {
             endpoint: Endpoint::Server(ServerEndpoint {
@@ -406,23 +406,27 @@ async fn says_that_redis_has_no_sql() {
         .await
         .unwrap();
     let client = server.client().await;
+    let run = async |tool, sql: &str| {
+        let arguments = json!({ "connection": connection.id, "sql": sql });
+        call(&client, tool, arguments).await
+    };
 
-    for (tool, sql) in [
-        ("query", "SELECT 1"),
-        ("execute", "SET a b"),
-        ("describe_schema", ""),
-    ] {
-        let mut arguments = json!({ "connection": connection.id });
-        if !sql.is_empty() {
-            arguments["sql"] = json!(sql);
-        }
-        let (failed, text) = call(&client, tool, arguments).await;
+    let schema = json!({ "connection": connection.id });
+    let (_, described) = call(&client, "describe_schema", schema).await;
+    let (_, read) = run("query", "GET shop:string:counter").await;
+    let (refused, reason) = run("query", "SET shop:string:counter 1").await;
+    let (denied, answer) = run("execute", "SET shop:string:counter 1").await;
 
-        assert!(
-            failed && text.contains("does not speak SQL"),
-            "{tool}: {text}"
-        );
-    }
+    assert!(
+        described.contains("Database 0") && described.contains("SCAN"),
+        "{described}"
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(&read).unwrap(),
+        json!({ "columns": ["Reply"], "rows": [["42"]], "rowCount": 1 })
+    );
+    assert!(refused && reason.contains("only reads"), "{reason}");
+    assert!(denied && answer.contains("did not approve"), "{answer}");
 }
 
 #[tokio::test]

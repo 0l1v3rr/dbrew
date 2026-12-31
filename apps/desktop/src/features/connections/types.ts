@@ -85,6 +85,11 @@ export function connectionName(connection: Connection): string {
   return connection.name ?? connection.database;
 }
 
+/** A refresh is "connecting" too, but keeps the schema: a tab with unsaved edits must outlive it. */
+export function isOpen({ status, schema }: Pick<Connection, "status" | "schema">): boolean {
+  return status === "connected" || (status === "connecting" && schema.length > 0);
+}
+
 export function statusDot(status: ConnectionStatus): "connected" | "failed" | undefined {
   return status === "connected" || status === "failed" ? status : undefined;
 }

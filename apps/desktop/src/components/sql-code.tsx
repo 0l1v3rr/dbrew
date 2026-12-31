@@ -1,18 +1,19 @@
 import { useEffect, useState } from "react";
-import type { SqlHighlighter } from "@/components/sql-editor/highlight-sql.ts";
+import type { HighlightLanguage, SqlHighlighter } from "@/components/sql-editor/highlight-sql.ts";
 
 export type SqlCodeProps = {
   children: string;
+  language?: HighlightLanguage;
 };
 
-/** SQL to read, in the colors of the editor. It is plain text until those are there. */
-export function SqlCode({ children }: SqlCodeProps): React.JSX.Element {
+/** SQL, or Redis commands, to read, in the colors of the editor. It is plain text until those are there. */
+export function SqlCode({ children, language = "sql" }: SqlCodeProps): React.JSX.Element {
   const [highlighter, setHighlighter] = useState<{ highlight: SqlHighlighter } | null>(null);
 
   useEffect(() => {
     let active = true;
     import("@/components/sql-editor/highlight-sql.ts")
-      .then(({ loadSqlHighlighter }) => loadSqlHighlighter())
+      .then(({ loadSqlHighlighter }) => loadSqlHighlighter(language))
       .then(
         (highlight) => {
           if (active) {
@@ -24,7 +25,7 @@ export function SqlCode({ children }: SqlCodeProps): React.JSX.Element {
     return () => {
       active = false;
     };
-  }, []);
+  }, [language]);
 
   if (!highlighter) {
     return <>{children}</>;

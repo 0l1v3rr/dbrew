@@ -1,12 +1,22 @@
 import { describe, expect, it } from "vitest";
 import type { QueryResult } from "@/bindings.gen.ts";
-import { describeResult, toResultGrid } from "@/features/query/query-result.ts";
+import { describeResult, resultText, toResultGrid } from "@/features/query/query-result.ts";
 
 function result(changes: Partial<QueryResult>): QueryResult {
   return { columns: [], rows: [], truncated: false, rowsAffected: 0, ...changes };
 }
 
 const id = { name: "id", dataType: "bigint", kind: "number" } as const;
+
+describe("resultText", () => {
+  it("gives a single reply of several lines, and nothing a grid can show", () => {
+    expect(resultText(result({ columns: [id], rows: [["a\nb"]] }))).toBe("a\nb");
+    expect(resultText(result({ columns: [id], rows: [["a"]] }))).toBeNull();
+    expect(resultText(result({ columns: [id], rows: [["a\nb"], ["c"]] }))).toBeNull();
+    expect(resultText(result({ columns: [id], rows: [[null]] }))).toBeNull();
+    expect(resultText(result({}))).toBeNull();
+  });
+});
 
 describe("toResultGrid", () => {
   it("keeps two columns with the same name apart", () => {

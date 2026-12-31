@@ -124,3 +124,8 @@ IDENTITY`, which refuses any value, and we only treated generated columns as rea
   form adds a hidden input, and a browser submits on Enter only with one input or a submit button.
   The test passed because it used `fireEvent.submit`. Rule: handle Enter with `onKeyDown`, and test
   the key, not the submit.
+- 2026-12-31: Two tests of the Structure tab failed now and then: Monaco was loading in jsdom, which
+  has no `document.fonts`, and it depended on the speed whether a test still ran then. Rule: a test
+  of a view with a `CodeViewer` mocks it.
+- 2026-12-31: `prettier --write` inside `apps/desktop` reformatted the generated `components/ui/`,
+  because the ignore file is in the root. Rule: run Prettier from the root (`pnpm format`).

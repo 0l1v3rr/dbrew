@@ -16,7 +16,8 @@ Format: `- **Name:** one sentence. (date, who)`
 - **Command palette:** Cmd+K to jump to any table, connection or saved query. (2026-12-15, Oliver)
 - **Schema diff:** compare two environments and generate the migration SQL. (2026-12-15, Oliver)
 - **Guard rails:** warn before UPDATE or DELETE without WHERE. (2026-12-15, Oliver)
-- **Redis extras:** a CA file and client certificates for TLS, Cluster and Sentinel, consumer groups of a stream, content of time series and
+- **Redis extras:** delete a group of keys, the expiry of a hash field, add to a stream, completion of commands and key names, a warning before `FLUSHALL`, `MONITOR` and
+  `SUBSCRIBE` in a tab of their own, New Query on a key, a CA file and client certificates for TLS, Cluster and Sentinel, consumer groups of a stream, content of time series and
   vector sets. (2026-12-31, Claude)
 - **Quick charts:** chart a query result in one click. (2026-12-15, Oliver)
 - **Driver plugins:** extra engines as separate driver processes, like Tabularis does, if people ask

@@ -51,6 +51,40 @@ pub(super) fn unescape(text: &str) -> Result<Vec<u8>, DriverError> {
     Ok(bytes)
 }
 
+/// A word of a command, quoted as in `redis-cli` only when it has to be.
+pub(super) fn quote(word: &[u8]) -> String {
+    let plain = |char: char| {
+        !char.is_whitespace() && !char.is_control() && !matches!(char, '"' | '\'' | '\\' | '#')
+    };
+    if let Ok(text) = std::str::from_utf8(word)
+        && !text.is_empty()
+        && text.chars().all(plain)
+    {
+        return text.to_owned();
+    }
+    let mut quoted = String::from("\"");
+    for chunk in word.utf8_chunks() {
+        for char in chunk.valid().chars() {
+            match char {
+                '"' => quoted.push_str("\\\""),
+                '\\' => quoted.push_str("\\\\"),
+                '\n' => quoted.push_str("\\n"),
+                '\r' => quoted.push_str("\\r"),
+                '\t' => quoted.push_str("\\t"),
+                char if char.is_ascii_control() => {
+                    let _ = write!(quoted, "\\x{:02x}", u32::from(char));
+                }
+                char => quoted.push(char),
+            }
+        }
+        for byte in chunk.invalid() {
+            let _ = write!(quoted, "\\x{byte:02x}");
+        }
+    }
+    quoted.push('"');
+    quoted
+}
+
 /// A value to read: text as it is, and escaped when it is not UTF-8.
 pub(super) fn value_text(bytes: Vec<u8>) -> String {
     String::from_utf8(bytes).unwrap_or_else(|error| escape(error.as_bytes()))
