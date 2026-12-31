@@ -577,8 +577,8 @@ mod tests {
     #[test]
     fn offers_only_engines_that_work() {
         assert_eq!(
-            (find_engine("redis"), find_engine("postgres")),
-            (None, Some(Engine::Postgres))
+            (find_engine("oracle"), find_engine("redis")),
+            (None, Some(Engine::Redis))
         );
     }
 

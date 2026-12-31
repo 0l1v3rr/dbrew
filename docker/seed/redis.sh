@@ -1,7 +1,19 @@
 #!/bin/sh
 set -e
 
-if [ "$(redis-cli DBSIZE)" != "0" ]; then
+size="$(redis-cli DBSIZE)"
+
+# Every time: a restart forgets the ACL user, and keys with a TTL expire.
+{
+  printf '%s\n' "SET shop:session:demo customer:1 EX 3600"
+  printf '%s\n' "SET shop:ttl:one-minute soon EX 60"
+  printf '%s\n' "SET shop:ttl:one-day later EX 86400"
+  printf '%s\n' "HSET shop:ttl:hash-fields token abc refresh def permanent ghi"
+  printf '%s\n' "HEXPIRE shop:ttl:hash-fields 600 FIELDS 2 token refresh"
+  printf '%s\n' "ACL SETUSER dbrew_readonly on >dbrew ~* &* +@read +@connection"
+} | redis-cli --pipe
+
+if [ "$size" != "0" ]; then
   echo "Redis already seeded"
   exit 0
 fi
@@ -14,7 +26,6 @@ fi
     printf '%s\n' "ZADD shop:leaderboard $((i * 13 % 1000)) customer:$i"
     i=$((i + 1))
   done
-  printf '%s\n' "SET shop:session:demo customer:1 EX 3600"
   printf '%s\n' "SET shop:feature:new-checkout on"
   printf '%s\n' "SADD shop:tags sale new featured clearance"
   printf '%s\n' "XADD shop:events * type order.placed order_id 1"
@@ -34,11 +45,7 @@ fi
   printf '%s\n' "SET shop:string:big-number 9007199254740993"
   printf '%s\n' "EVAL \"redis.call('SET', KEYS[1], string.rep('Large value. ', 80000))\" 1 shop:string:large"
 
-  printf '%s\n' "SET shop:ttl:one-minute soon EX 60"
-  printf '%s\n' "SET shop:ttl:one-day later EX 86400"
   printf '%s\n' "SET shop:ttl:persistent forever"
-  printf '%s\n' "HSET shop:ttl:hash-fields token abc refresh def permanent ghi"
-  printf '%s\n' "HEXPIRE shop:ttl:hash-fields 600 FIELDS 2 token refresh"
 
   printf '%s\n' "EVAL \"for i = 1, 5000 do redis.call('HSET', KEYS[1], 'field:' .. i, 'value ' .. i) end\" 1 shop:hash:large"
   printf '%s\n' "EVAL \"for i = 1, 10000 do redis.call('RPUSH', KEYS[1], 'job:' .. i) end\" 1 shop:list:large"
@@ -66,8 +73,6 @@ fi
   printf '%s\n' "SET shop:trailing-colon: trailing"
   printf '%s\n' "SET shop:a:b:c:d:e:f:g:deep deep"
   printf '%s\n' "EVAL \"redis.call('SET', 'shop:long-key:' .. string.rep('k', 500), 'long key')\" 0"
-
-  printf '%s\n' "ACL SETUSER dbrew_readonly on >dbrew ~* &* +@read +@connection"
 
   printf '%s\n' "SELECT 1"
   printf '%s\n' "SET playground:note \"Database 1, to test the database index setting\""

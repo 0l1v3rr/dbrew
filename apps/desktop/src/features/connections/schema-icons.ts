@@ -6,6 +6,7 @@ import {
   FolderIcon,
   FunctionSquareIcon,
   HashIcon,
+  KeyRoundIcon,
   TableIcon,
   ToggleLeftIcon,
   TypeIcon,
@@ -22,6 +23,7 @@ export const schemaIcons = {
   table: TableIcon,
   view: EyeIcon,
   function: FunctionSquareIcon,
+  keys: KeyRoundIcon,
 };
 
 export const keyIcons: Record<ColumnKey, Icon> = {

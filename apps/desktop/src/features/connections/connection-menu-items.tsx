@@ -5,6 +5,7 @@ import {
   FileCodeIcon,
   FolderInputIcon,
   FolderMinusIcon,
+  KeyRoundIcon,
   NetworkIcon,
   PencilIcon,
   PlugIcon,
@@ -31,9 +32,14 @@ export type ConnectionMenuItemsProps = {
   host: string;
   groupId: string;
   otherProjects: Project[];
-  onNewQuery: () => void;
-  onViewDiagram: () => void;
-  onViewStructure: () => void;
+  /** Left out where the engine has no tables. */
+  sql?: {
+    onNewQuery: () => void;
+    onViewDiagram: () => void;
+    onViewStructure: () => void;
+  };
+  /** Left out where the engine has no keys. */
+  onViewKeys?: () => void;
   /** Left out where the engine has no users. */
   onViewUsers?: () => void;
   /** Left out where the engine cannot create one. */
@@ -52,9 +58,8 @@ export function ConnectionMenuItems({
   host,
   groupId,
   otherProjects,
-  onNewQuery,
-  onViewDiagram,
-  onViewStructure,
+  sql,
+  onViewKeys,
   onViewUsers,
   onCreateDatabase,
   onConnect,
@@ -68,22 +73,32 @@ export function ConnectionMenuItems({
   return (
     <>
       <ContextMenuGroup>
-        <ContextMenuItem
-          onClick={() => {
-            onNewQuery();
-          }}
-        >
-          <FileCodeIcon />
-          New Query
-        </ContextMenuItem>
-        <ContextMenuItem onClick={onViewDiagram}>
-          <WorkflowIcon />
-          View Diagram
-        </ContextMenuItem>
-        <ContextMenuItem onClick={onViewStructure}>
-          <NetworkIcon />
-          Structure
-        </ContextMenuItem>
+        {sql && (
+          <>
+            <ContextMenuItem
+              onClick={() => {
+                sql.onNewQuery();
+              }}
+            >
+              <FileCodeIcon />
+              New Query
+            </ContextMenuItem>
+            <ContextMenuItem onClick={sql.onViewDiagram}>
+              <WorkflowIcon />
+              View Diagram
+            </ContextMenuItem>
+            <ContextMenuItem onClick={sql.onViewStructure}>
+              <NetworkIcon />
+              Structure
+            </ContextMenuItem>
+          </>
+        )}
+        {onViewKeys && (
+          <ContextMenuItem onClick={onViewKeys}>
+            <KeyRoundIcon />
+            Keys
+          </ContextMenuItem>
+        )}
         {onViewUsers && (
           <ContextMenuItem onClick={onViewUsers}>
             <UsersIcon />

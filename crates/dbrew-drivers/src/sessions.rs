@@ -2,9 +2,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use dbrew_core::{
-    AccessGrid, Connection, ConnectionSecrets, DatabaseOptions, ForeignKey, QueryResult, RowChange,
-    SchemaNode, SchemaObjects, SchemaStructure, StructureChange, TableDetails, TablePage,
-    TableQuery, TableStructure, UserList,
+    AccessGrid, Connection, ConnectionSecrets, DatabaseOptions, ForeignKey, KeyPage, KeyQuery,
+    KeyValue, QueryResult, RowChange, SchemaNode, SchemaObjects, SchemaStructure, StructureChange,
+    TableDetails, TablePage, TableQuery, TableStructure, UserList,
 };
 use tokio::sync::RwLock;
 
@@ -48,11 +48,11 @@ impl Sessions {
     }
 
     pub async fn foreign_keys(&self, id: &str) -> Result<Vec<ForeignKey>, DriverError> {
-        self.driver(id).await?.foreign_keys().await
+        self.driver(id).await?.sql()?.foreign_keys().await
     }
 
     pub async fn table_details(&self, id: &str) -> Result<Vec<TableDetails>, DriverError> {
-        self.driver(id).await?.table_details().await
+        self.driver(id).await?.sql()?.table_details().await
     }
 
     pub async fn schema_structure(
@@ -60,7 +60,7 @@ impl Sessions {
         id: &str,
         schema: &str,
     ) -> Result<SchemaStructure, DriverError> {
-        self.driver(id).await?.schema_structure(schema).await
+        self.driver(id).await?.sql()?.schema_structure(schema).await
     }
 
     pub async fn schema_objects(
@@ -68,7 +68,7 @@ impl Sessions {
         id: &str,
         schema: &str,
     ) -> Result<SchemaObjects, DriverError> {
-        self.driver(id).await?.schema_objects(schema).await
+        self.driver(id).await?.sql()?.schema_objects(schema).await
     }
 
     pub async fn table_structure(
@@ -76,19 +76,19 @@ impl Sessions {
         id: &str,
         table: &str,
     ) -> Result<TableStructure, DriverError> {
-        self.driver(id).await?.table_structure(table).await
+        self.driver(id).await?.sql()?.table_structure(table).await
     }
 
     pub async fn database_options(&self, id: &str) -> Result<DatabaseOptions, DriverError> {
-        self.driver(id).await?.database_options().await
+        self.driver(id).await?.sql()?.database_options().await
     }
 
     pub async fn users(&self, id: &str) -> Result<UserList, DriverError> {
-        self.driver(id).await?.users().await
+        self.driver(id).await?.sql()?.users().await
     }
 
     pub async fn table_access(&self, id: &str, table: &str) -> Result<AccessGrid, DriverError> {
-        self.driver(id).await?.table_access(table).await
+        self.driver(id).await?.sql()?.table_access(table).await
     }
 
     pub async fn user_access(
@@ -97,7 +97,11 @@ impl Sessions {
         user: &str,
         schema: &str,
     ) -> Result<AccessGrid, DriverError> {
-        self.driver(id).await?.user_access(user, schema).await
+        self.driver(id)
+            .await?
+            .sql()?
+            .user_access(user, schema)
+            .await
     }
 
     /// The SQL of a change for the user to read, so without the password in it.
@@ -106,7 +110,11 @@ impl Sessions {
         id: &str,
         change: &StructureChange,
     ) -> Result<String, DriverError> {
-        self.driver(id).await?.structure_sql(&change.masked()).await
+        self.driver(id)
+            .await?
+            .sql()?
+            .structure_sql(&change.masked())
+            .await
     }
 
     /// Runs a change with a password in it. `shown` is the SQL the user read: when the change
@@ -119,6 +127,7 @@ impl Sessions {
         shown: &str,
     ) -> Result<QueryResult, DriverError> {
         let driver = self.driver(id).await?;
+        let driver = driver.sql()?;
         if driver.structure_sql(&change.masked()).await? != shown {
             return Err(DriverError::InvalidChange(
                 "the database changed in the meantime: check the SQL again",
@@ -134,7 +143,7 @@ impl Sessions {
         table: &str,
         query: &TableQuery,
     ) -> Result<TablePage, DriverError> {
-        self.driver(id).await?.table_page(table, query).await
+        self.driver(id).await?.sql()?.table_page(table, query).await
     }
 
     pub async fn count_rows(
@@ -146,6 +155,7 @@ impl Sessions {
     ) -> Result<f64, DriverError> {
         self.driver(id)
             .await?
+            .sql()?
             .count_rows(run_id, table, filter)
             .await
     }
@@ -156,7 +166,11 @@ impl Sessions {
         table: &str,
         changes: &[RowChange],
     ) -> Result<(), DriverError> {
-        self.driver(id).await?.apply_changes(table, changes).await
+        self.driver(id)
+            .await?
+            .sql()?
+            .apply_changes(table, changes)
+            .await
     }
 
     pub async fn run_query(
@@ -165,11 +179,24 @@ impl Sessions {
         run_id: &str,
         sql: &str,
     ) -> Result<QueryResult, DriverError> {
-        self.driver(id).await?.run_query(run_id, sql).await
+        self.driver(id).await?.sql()?.run_query(run_id, sql).await
     }
 
     pub async fn stop_query(&self, id: &str, run_id: &str) -> Result<(), DriverError> {
-        self.driver(id).await?.stop_query(run_id).await
+        self.driver(id).await?.sql()?.stop_query(run_id).await
+    }
+
+    pub async fn key_page(&self, id: &str, query: &KeyQuery) -> Result<KeyPage, DriverError> {
+        self.driver(id).await?.keys()?.key_page(query).await
+    }
+
+    pub async fn key_value(
+        &self,
+        id: &str,
+        key: &str,
+        cursor: Option<&str>,
+    ) -> Result<KeyValue, DriverError> {
+        self.driver(id).await?.keys()?.key_value(key, cursor).await
     }
 
     /// The driver of an open connection, for a caller that works with it directly.

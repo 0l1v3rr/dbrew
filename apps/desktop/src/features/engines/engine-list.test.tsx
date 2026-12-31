@@ -11,7 +11,7 @@ describe("EngineList", () => {
       "MySQL",
       "MariaDB",
       "SQLite",
-      "RedisComing Soon",
+      "Redis",
     ]);
   });
 });

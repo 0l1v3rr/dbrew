@@ -5,6 +5,7 @@ import {
   type TreeNodeOf,
 } from "@/components/tree-view/flatten-tree.ts";
 import { TreeViewItem } from "@/components/tree-view/tree-view-item.tsx";
+import { useVisibleRows } from "@/components/tree-view/use-visible-rows.ts";
 import { cn } from "@/lib/utils.ts";
 
 export type TreeViewProps<T extends TreeNodeOf<T> = TreeNode> = {
@@ -38,7 +39,9 @@ export function TreeView<T extends TreeNodeOf<T> = TreeNode>({
 }: TreeViewProps<T>): React.JSX.Element {
   const [expandedIds, setExpandedIds] = useState(() => new Set(defaultExpandedIds));
   const [focusedId, setFocusedId] = useState<string | null>(null);
+  const list = useRef<HTMLUListElement>(null);
   const itemRefs = useRef(new Map<string, HTMLLIElement>());
+  const focusWhenDrawn = useRef<string | null>(null);
   const visible = useMemo(
     () => flattenTree(nodes, expandedIds, filter),
     [nodes, expandedIds, filter],
@@ -47,6 +50,9 @@ export function TreeView<T extends TreeNodeOf<T> = TreeNode>({
     visible.find(({ node }) => node.id === focusedId)?.node.id ??
     visible.find(({ node }) => node.id === selectedId)?.node.id ??
     visible[0]?.node.id;
+  const drawn = useVisibleRows(list, visible.length);
+  const rows = visible.slice(drawn.start, drawn.end);
+  const tabStop = rows.some(({ node }) => node.id === activeId) ? activeId : rows[0]?.node.id;
 
   function setExpanded(id: string, expanded: boolean): void {
     setExpandedIds((current) => {
@@ -65,7 +71,13 @@ export function TreeView<T extends TreeNodeOf<T> = TreeNode>({
       return;
     }
     setFocusedId(id);
-    itemRefs.current.get(id)?.focus();
+    const item = itemRefs.current.get(id);
+    if (item) {
+      item.focus();
+    } else {
+      focusWhenDrawn.current = id;
+      drawn.scrollToRow(visible.findIndex(({ node }) => node.id === id));
+    }
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLElement>): void {
@@ -120,21 +132,27 @@ export function TreeView<T extends TreeNodeOf<T> = TreeNode>({
 
   return (
     <ul
+      ref={list}
       role="tree"
       aria-label={label}
       onKeyDown={onKeyDown}
       className={cn("flex flex-col gap-px", className)}
+      style={drawn.style}
     >
-      {visible.map((item) => (
+      {rows.map((item) => (
         <TreeViewItem
           key={item.node.id}
           item={item}
           selected={item.node.id === selectedId}
-          focused={item.node.id === activeId}
+          focused={item.node.id === tabStop}
           contextMenu={contextMenu?.(item.node)}
           itemRef={(element) => {
             if (element) {
               itemRefs.current.set(item.node.id, element);
+              if (focusWhenDrawn.current === item.node.id) {
+                focusWhenDrawn.current = null;
+                element.focus();
+              }
             } else {
               itemRefs.current.delete(item.node.id);
             }

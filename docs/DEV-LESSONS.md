@@ -120,3 +120,7 @@ IDENTITY`, which refuses any value, and we only treated generated columns as rea
 - 2026-12-19: The diagram's right-click menu came out larger than the sidebar's, because the
   compact menu text was a class each menu had to add. A look every instance must share belongs
   in one global rule, not in a helper each caller has to remember.
+- 2026-12-31: Enter did nothing in a filter input inside a `<form>`: a Base UI `Select` in the same
+  form adds a hidden input, and a browser submits on Enter only with one input or a submit button.
+  The test passed because it used `fireEvent.submit`. Rule: handle Enter with `onKeyDown`, and test
+  the key, not the submit.

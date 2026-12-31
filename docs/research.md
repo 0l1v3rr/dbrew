@@ -227,6 +227,20 @@ Takeaways for the form model:
   password the next connections are dropped for a few seconds, which shows up as a bare
   "Disconnected". The test bastion turns it off.
 
+## Redis Notes (2026-12-31)
+
+Checked against Redis 8.12 in the test container and the docs of the `redis` crate.
+
+- **Timeouts:** async connections give up on an answer after 500 ms by default, too short for a
+  slow network. Set `set_response_timeout` and `set_connection_timeout`.
+- **Read-only users:** `+@read +@connection` allows `DBSIZE`, `SCAN`, `TYPE`, `MEMORY USAGE` and
+  `OBJECT ENCODING`, but not `INFO` or `CONFIG GET`.
+- **Small collections come whole:** `HSCAN` with `COUNT 1` returned every field of a three-field
+  hash, so a page can be longer than asked for.
+- **`TYPE` of module types** is the module's own name: `ReJSON-RL`, `TSDB-TYPE`, `MBbloom--`,
+  `vectorset`. HyperLogLogs and bitmaps are `string`, geo sets are `zset`.
+- **ACL users** made with `ACL SETUSER` are gone after a restart unless there is an ACL file.
+
 ## rmcp Notes (2026-12-18)
 
 - `rmcp` 3.16 is the official Rust MCP SDK. Server features `server`, `macros` and

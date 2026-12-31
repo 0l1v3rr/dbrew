@@ -24,6 +24,8 @@ pub struct EngineSpec {
     pub creates_databases: bool,
     /// The server has users with permissions of their own.
     pub manages_users: bool,
+    /// The engine has tables and speaks SQL; one that does not has keys.
+    pub speaks_sql: bool,
     pub coming_soon: bool,
 }
 
@@ -128,6 +130,7 @@ const POSTGRES: EngineSpec = EngineSpec {
     }],
     creates_databases: true,
     manages_users: true,
+    speaks_sql: true,
     coming_soon: false,
 };
 
@@ -142,6 +145,7 @@ const MYSQL: EngineSpec = EngineSpec {
     }],
     creates_databases: true,
     manages_users: true,
+    speaks_sql: true,
     coming_soon: false,
 };
 
@@ -157,6 +161,7 @@ const SQLITE: EngineSpec = EngineSpec {
     auth_methods: &[],
     creates_databases: false,
     manages_users: false,
+    speaks_sql: true,
     coming_soon: false,
 };
 
@@ -183,7 +188,8 @@ const REDIS: EngineSpec = EngineSpec {
     }],
     creates_databases: false,
     manages_users: false,
-    coming_soon: true,
+    speaks_sql: false,
+    coming_soon: false,
 };
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
@@ -378,7 +384,8 @@ mod tests {
                 }],
                 "createsDatabases": false,
                 "managesUsers": false,
-                "comingSoon": true
+                "speaksSql": false,
+                "comingSoon": false
             })
         );
     }

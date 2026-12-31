@@ -67,14 +67,16 @@ update it when the spec or the stored config changes.
   values and the names of the secrets kept in the keychain (engine secret fields and the SSH
   password or passphrase). `ConnectionInput::validate` checks it against
   the spec; the UI builds the same rules with Zod in `connection-draft.ts`.
-- Drivers implement one `Driver` trait (D-016, D-031): `server_version`, `schema`, `table_page`,
+- Every driver implements `Driver` (D-016, D-031): `server_version`, `schema`, `close`, and `sql` and
+  `keys`, which lead to the part an engine has (D-056) or give an error. `KeyDriver` has
+  `key_page` and `key_value`. `SqlDriver` has `table_page`,
   `count_rows`, `apply_changes`, `run_query`, `run_read_only`, `foreign_keys`, `table_details`,
   `schema_structure`, `schema_objects`, `table_structure`, `database_options`, `users`, `table_access`, `user_access`,
-  `structure_sql`, `close`. The
+  `structure_sql`. The
   factory `dbrew_drivers::connect(engine, config, secrets)` is the one place that maps an `Engine`
-  to its driver; commands and the MCP server only use the trait. A driver reads `values` into its
-  own settings. PostgreSQL, MySQL (D-044) and SQLite (D-047) have one, MariaDB shares MySQL's (D-046); the others are `coming_soon` in their spec, so the
-  UI lists them disabled with a Coming Soon badge and `connect` answers "not supported yet" (D-034).
+  to its driver; commands and the MCP server only use the traits. A driver reads `values` into its
+  own settings. PostgreSQL, MySQL (D-044) and SQLite (D-047) have one, MariaDB shares MySQL's (D-046), Redis has keys (D-056). An engine without a driver is `coming_soon` in its spec, so the
+  UI lists it disabled with a Coming Soon badge and `connect` answers "not supported yet" (D-034).
 - Engines that speak SQL through sqlx share `sql/`: `Relation` builds the page query and the row
   changes of D-035 from the columns an engine read from its catalog (each with the SQL that reads
   it as text, writes it and finds a row by it), `scan.rs` checks a filter (D-036) and cuts out one
@@ -87,7 +89,7 @@ update it when the spec or the stored config changes.
   one `Dialect` (placeholders, the row of defaults, quotes and comments) and keeps only its
   catalog queries, connect options and value conversions in `<engine>.rs`, `<engine>/table.rs`
   and `<engine>/query.rs`. An engine that does not speak SQL (Redis, document stores) implements
-  `Driver` on its own and uses none of `sql/`.
+  `Driver` on its own, says so with `speaks_sql: false` in its spec and uses none of `sql/`.
 - An SSH tunnel is not the driver's business (D-033): `connect` opens it (`tunnel.rs`, `russh`),
   points the config at the forwarded local port and wraps the driver so closing it closes the
   tunnel too. Every engine with a server endpoint gets tunnels this way.
@@ -105,8 +107,8 @@ To add an engine:
 1. Add the variant to `Engine` and `Engine::ALL`, and its `EngineSpec` (endpoint, fields, auth
    methods) to `Engine::spec()`. Reuse the well-known keys `database` and `user`. No form,
    validation or storage code changes.
-2. Add `crates/dbrew-drivers/src/<engine>.rs` implementing `Driver` (on top of `sql/` for a SQL
-   engine), register it in the factory and set `coming_soon: false` in the spec.
+2. Add `crates/dbrew-drivers/src/<engine>.rs` implementing `Driver` and `SqlDriver` (on top of
+   `sql/`) or `KeyDriver`, register it in the factory and set `coming_soon: false` in the spec.
 3. Add a seeded container to `compose.yaml` and `docker/seed/`, and driver tests against it
    (`tests/<engine>.rs`, with the helpers in `tests/common/`).
 4. Run `cargo test` to regenerate the bindings and `engines.gen.ts`, add the logo to
@@ -135,6 +137,8 @@ src/
                            indexes and keys of a table, truncate and drop (D-050)
   features/users/          The users view of a tab, the permission grid and its review dialog,
                            also for the Permissions section of a table (D-055)
+  features/keys/           The keys view of a tab: the key tree with its filter, the value of a key,
+                           api.ts (load_keys, load_key; demo keys in the browser) (D-056)
   components/ui/           shadcn/ui (generated)
   components/data-grid/    DataGrid on Glide Data Grid, pending changes, clipboard, cell, header
                            and row menus, cell inspector
@@ -275,6 +279,10 @@ release; a Vitest test enforces it.
   `<engine>/access.rs`. `PermissionsPanel` loads a grid, `useEdits` keeps the pending ticks per grid
   for the whole tab, `access-model.ts` turns them into a `setGrants` change. A change with a
   password runs through `run_password_change`, every other one through `run_query`.
+- Keys (a click on the `keys` node of a connection whose spec has no `speaks_sql`) opens the keys
+  tab with `features/keys/keys-view.tsx` (D-056). `load_keys` lists keys and `load_key` reads one;
+  both come in pages with a cursor, which `usePages` puts together. `toKeyTree` in `key-model.ts`
+  groups the names. The tab saves the filter, the type and the open key.
 - Create Database (right-click an open connection whose spec has `creates_databases`) opens
   `CreateDatabaseForm` from the app shell (D-054). It is a `StructureChange` like any other, so
   `structure_change_sql` writes the SQL and `run_query` runs it; `load_database_options` gives the

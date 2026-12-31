@@ -13,7 +13,7 @@ use sqlx::{ConnectOptions, Connection, Executor, MySqlPool};
 use crate::sql::{
     self, Catalog, Dialect, Escapes, ForeignKeyPart, IndexPart, Indexes, connect_error,
 };
-use crate::{CONNECT_TIMEOUT, Driver, DriverError};
+use crate::{CONNECT_TIMEOUT, Driver, DriverError, KeyDriver, NO_KEYS, SqlDriver};
 
 mod access;
 mod objects;
@@ -334,6 +334,21 @@ impl Driver for Mysql {
         }))
     }
 
+    fn sql(&self) -> Result<&(dyn SqlDriver + 'static), DriverError> {
+        Ok(self)
+    }
+
+    fn keys(&self) -> Result<&(dyn KeyDriver + 'static), DriverError> {
+        Err(NO_KEYS)
+    }
+
+    async fn close(&self) {
+        self.pool.close().await;
+    }
+}
+
+#[async_trait]
+impl SqlDriver for Mysql {
     async fn foreign_keys(&self) -> Result<Vec<ForeignKey>, DriverError> {
         let rows: Vec<ForeignKeyRow> = self.rows(FOREIGN_KEYS).await?;
         let indexes: Vec<IndexRow> = self.rows(INDEXES).await?;
@@ -405,10 +420,6 @@ impl Driver for Mysql {
 
     async fn stop_query(&self, run_id: &str) -> Result<(), DriverError> {
         query::stop(&self.pool, &self.runs, run_id).await
-    }
-
-    async fn close(&self) {
-        self.pool.close().await;
     }
 }
 

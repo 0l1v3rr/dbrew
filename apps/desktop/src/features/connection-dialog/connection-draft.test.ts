@@ -102,6 +102,7 @@ const warehouse: EngineInfo = {
   ],
   createsDatabases: false,
   managesUsers: false,
+  speaksSql: true,
   comingSoon: false,
 };
 

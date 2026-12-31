@@ -1,17 +1,15 @@
 //! Users and permissions on every server engine: runs against the seeded databases from
 //! `pnpm db:up` with `pnpm test:db`.
 
-use std::sync::Arc;
-
 use dbrew_core::{
     AccessCell, AccessChange, AccessGrid, AccessRow, AiAccess, Connection, DatabaseUser, Engine,
     GrantChange, GrantTarget, NewPassword, StructureChange, UserInput,
 };
-use dbrew_drivers::{Driver, DriverError, Sessions, connect};
+use dbrew_drivers::{DriverError, Sessions, connect};
 
 mod common;
 
-use common::{Server, password, rows};
+use common::{Server, SqlConnection, password, rows};
 
 const POSTGRES: Server = Server {
     engine: Engine::Postgres,
@@ -50,11 +48,11 @@ fn schema_id(server: &Server, reporting: bool) -> &'static str {
     }
 }
 
-async fn as_user(server: &Server, user: &str) -> Arc<dyn Driver> {
+async fn as_user(server: &Server, user: &str) -> SqlConnection {
     server.driver(&server.config(user, "shop")).await
 }
 
-async fn find(driver: &Arc<dyn Driver>, name: &str) -> DatabaseUser {
+async fn find(driver: &SqlConnection, name: &str) -> DatabaseUser {
     let users = driver.users().await.unwrap().users;
     users
         .into_iter()
@@ -100,7 +98,7 @@ fn grant(user: &str, target: GrantTarget, privileges: &[&str], grant: bool) -> G
     }
 }
 
-async fn change(driver: &Arc<dyn Driver>, change: AccessChange) -> String {
+async fn change(driver: &SqlConnection, change: AccessChange) -> String {
     let sql = driver
         .structure_sql(&StructureChange::Access { change })
         .await
@@ -112,7 +110,7 @@ async fn change(driver: &Arc<dyn Driver>, change: AccessChange) -> String {
     sql
 }
 
-async fn drop_if_there(driver: &Arc<dyn Driver>, name: &str) {
+async fn drop_if_there(driver: &SqlConnection, name: &str) {
     let users = driver.users().await.unwrap().users;
     for user in users.into_iter().filter(|user| user.name == name) {
         change(
@@ -126,11 +124,7 @@ async fn drop_if_there(driver: &Arc<dyn Driver>, name: &str) {
     }
 }
 
-async fn logs_in(
-    server: &Server,
-    user: &str,
-    secret: &str,
-) -> Result<Arc<dyn Driver>, DriverError> {
+async fn logs_in(server: &Server, user: &str, secret: &str) -> Result<SqlConnection, DriverError> {
     // MySQL lets nobody into a database they have no permission on.
     let database = match server.engine {
         Engine::Postgres => "shop",
@@ -143,6 +137,7 @@ async fn logs_in(
         None,
     )
     .await
+    .map(SqlConnection)
 }
 
 #[tokio::test]
@@ -579,7 +574,7 @@ async fn does_not_offer_to_revoke_what_someone_else_granted() {
     };
     change(&admin, set(true)).await;
 
-    let select = async |driver: &Arc<dyn Driver>| {
+    let select = async |driver: &SqlConnection| {
         let grid = driver.table_access("public.orders").await.unwrap();
         let select = cell(row(&grid, name), "SELECT");
         (select.granted, select.via.clone())
@@ -658,7 +653,7 @@ async fn shows_no_password_and_runs_only_what_was_shown() {
         .open(&connection, &password("dbrew"), None)
         .await
         .unwrap();
-    let driver = sessions.driver("c1").await.unwrap();
+    let driver = SqlConnection(sessions.driver("c1").await.unwrap());
     drop_if_there(&driver, name).await;
     let create = StructureChange::Access {
         change: AccessChange::CreateUser { user: input(name) },

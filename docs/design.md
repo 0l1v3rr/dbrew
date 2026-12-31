@@ -225,13 +225,22 @@ regardless of theme.
   shown but the row for every database of the server; a dash means some. The `PendingBar` under it
   is the bottom bar of a table: Review, Cancel, "N pending", then what the ticks mean. `OwnUserAlert` warns before a change to the
   user the connection logs in with.
+- **Keys view:** a `h-9` bar like the filter bar of a table (filter icon, mono input, "Enter to
+  apply", Clear Filter, the type select, Reload), then the key tree and the key, split by a
+  `PanelHandle`. A group has the folder icon and its number of keys, a key the icon of its type and
+  the type in mono (`key-kinds.ts`). A group of one key is shown as that key, and groups with
+  nothing but a group in them as one. The key has a `h-10` header: name in mono, type badge, on the
+  right the time left (`warning`, with a timer), its size, Copy Name, Copy Value and Reload. Under
+  whatever comes in pages is a `LoadMoreBar`: how much is there and Load More.
+- **Long trees:** `TreeView` draws only the rows near the visible part once there are more than 300
+  (`useVisibleRows`). It needs a `ScrollArea` around it and rows of one height.
 - **Tooltips in a list** open to the side (`TooltipIconButton side="right"`): above, they cover the
   same button of the next row.
 - **Tabs:** a table tab has the table icon, a query tab the file-code icon and the title
   "Query N", a diagram tab the workflow icon and the title "<Connection> Diagram", a structure
   tab the network icon and the title "<Connection> Structure", a users tab the users icon and the
-  title "<Connection> Users". The plus next
-  to the tabs opens a query on the connection in the header.
+  title "<Connection> Users", a keys tab the key icon and the title "<Connection> Keys". The plus next
+  to the tabs opens a query on the connection in the header; an engine without SQL has none.
 - **Grid selection:** the row number column shows a checkbox on hover and when selected; a
   selected row or column is tinted with `primary`. Grid text follows Settings > Font Size.
 - **Empty and loading:** `Empty` with one next action; `Skeleton` shaped like the content.
@@ -294,9 +303,9 @@ regardless of theme.
   types 10 px (`ConnectionSummary size="sm"`). Sidebar menus (right-click and three dots) have
   the menu text of every menu (see Menu text). Both open and close with the chevron row and can be
   dragged.
-- **Selection:** the sidebar highlights only the table of the active tab. Clicks do not leave
+- **Selection:** the sidebar highlights only the table (or the database of the keys) of the active tab. Clicks do not leave
   other rows highlighted. Tables open a tab and functions their source; columns and folders are information. Schema nodes
-  carry a `kind` (folder, table, view, function, column, key) and menus branch on it, never on the
+  carry a `kind` (folder, table, view, function, column, keys) and menus branch on it, never on the
   icon.
 - **Settings:** one dialog with a searchable nav on the left (pages, then projects, About at the
   bottom) and a breadcrumb header. Nav and cards use `bg-inset`; icons in row buttons are muted, except on destructive buttons. Pages are `SettingsSection` cards of `SettingsRow`s: title and

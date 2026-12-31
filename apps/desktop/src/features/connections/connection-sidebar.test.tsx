@@ -13,6 +13,7 @@ type SidebarHandlers = {
   onViewDiagram?: () => void;
   onViewStructure?: () => void;
   onViewUsers?: () => void;
+  onViewKeys?: () => void;
   onCreateDatabase?: () => void;
   onNewConnection?: () => void;
 };
@@ -25,6 +26,7 @@ function Sidebar({
   onViewDiagram = vi.fn(),
   onViewStructure = vi.fn(),
   onViewUsers = vi.fn(),
+  onViewKeys = vi.fn(),
   onCreateDatabase = vi.fn(),
   onNewConnection = vi.fn(),
 }: SidebarHandlers): React.JSX.Element {
@@ -39,6 +41,7 @@ function Sidebar({
       onViewDiagram={onViewDiagram}
       onViewStructure={onViewStructure}
       onViewUsers={onViewUsers}
+      onViewKeys={onViewKeys}
       onCreateDatabase={onCreateDatabase}
       onOpenSettings={vi.fn()}
       onOpenProjectSettings={onOpenProjectSettings}
@@ -128,6 +131,23 @@ describe("ConnectionSidebar", () => {
       expect.objectContaining({ id: "local-postgres" }),
       expect.objectContaining({ label: "customers" }),
     );
+  });
+
+  it("opens the keys of a Redis connection, and offers nothing that needs SQL", async () => {
+    const onViewKeys = vi.fn();
+    await renderSidebar({ onViewKeys });
+    fireEvent.click(screen.getByRole("button", { name: /Local Redis/ }));
+    fireEvent.click(screen.getByRole("treeitem", { name: /Database 0/ }));
+    expect(onViewKeys).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: "local-redis" }),
+    );
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: /Local Redis/ }));
+
+    expect(await screen.findByRole("menuitem", { name: "Keys" })).toBeInTheDocument();
+    for (const name of ["New Query", "View Diagram", "Structure"]) {
+      expect(screen.queryByRole("menuitem", { name })).not.toBeInTheDocument();
+    }
   });
 
   it("asks to edit a connection from its context menu", async () => {

@@ -52,7 +52,7 @@ folder per engine, files run in name order.
 Redis has keys under `shop:*`: every type (string, hash, list, set, sorted set, stream with a
 consumer group and pending entries, bitmap, HyperLogLog, geo, JSON, time series, Bloom filter,
 vector set), large collections (5,000 to 10,000 members, a 1 MB string), 10,000 `shop:stock:*` keys
-for SCAN, TTLs on keys and on single hash fields, binary and unicode values and key names. Databases
+for SCAN, TTLs on keys and on single hash fields (every `pnpm db:up` renews them), binary and unicode values and key names. Databases
 1 and 15 hold a `playground:*` key each, and the ACL user `dbrew_readonly` can only read.
 
 ## Use Cases to Test

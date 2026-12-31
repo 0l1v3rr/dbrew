@@ -9,7 +9,7 @@ use sqlx::postgres::{PgConnectOptions, PgPoolOptions, PgSslMode};
 use sqlx::{ConnectOptions, Connection, PgPool};
 
 use crate::sql::{self, Catalog, Dialect, Escapes, connect_error};
-use crate::{CONNECT_TIMEOUT, Driver, DriverError};
+use crate::{CONNECT_TIMEOUT, Driver, DriverError, KeyDriver, NO_KEYS, SqlDriver};
 
 mod access;
 mod objects;
@@ -245,6 +245,21 @@ impl Driver for Postgres {
         }))
     }
 
+    fn sql(&self) -> Result<&(dyn SqlDriver + 'static), DriverError> {
+        Ok(self)
+    }
+
+    fn keys(&self) -> Result<&(dyn KeyDriver + 'static), DriverError> {
+        Err(NO_KEYS)
+    }
+
+    async fn close(&self) {
+        self.pool.close().await;
+    }
+}
+
+#[async_trait]
+impl SqlDriver for Postgres {
     async fn foreign_keys(&self) -> Result<Vec<ForeignKey>, DriverError> {
         let rows: Vec<ForeignKeyRow> = sqlx::query_as(FOREIGN_KEYS).fetch_all(&self.pool).await?;
         Ok(rows
@@ -335,10 +350,6 @@ impl Driver for Postgres {
 
     async fn stop_query(&self, run_id: &str) -> Result<(), DriverError> {
         query::stop(&self.pool, &self.runs, run_id).await
-    }
-
-    async fn close(&self) {
-        self.pool.close().await;
     }
 }
 

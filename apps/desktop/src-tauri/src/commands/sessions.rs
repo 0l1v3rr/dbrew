@@ -1,8 +1,8 @@
 use dbrew_core::{
     AccessGrid, ConnectionConfig, ConnectionInput, ConnectionSecrets, ConnectionTest,
-    DatabaseOptions, Field, ForeignKey, QueryResult, RowChange, SchemaNode, SchemaObjects,
-    SchemaStructure, StructureChange, TableDetails, TablePage, TableQuery, TableStructure,
-    UserList,
+    DatabaseOptions, Field, ForeignKey, KeyPage, KeyQuery, KeyValue, QueryResult, RowChange,
+    SchemaNode, SchemaObjects, SchemaStructure, StructureChange, TableDetails, TablePage,
+    TableQuery, TableStructure, UserList,
 };
 use dbrew_drivers::{DriverError, Sessions};
 use dbrew_store::Store;
@@ -292,6 +292,27 @@ pub async fn load_table(
     query: TableQuery,
 ) -> Result<TablePage, CommandError> {
     Ok(sessions.table_page(&id, &table, &query).await?)
+}
+
+/// One page of the keys of a key-value database.
+#[tauri::command]
+pub async fn load_keys(
+    sessions: State<'_, Sessions>,
+    id: String,
+    query: KeyQuery,
+) -> Result<KeyPage, CommandError> {
+    Ok(sessions.key_page(&id, &query).await?)
+}
+
+/// The type and lifetime of a key and one page of its content.
+#[tauri::command]
+pub async fn load_key(
+    sessions: State<'_, Sessions>,
+    id: String,
+    key: String,
+    cursor: Option<String>,
+) -> Result<KeyValue, CommandError> {
+    Ok(sessions.key_value(&id, &key, cursor.as_deref()).await?)
 }
 
 /// Every row the filter leaves, counted. `stop_query` stops it by `run_id`.

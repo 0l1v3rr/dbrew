@@ -8,6 +8,7 @@ const kinds: Record<SchemaNodeKind_Serialize["type"], SchemaNodeKind> = {
   table: "table",
   view: "view",
   function: "function",
+  keys: "keys",
   column: "column",
 };
 

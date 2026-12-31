@@ -13,7 +13,7 @@ use sqlx::{ConnectOptions, Connection, Decode, Row, SqlitePool, TypeInfo, ValueR
 
 use crate::sql::access::NO_USERS;
 use crate::sql::{self, Catalog, Dialect, Escapes, ForeignKeyPart, IndexPart, Indexes};
-use crate::{CONNECT_TIMEOUT, Driver, DriverError, tunnel};
+use crate::{CONNECT_TIMEOUT, Driver, DriverError, KeyDriver, NO_KEYS, SqlDriver, tunnel};
 
 /// The database of the file. Attached databases belong to the run that attached them.
 const SCHEMA: &str = "main";
@@ -320,6 +320,21 @@ impl Driver for Sqlite {
         }))
     }
 
+    fn sql(&self) -> Result<&(dyn SqlDriver + 'static), DriverError> {
+        Ok(self)
+    }
+
+    fn keys(&self) -> Result<&(dyn KeyDriver + 'static), DriverError> {
+        Err(NO_KEYS)
+    }
+
+    async fn close(&self) {
+        self.pool.close().await;
+    }
+}
+
+#[async_trait]
+impl SqlDriver for Sqlite {
     async fn foreign_keys(&self) -> Result<Vec<ForeignKey>, DriverError> {
         let rows: Vec<ForeignKeyRow> = self.rows(FOREIGN_KEYS).await?;
         let parts = rows.into_iter().map(|row| ForeignKeyPart {
@@ -409,10 +424,6 @@ impl Driver for Sqlite {
     async fn stop_query(&self, run_id: &str) -> Result<(), DriverError> {
         query::stop(&self.runs, run_id).await;
         Ok(())
-    }
-
-    async fn close(&self) {
-        self.pool.close().await;
     }
 }
 

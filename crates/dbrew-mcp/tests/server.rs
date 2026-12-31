@@ -260,7 +260,7 @@ async fn tells_a_client_the_engines_and_settings_but_takes_no_password() {
     let fields = &tool.input_schema["properties"];
     assert_eq!(
         fields["engine"]["enum"],
-        json!(["postgres", "mysql", "mariadb", "sqlite"])
+        json!(["postgres", "mysql", "mariadb", "sqlite", "redis"])
     );
     assert!(
         fields["settings"]["description"]
@@ -377,6 +377,52 @@ async fn reads_rows_from_the_database() {
             json!({ "columns": ["one", "nothing"], "rows": [["1", null]], "rowCount": 1 })
         )
     );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn says_that_redis_has_no_sql() {
+    let server = Server::start(true).await;
+    let input = ConnectionInput {
+        project_id: None,
+        name: None,
+        engine: Engine::Redis,
+        environment: None,
+        ai_access: AiAccess::Write,
+        config: ConnectionConfig {
+            endpoint: Endpoint::Server(ServerEndpoint {
+                host: "localhost".to_owned(),
+                port: 63790,
+                ssh: None,
+            }),
+            auth_method: Some("password".to_owned()),
+            values: BTreeMap::new(),
+            saved_secrets: BTreeSet::from(["password".to_owned()]),
+        },
+    };
+    let connection = server
+        .store
+        .create_connection(&input, &ConnectionSecrets::default())
+        .await
+        .unwrap();
+    let client = server.client().await;
+
+    for (tool, sql) in [
+        ("query", "SELECT 1"),
+        ("execute", "SET a b"),
+        ("describe_schema", ""),
+    ] {
+        let mut arguments = json!({ "connection": connection.id });
+        if !sql.is_empty() {
+            arguments["sql"] = json!(sql);
+        }
+        let (failed, text) = call(&client, tool, arguments).await;
+
+        assert!(
+            failed && text.contains("does not speak SQL"),
+            "{tool}: {text}"
+        );
+    }
 }
 
 #[tokio::test]

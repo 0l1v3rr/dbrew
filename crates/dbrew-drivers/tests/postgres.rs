@@ -1,18 +1,16 @@
 //! Runs against the seeded PostgreSQL from `pnpm db:up`: `pnpm test:db`.
 
-use std::sync::Arc;
-
 use dbrew_core::{
     AiAccess, ColumnInput, ColumnKey, ColumnUse, Connection, DataKind, Engine, ForeignKeyInput,
     IndexInput, IndexKind, Property, QueryResult, ReadOnlyReason, ReferentialAction, RelationKind,
     RelationSummary, RoutineKind, RowChange, SchemaNodeKind, SchemaStructure, StructureChange,
     TableQuery, TableSort,
 };
-use dbrew_drivers::{Driver, DriverError, Sessions, test};
+use dbrew_drivers::{DriverError, Sessions, test};
 
 mod common;
 
-use common::{Server, cells, child, names, password, rows, texts};
+use common::{Server, SqlConnection, cells, child, names, password, rows, texts};
 
 const DB: Server = Server {
     engine: Engine::Postgres,
@@ -622,7 +620,7 @@ async fn refuses_sql_that_leaves_a_transaction_open() {
 async fn stops_a_running_query() {
     let driver = DB.driver(&DB.shop()).await;
     let running = tokio::spawn({
-        let driver = Arc::clone(&driver);
+        let driver = driver.clone();
         async move { driver.run_query("slow", "SELECT pg_sleep(30)").await }
     });
     tokio::time::sleep(std::time::Duration::from_millis(500)).await;
@@ -1272,7 +1270,7 @@ fn strings(values: &[&str]) -> Vec<String> {
 }
 
 /// Writes the SQL of a change, runs it and gives it back.
-async fn change(driver: &Arc<dyn Driver>, change: StructureChange) -> String {
+async fn change(driver: &SqlConnection, change: StructureChange) -> String {
     let sql = driver.structure_sql(&change).await.unwrap();
     driver
         .run_query("change", &sql)

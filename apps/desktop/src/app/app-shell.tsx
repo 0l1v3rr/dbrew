@@ -59,6 +59,14 @@ export function AppShell(): React.JSX.Element {
   const activeTab = tabs.tabs.find((tab) => tab.id === tabs.activeId);
   const connectionId = activeTab?.connectionId ?? activeConnectionId;
   const connection = connectionId ? store.connections.get(connectionId) : undefined;
+  const speaksSql = engines.some((engine) => engine.id === connection?.engine && engine.speaksSql);
+  const keysNode = connection?.schema.find((node) => node.kind === "keys");
+  const selection =
+    activeTab?.kind === "table"
+      ? activeTab
+      : activeTab?.kind === "keys" && keysNode
+        ? { connectionId: activeTab.connectionId, nodeId: keysNode.id }
+        : null;
   const project = store.projects.find((entry) =>
     store.layout[entry.id]?.includes(connectionId ?? ""),
   );
@@ -174,6 +182,28 @@ export function AppShell(): React.JSX.Element {
     setActiveConnectionId(usersConnectionId);
   }
 
+  function openKeys(keysConnectionId: string, name: string): void {
+    const id = `${keysConnectionId}:keys`;
+    setTabs((current) => ({
+      tabs: current.tabs.some((tab) => tab.id === id)
+        ? current.tabs
+        : [
+            ...current.tabs,
+            {
+              kind: "keys",
+              id,
+              title: `${name} Keys`,
+              connectionId: keysConnectionId,
+              filter: "",
+              keyKind: null,
+              key: null,
+            },
+          ],
+      activeId: id,
+    }));
+    setActiveConnectionId(keysConnectionId);
+  }
+
   function showDatabase(serverConnectionId: string, database: string): void {
     store
       .addDatabase(serverConnectionId, database)
@@ -218,7 +248,7 @@ export function AppShell(): React.JSX.Element {
         >
           <ConnectionSidebar
             store={store}
-            selection={activeTab?.kind === "table" ? activeTab : null}
+            selection={selection}
             onActivateConnection={(next) => {
               setActiveConnectionId(next.id);
             }}
@@ -233,6 +263,9 @@ export function AppShell(): React.JSX.Element {
             }}
             onViewUsers={(next) => {
               openUsers(next.id, connectionName(next));
+            }}
+            onViewKeys={(next) => {
+              openKeys(next.id, connectionName(next));
             }}
             onCreateDatabase={setCreatingDatabaseOn}
             onNewQuery={(next, node) => {
@@ -264,10 +297,11 @@ export function AppShell(): React.JSX.Element {
             onExpandSidebar={toggleSidebar}
             onTabsChange={setTabs}
             onNewQuery={
-              connection &&
-              (() => {
-                openQuery(connection.id, null);
-              })
+              connection && speaksSql
+                ? () => {
+                    openQuery(connection.id, null);
+                  }
+                : undefined
             }
             onQueryChange={(tabId, sql) => {
               setTabs((current) => ({
@@ -298,6 +332,14 @@ export function AppShell(): React.JSX.Element {
                 ...current,
                 tabs: current.tabs.map((tab) =>
                   tab.kind === "users" && tab.id === tabId ? { ...tab, userId } : tab,
+                ),
+              }));
+            }}
+            onKeysChange={(tabId, location) => {
+              setTabs((current) => ({
+                ...current,
+                tabs: current.tabs.map((tab) =>
+                  tab.kind === "keys" && tab.id === tabId ? { ...tab, ...location } : tab,
                 ),
               }));
             }}

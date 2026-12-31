@@ -63,6 +63,20 @@ use AI coding tools such as Claude Code.
 - Auto refresh per tab (Off, 5, 10, 30 or 60 s, not saved): the next reload starts that long after
   the last one finished, and it pauses while there are pending changes.
 
+### Keys
+
+- For Redis (D-056), which has keys instead of tables: a click on the database under a connection,
+  or Keys in the connection's menu, opens its Keys tab. Read only for now.
+- The keys are grouped by the parts of their names (`shop:cart:1`), about 1,000 at a time with
+  Load More. The filter finds a part of a name, or a pattern with `*`, `?` and `[...]`; Enter
+  applies it. A select shows the keys of one type only.
+- A key shows its type, the time it has left counting down, the memory it takes and its content:
+  strings and JSON documents as text (at most the first 1 MiB), lists, sets, hashes, sorted sets and
+  streams (newest entry first) as a grid, 500 entries at a time. Hash fields show their own time
+  left. Time series, Bloom filters and vector sets show no content yet.
+- Names and values that are not text show their bytes as `\xff`.
+- The filter and the open key come back with the tab at the next start.
+
 ### Structure
 
 - Structure in the right-click menu of a connection, a schema or a table opens the structure tab

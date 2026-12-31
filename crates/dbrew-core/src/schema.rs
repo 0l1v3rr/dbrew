@@ -21,6 +21,8 @@ pub enum SchemaNodeKind {
     Table,
     View,
     Function,
+    /// The keys of a key-value database.
+    Keys,
     Column {
         data: DataKind,
         key: Option<ColumnKey>,

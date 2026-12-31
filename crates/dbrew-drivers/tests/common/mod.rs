@@ -4,13 +4,36 @@
 #![allow(dead_code)]
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Deref;
 use std::sync::Arc;
 
 use dbrew_core::{
     ConnectionConfig, ConnectionSecrets, Endpoint, Engine, FieldValue, QueryResult, SchemaNode,
     ServerEndpoint, TablePage, TableQuery,
 };
-use dbrew_drivers::{Driver, DriverError, connect, test};
+use dbrew_drivers::{Driver, DriverError, SqlDriver, connect, test};
+
+/// An open connection of an engine that speaks SQL, with the methods of both driver traits.
+#[derive(Clone)]
+pub struct SqlConnection(pub Arc<dyn Driver>);
+
+impl SqlConnection {
+    pub async fn schema(&self) -> Result<Vec<SchemaNode>, DriverError> {
+        self.0.schema().await
+    }
+
+    pub async fn close(&self) {
+        self.0.close().await;
+    }
+}
+
+impl Deref for SqlConnection {
+    type Target = dyn SqlDriver;
+
+    fn deref(&self) -> &Self::Target {
+        self.0.sql().unwrap()
+    }
+}
 
 /// A seeded test server. Every one has the `shop` database and the users `dbrew` and
 /// `dbrew_readonly`, all with the password `dbrew`.
@@ -42,10 +65,11 @@ impl Server {
         self.config("dbrew", "shop")
     }
 
-    pub async fn driver(&self, config: &ConnectionConfig) -> Arc<dyn Driver> {
-        connect(self.engine, config, &password("dbrew"), None)
+    pub async fn driver(&self, config: &ConnectionConfig) -> SqlConnection {
+        let driver = connect(self.engine, config, &password("dbrew"), None)
             .await
-            .unwrap()
+            .unwrap();
+        SqlConnection(driver)
     }
 
     pub async fn test_error(&self, config: &ConnectionConfig, secret: &str) -> DriverError {

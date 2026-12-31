@@ -1,11 +1,4 @@
-import {
-  DatabaseIcon,
-  FolderIcon,
-  HashIcon,
-  KeyRoundIcon,
-  TableIcon,
-  TypeIcon,
-} from "lucide-react";
+import { HashIcon, KeyRoundIcon, TableIcon, TypeIcon } from "lucide-react";
 import type {
   ConnectionConfig_Serialize,
   Environment,
@@ -19,6 +12,7 @@ import type {
   SchemaNode,
 } from "@/features/connections/types.ts";
 import { demoSchema } from "@/features/demo/demo-schema.ts";
+import { demoKeyCount } from "@/features/keys/demo-keys.ts";
 
 function table(name: string, columns: [name: string, type: string][]): SchemaNode {
   return {
@@ -64,41 +58,11 @@ const blogSchema: SchemaNode[] = [
 
 const cacheKeys: SchemaNode[] = [
   {
-    id: "db0",
-    label: "db0",
-    kind: "folder",
-    icon: DatabaseIcon,
-    children: [
-      {
-        id: "db0.session",
-        label: "session:*",
-        kind: "folder",
-        icon: FolderIcon,
-        children: [
-          {
-            id: "db0.session.1",
-            label: "session:7f3a",
-            kind: "key",
-            detail: "hash",
-            icon: KeyRoundIcon,
-          },
-          {
-            id: "db0.session.2",
-            label: "session:91bc",
-            kind: "key",
-            detail: "hash",
-            icon: KeyRoundIcon,
-          },
-        ],
-      },
-      {
-        id: "db0.rate",
-        label: "rate_limit:api",
-        kind: "key",
-        detail: "string",
-        icon: KeyRoundIcon,
-      },
-    ],
+    id: "0",
+    label: "Database 0",
+    kind: "keys",
+    detail: `${String(demoKeyCount)} keys`,
+    icon: KeyRoundIcon,
   },
 ];
 

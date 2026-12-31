@@ -3,6 +3,7 @@ pub mod connection;
 pub mod engine;
 pub mod favicon;
 pub mod icon_file;
+pub mod key;
 pub mod mcp;
 pub mod project;
 pub mod query;
@@ -26,6 +27,7 @@ pub use engine::{
 };
 pub use favicon::{FaviconError, fetch_favicon};
 pub use icon_file::{IconFileError, read_icon_file};
+pub use key::{KeyContent, KeyEntry, KeyKind, KeyPage, KeyQuery, KeyValue};
 pub use mcp::{
     AiAccess, McpApproval, McpCall, McpConnectionDraft, McpDiagram, McpDrawing, McpFieldChange,
     McpLogEntry, McpSettings, McpStatus, UnknownAiAccess,

@@ -10,7 +10,7 @@ use dbrew_core::{
     Environment, FaviconError, ForeignKey, IconFileError, InvalidConnection, McpCall, McpDrawing,
     McpFieldChange, Project, QueryResult, SchemaNode, StructureChange, TableDetails,
 };
-use dbrew_drivers::{Driver, DriverError, Sessions};
+use dbrew_drivers::{Driver, DriverError, Sessions, SqlDriver};
 use dbrew_store::{Store, StoreError};
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
@@ -416,7 +416,7 @@ impl Mcp {
     ) -> Result<String, McpError> {
         allow(connection, AiAccess::Write)?;
         let driver = self.driver(connection).await?;
-        Ok(driver.structure_sql(change).await?)
+        Ok(driver.sql()?.structure_sql(change).await?)
     }
 
     async fn connections(&self) -> Result<Done, McpError> {
@@ -525,7 +525,7 @@ impl Mcp {
         match request {
             Request::Describe { tables } => {
                 let schema = driver.schema().await?;
-                let keys = driver.foreign_keys().await?;
+                let keys = driver.sql()?.foreign_keys().await?;
                 let described = schema_text(&schema, &keys, tables.as_deref());
                 Ok(Done {
                     summary: count(described.tables, "table", "tables"),
@@ -541,8 +541,8 @@ impl Mcp {
                     .draw_diagram(DiagramRequest {
                         connection_id: connection.id.clone(),
                         schema,
-                        keys: driver.foreign_keys().await?,
-                        details: driver.table_details().await?,
+                        keys: driver.sql()?.foreign_keys().await?,
+                        details: driver.sql()?.table_details().await?,
                         all_tables: tables.is_none(),
                         keys_only,
                     })
@@ -563,7 +563,7 @@ impl Mcp {
                 .map_err(|_| McpError::Interrupted)?
             }
             Request::Query { sql, max_rows } => {
-                let result = self.run(&driver, &sql, true).await?;
+                let result = self.run(driver.sql()?, &sql, true).await?;
                 let max_rows = max_rows
                     .and_then(|rows| usize::try_from(rows).ok())
                     .map_or(DEFAULT_ROWS, |rows| rows.clamp(1, MAX_ROWS));
@@ -580,7 +580,7 @@ impl Mcp {
                 })
             }
             Request::Execute { sql } => {
-                let result = self.run(&driver, &sql, false).await?;
+                let result = self.run(driver.sql()?, &sql, false).await?;
                 let affected = usize::try_from(result.rows_affected).unwrap_or(usize::MAX);
                 Ok(Done {
                     summary: format!("{} affected", count(affected, "row", "rows")),
@@ -589,8 +589,8 @@ impl Mcp {
                 })
             }
             Request::CreateDatabase { name, sql } => {
-                let shown = driver.database_options().await?.shows_every_database;
-                self.run(&driver, &sql, false).await?;
+                let shown = driver.sql()?.database_options().await?.shows_every_database;
+                self.run(driver.sql()?, &sql, false).await?;
                 let connection = if shown {
                     connection.clone()
                 } else {
@@ -677,7 +677,7 @@ impl Mcp {
     /// Stops the statement on the server when it takes too long.
     async fn run(
         &self,
-        driver: &Arc<dyn Driver>,
+        driver: &dyn SqlDriver,
         sql: &str,
         read_only: bool,
     ) -> Result<QueryResult, McpError> {

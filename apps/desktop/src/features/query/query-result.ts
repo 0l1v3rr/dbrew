@@ -8,7 +8,7 @@ export type ResultGrid = {
 };
 
 // Columns are named by their position: a result may have two columns with the same name.
-export function toResultGrid(result: QueryResult): ResultGrid {
+export function toResultGrid(result: Pick<QueryResult, "columns" | "rows">): ResultGrid {
   return {
     columns: result.columns.map((column, index) => ({
       id: String(index),

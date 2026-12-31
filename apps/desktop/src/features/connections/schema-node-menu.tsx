@@ -36,13 +36,14 @@ export function SchemaNodeMenu({
   const isTable = node.kind === "table";
   const hasRows = isTable || node.kind === "view";
   const isSchema = node.kind === "schema";
-  const refreshable = isTable || isSchema || node.kind === "folder";
+  const hasKeys = node.kind === "keys";
+  const refreshable = isTable || isSchema || hasKeys || node.kind === "folder";
 
   return (
     <>
       <ContextMenuGroup>
         <ContextMenuLabel className="font-mono text-xs">{node.id}</ContextMenuLabel>
-        {hasRows && (
+        {(hasRows || hasKeys) && (
           <ContextMenuItem onClick={() => onOpen?.(node)}>
             <EyeIcon />
             Open

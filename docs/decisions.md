@@ -244,7 +244,7 @@ connection always connects it. Set on 2026-12-17.
 engine the UI shows but does not let you pick: a disabled card in the engine picker and a disabled
 item in the New Connection menu, each with a Coming Soon badge, so users see what is planned.
 `dbrew_drivers::connect` refuses such an engine before it opens a tunnel. Saved connections of
-such an engine can still be edited. PostgreSQL, MySQL (D-044), MariaDB (D-046) and SQLite (D-047) are selectable today;
+such an engine can still be edited. PostgreSQL, MySQL (D-044), MariaDB (D-046), SQLite (D-047) and Redis (D-056) are selectable today;
 MariaDB is listed as its own engine (same fields as MySQL, port 3306). Oliver asked for this on 2026-12-17.
 
 **D-035: Table data is text end to end.** Set with the table view on 2026-12-17.
@@ -684,6 +684,42 @@ permissions are in, backups may come, server monitoring stays out.
   `GRANT` like any SQL, with its access check and approval on production.
 - **Left out:** column permissions, row security, functions and sequences, giving the grant option,
   MySQL's partial revokes and password expiry; see Users extras in [ideas.md](ideas.md).
+
+**D-056: Redis has keys, not tables (extends D-020 and D-031).** Approved by Oliver on 2026-12-31, for
+browsing; commands and editing get their own decisions. The plan is in [roadmap.md](roadmap.md#next-redis).
+
+- **Two traits next to `Driver`.** `Driver` keeps what every engine has: `server_version`, `schema`
+  and `close`. What needs tables or SQL moves to `SqlDriver`, and `KeyDriver` has the keys.
+  `Driver::sql()` and `Driver::keys()` give the one an engine has, or an error that says it has
+  none. So Redis needs no 16 methods that only fail, `Tunneled` forwards five methods instead of
+  all of them, and the MCP tools refuse a Redis connection with a clear message. Neither accessor has
+  a default, so the compiler finds a wrapper that forgets one. `EngineSpec.speaks_sql` hides New
+  Query, View Diagram and Structure; the UI still never asks for an engine by name.
+- **`KeyDriver` has two methods.** `key_page(filter, kind, cursor)` lists keys, `key_value(key,
+cursor)` reads one: its type, TTL, size and one page of its content.
+- **Only `SCAN`, never `KEYS`,** which blocks the server. A page goes on until it has about 1,000
+  keys or has used up its time, so a rare pattern in a large database gives a short page and Load
+  More, not a frozen tab. The cursor crosses IPC as text (it is 64-bit), and because `SCAN` may
+  return a key twice, the driver and the UI drop repeats.
+- **Keys live in a tab, not in the sidebar.** The sidebar loads its whole tree on connect, and a
+  Redis can have millions of keys. It shows one node for the database with its key count, which
+  opens the Keys tab: on the left the loaded keys grouped by `:`, with a filter for the name and
+  the type, on the right the selected key. Grouping happens in the UI, over what is loaded. A
+  filter without a wildcard is a part of the name; the driver makes the pattern of it.
+- **Names and values are bytes.** In a name, what is not UTF-8 is written as `\xff` and a backslash as
+  `\\`, so it stays readable and always leads back to the same key. A value is shown as it is
+  (D-035: text), and written like a name only when it is not UTF-8.
+- **Content by type.** Strings and JSON are text in the code viewer (the server formats a JSON
+  document, because parsing it in the app would round large numbers); lists, sets, hashes, sorted
+  sets and streams are rows in the read-only data grid, one page at a time. A string shows its
+  first 1 MiB, and a stream starts with its newest entry. Any other type (time series, Bloom filter, vector set) shows type, TTL and size,
+  and says that DBrew cannot show its content.
+- **Read only by construction.** The driver sends a fixed list of read commands, with names and
+  patterns as arguments. It works for a user with only `+@read +@connection`: the version comes
+  from `HELLO`, because `INFO` and `CONFIG` are refused there.
+- **Library.** `redis` 1.8 (2.0 is a release candidate) with its `ConnectionManager`, which
+  reconnects after a dropped connection.
+- **TLS comes right after browsing.** Left out: Cluster and Sentinel, consumer groups; see Redis extras in [ideas.md](ideas.md).
 
 ## Proposed
 

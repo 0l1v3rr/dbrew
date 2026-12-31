@@ -4,15 +4,16 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use dbrew_core::{
     AccessGrid, ConnectionConfig, ConnectionSecrets, ConnectionTest, DatabaseOptions, Endpoint,
-    Engine, Field, ForeignKey, QueryResult, RowChange, SSH_PASSPHRASE, SchemaNode, SchemaObjects,
-    SchemaStructure, ServerEndpoint, SshAuth, StructureChange, TableDetails, TablePage, TableQuery,
-    TableStructure, UserList,
+    Engine, Field, ForeignKey, KeyPage, KeyQuery, KeyValue, QueryResult, RowChange, SSH_PASSPHRASE,
+    SchemaNode, SchemaObjects, SchemaStructure, ServerEndpoint, SshAuth, StructureChange,
+    TableDetails, TablePage, TableQuery, TableStructure, UserList,
 };
 
 use crate::tunnel::Tunnel;
 
 mod mysql;
 mod postgres;
+mod redis;
 mod sessions;
 mod sql;
 mod sqlite;
@@ -21,6 +22,7 @@ mod tunnel;
 pub use sessions::Sessions;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+const NO_KEYS: DriverError = DriverError::Forbidden("this database has tables, not keys");
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum DriverError {
@@ -46,6 +48,8 @@ pub enum DriverError {
     UnknownSchema(String),
     #[error("table {0} does not exist")]
     UnknownTable(String),
+    #[error("there is no key {0}: it may have expired")]
+    UnknownKey(String),
     #[error("user {0} does not exist")]
     UnknownUser(String),
     #[error("{0}")]
@@ -67,12 +71,22 @@ pub enum DriverError {
 }
 
 /// One open connection to a database. Everything outside this crate talks to an engine only
-/// through this trait (D-016, D-020).
+/// through this trait and the ones it leads to (D-016, D-020, D-056).
 #[async_trait]
 pub trait Driver: Send + Sync {
     /// The product and version of the server, for example "PostgreSQL 18.1".
     async fn server_version(&self) -> Result<String, DriverError>;
     async fn schema(&self) -> Result<Vec<SchemaNode>, DriverError>;
+    /// The tables and SQL of the connection; an error for an engine that has none.
+    fn sql(&self) -> Result<&(dyn SqlDriver + 'static), DriverError>;
+    /// The keys of the connection; an error for an engine that has none.
+    fn keys(&self) -> Result<&(dyn KeyDriver + 'static), DriverError>;
+    async fn close(&self);
+}
+
+/// What an engine with tables and SQL can do.
+#[async_trait]
+pub trait SqlDriver: Send + Sync {
     /// The foreign keys of every table in `schema`.
     async fn foreign_keys(&self) -> Result<Vec<ForeignKey>, DriverError>;
     /// Nullable, unique and indexed columns and the row estimate of every table in `schema`.
@@ -115,7 +129,15 @@ pub trait Driver: Send + Sync {
     /// Cancels a run on the server, which makes its `run_query` fail. A run that has ended is
     /// left alone.
     async fn stop_query(&self, run_id: &str) -> Result<(), DriverError>;
-    async fn close(&self);
+}
+
+/// What a key-value engine can do. A key is named as in `KeyEntry`.
+#[async_trait]
+pub trait KeyDriver: Send + Sync {
+    async fn key_page(&self, query: &KeyQuery) -> Result<KeyPage, DriverError>;
+    /// The type and lifetime of a key and one page of its content. `cursor` is the one of the
+    /// page before.
+    async fn key_value(&self, key: &str, cursor: Option<&str>) -> Result<KeyValue, DriverError>;
 }
 
 struct Tunneled {
@@ -133,73 +155,12 @@ impl Driver for Tunneled {
         self.driver.schema().await
     }
 
-    async fn foreign_keys(&self) -> Result<Vec<ForeignKey>, DriverError> {
-        self.driver.foreign_keys().await
+    fn sql(&self) -> Result<&(dyn SqlDriver + 'static), DriverError> {
+        self.driver.sql()
     }
 
-    async fn table_details(&self) -> Result<Vec<TableDetails>, DriverError> {
-        self.driver.table_details().await
-    }
-
-    async fn schema_structure(&self, schema: &str) -> Result<SchemaStructure, DriverError> {
-        self.driver.schema_structure(schema).await
-    }
-
-    async fn schema_objects(&self, schema: &str) -> Result<SchemaObjects, DriverError> {
-        self.driver.schema_objects(schema).await
-    }
-
-    async fn table_structure(&self, table: &str) -> Result<TableStructure, DriverError> {
-        self.driver.table_structure(table).await
-    }
-
-    async fn database_options(&self) -> Result<DatabaseOptions, DriverError> {
-        self.driver.database_options().await
-    }
-
-    async fn users(&self) -> Result<UserList, DriverError> {
-        self.driver.users().await
-    }
-
-    async fn table_access(&self, table: &str) -> Result<AccessGrid, DriverError> {
-        self.driver.table_access(table).await
-    }
-
-    async fn user_access(&self, user: &str, schema: &str) -> Result<AccessGrid, DriverError> {
-        self.driver.user_access(user, schema).await
-    }
-
-    async fn structure_sql(&self, change: &StructureChange) -> Result<String, DriverError> {
-        self.driver.structure_sql(change).await
-    }
-
-    async fn table_page(&self, table: &str, query: &TableQuery) -> Result<TablePage, DriverError> {
-        self.driver.table_page(table, query).await
-    }
-
-    async fn count_rows(
-        &self,
-        run_id: &str,
-        table: &str,
-        filter: &str,
-    ) -> Result<f64, DriverError> {
-        self.driver.count_rows(run_id, table, filter).await
-    }
-
-    async fn apply_changes(&self, table: &str, changes: &[RowChange]) -> Result<(), DriverError> {
-        self.driver.apply_changes(table, changes).await
-    }
-
-    async fn run_query(&self, run_id: &str, sql: &str) -> Result<QueryResult, DriverError> {
-        self.driver.run_query(run_id, sql).await
-    }
-
-    async fn run_read_only(&self, run_id: &str, sql: &str) -> Result<QueryResult, DriverError> {
-        self.driver.run_read_only(run_id, sql).await
-    }
-
-    async fn stop_query(&self, run_id: &str) -> Result<(), DriverError> {
-        self.driver.stop_query(run_id).await
+    fn keys(&self) -> Result<&(dyn KeyDriver + 'static), DriverError> {
+        self.driver.keys()
     }
 
     async fn close(&self) {
@@ -282,7 +243,7 @@ async fn direct(
             mysql::connect(config, secrets, mysql::Flavor::Mariadb).await?,
         )),
         Engine::Sqlite => Ok(Arc::new(sqlite::connect(config).await?)),
-        Engine::Redis => Err(DriverError::UnsupportedEngine(engine.spec().label)),
+        Engine::Redis => Ok(Arc::new(redis::connect(config, secrets).await?)),
     }
 }
 
@@ -352,15 +313,6 @@ mod tests {
         );
     }
 
-    #[tokio::test]
-    async fn opens_no_tunnel_for_an_engine_that_has_no_driver_yet() {
-        let config = server(Some(tunnel(SshAuth::Agent)));
-
-        let error = connect_error(Engine::Redis, config).await;
-
-        assert_eq!(error.to_string(), "Redis connections are not supported yet");
-    }
-
     #[test]
     fn asks_for_no_passphrase_when_the_key_file_has_none() {
         let config = server(Some(tunnel(SshAuth::PublicKey {
@@ -373,13 +325,6 @@ mod tests {
             .collect();
 
         assert_eq!(keys, ["password"]);
-    }
-
-    #[tokio::test]
-    async fn names_the_engine_that_has_no_driver_yet() {
-        let error = connect_error(Engine::Redis, server(None)).await;
-
-        assert_eq!(error.to_string(), "Redis connections are not supported yet");
     }
 
     #[tokio::test]

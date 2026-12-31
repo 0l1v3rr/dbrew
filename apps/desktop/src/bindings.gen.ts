@@ -46,6 +46,10 @@ export const commands = {
 	/** Runs a change with a password, which `structure_change_sql` masks in the SQL it shows. */
 	runPasswordChange: (id: string, runId: string, change: StructureChange_Deserialize, sql: string, options?: InvokeOptions) => __TAURI_INVOKE<QueryResult>("run_password_change", { id, runId, change, sql }, options),
 	loadTable: (id: string, table: string, query: TableQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TablePage_Serialize>("load_table", { id, table, query }, options),
+	/** One page of the keys of a key-value database. */
+	loadKeys: (id: string, query: KeyQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<KeyPage_Serialize>("load_keys", { id, query }, options),
+	/** The type and lifetime of a key and one page of its content. */
+	loadKey: (id: string, key: string, cursor: string | null, options?: InvokeOptions) => __TAURI_INVOKE<KeyValue_Serialize>("load_key", { id, key, cursor }, options),
 	/** Every row the filter leaves, counted. `stop_query` stops it by `run_id`. */
 	countRows: (id: string, runId: string, table: string, filter: string, options?: InvokeOptions) => __TAURI_INVOKE<number | null>("count_rows", { id, runId, table, filter }, options),
 	saveTable: (id: string, table: string, changes: RowChange[], options?: InvokeOptions) => __TAURI_INVOKE<null>("save_table", { id, table, changes }, options),
@@ -556,6 +560,8 @@ export type EngineSpec_Deserialize = {
 	createsDatabases: boolean,
 	/**  The server has users with permissions of their own. */
 	managesUsers: boolean,
+	/**  The engine has tables and speaks SQL; one that does not has keys. */
+	speaksSql: boolean,
 	comingSoon: boolean,
 };
 
@@ -568,6 +574,8 @@ export type EngineSpec_Serialize = {
 	createsDatabases: boolean,
 	/**  The server has users with permissions of their own. */
 	managesUsers: boolean,
+	/**  The engine has tables and speaks SQL; one that does not has keys. */
+	speaksSql: boolean,
 	comingSoon: boolean,
 };
 
@@ -768,6 +776,108 @@ export type IndexStructure_Serialize = {
 	method: string | null,
 	/**  Not an index the engine made on its own for a constraint it cannot drop. */
 	canDrop: boolean,
+};
+
+export type KeyContent = KeyContent_Serialize | KeyContent_Deserialize;
+
+export type KeyContent_Deserialize = 
+/**  `length` is the whole length in bytes, also when only the start was read. */
+{ type: "text"; text: string; length: number | null; truncated: boolean } | 
+/**  One page of a collection with `total` entries. `cursor` leads to the next page. */
+{ type: "rows"; columns: QueryColumn[]; rows: ((string | null)[])[]; total: number | null; cursor?: string | null } | { type: "unsupported" };
+
+export type KeyContent_Serialize = 
+/**  `length` is the whole length in bytes, also when only the start was read. */
+{ type: "text"; text: string; length: number | null; truncated: boolean } | 
+/**  One page of a collection with `total` entries. `cursor` leads to the next page. */
+{ type: "rows"; columns: QueryColumn[]; rows: ((string | null)[])[]; total: number | null; cursor: string | null } | { type: "unsupported" };
+
+/**
+ *  `name` is the key as text: a byte that is no text is written as `\xff` and a backslash as
+ *  `\\`, so that it always leads back to the same key.
+ */
+export type KeyEntry = {
+	name: string,
+	kind: KeyKind,
+};
+
+/**  What a key of a key-value database holds. */
+export type KeyKind = "string" | "list" | "set" | "hash" | "sortedSet" | "stream" | "json" | 
+/**  A type DBrew cannot show the content of. */
+"other";
+
+/**
+ *  The keys come in no order. A page can be short or even empty while there are more: only a
+ *  missing `cursor` says that it was the last one.
+ */
+export type KeyPage = KeyPage_Serialize | KeyPage_Deserialize;
+
+/**
+ *  The keys come in no order. A page can be short or even empty while there are more: only a
+ *  missing `cursor` says that it was the last one.
+ */
+export type KeyPage_Deserialize = {
+	keys: KeyEntry[],
+	cursor?: string | null,
+};
+
+/**
+ *  The keys come in no order. A page can be short or even empty while there are more: only a
+ *  missing `cursor` says that it was the last one.
+ */
+export type KeyPage_Serialize = {
+	keys: KeyEntry[],
+	cursor: string | null,
+};
+
+/**
+ *  Which keys to list. `filter` is a part of the name, or a pattern with the wildcards of the
+ *  engine; empty lists all keys. `cursor` is the one of the page before, `None` for the first page.
+ */
+export type KeyQuery = KeyQuery_Serialize | KeyQuery_Deserialize;
+
+/**
+ *  Which keys to list. `filter` is a part of the name, or a pattern with the wildcards of the
+ *  engine; empty lists all keys. `cursor` is the one of the page before, `None` for the first page.
+ */
+export type KeyQuery_Deserialize = {
+	filter: string,
+	kind?: KeyKind | null,
+	cursor?: string | null,
+};
+
+/**
+ *  Which keys to list. `filter` is a part of the name, or a pattern with the wildcards of the
+ *  engine; empty lists all keys. `cursor` is the one of the page before, `None` for the first page.
+ */
+export type KeyQuery_Serialize = {
+	filter: string,
+	kind: KeyKind | null,
+	cursor: string | null,
+};
+
+export type KeyValue = KeyValue_Serialize | KeyValue_Deserialize;
+
+export type KeyValue_Deserialize = {
+	kind: KeyKind,
+	/**  The type as the engine calls it. */
+	typeName: string,
+	/**  How long the key has left; none when it does not expire. */
+	ttlMs?: number | null,
+	/**  The memory it takes; none when the user may not ask. */
+	sizeBytes?: number | null,
+	content: KeyContent_Deserialize,
+};
+
+export type KeyValue_Serialize = {
+	kind: KeyKind,
+	/**  The type as the engine calls it. */
+	typeName: string,
+	/**  How long the key has left; none when it does not expire. */
+	ttlMs: number | null,
+	/**  The memory it takes; none when the user may not ask. */
+	sizeBytes: number | null,
+	content: KeyContent_Serialize,
 };
 
 /**  A change on a production connection that waits for the user's yes or no. */
@@ -1181,7 +1291,11 @@ tableId?: string | null; section?: SchemaSection;
 /**  The function or trigger that is open in its section. */
 itemId?: string | null } | { kind: "users"; id: string; title: string; connectionId: string; 
 /**  The id of the user it is opened on; none shows the list. */
-userId?: string | null };
+userId?: string | null } | { kind: "keys"; id: string; title: string; connectionId: string; 
+/**  What the user typed to find keys. */
+filter: string; keyKind?: KeyKind | null; 
+/**  The name of the key that is open. */
+key?: string | null };
 
 /**
  *  A tab of the main panel, kept so the next start can open it again: a table, a query with
@@ -1202,7 +1316,11 @@ tableId: string | null; section: SchemaSection;
 /**  The function or trigger that is open in its section. */
 itemId: string | null } | { kind: "users"; id: string; title: string; connectionId: string; 
 /**  The id of the user it is opened on; none shows the list. */
-userId: string | null };
+userId: string | null } | { kind: "keys"; id: string; title: string; connectionId: string; 
+/**  What the user typed to find keys. */
+filter: string; keyKind: KeyKind | null; 
+/**  The name of the key that is open. */
+key: string | null };
 
 export type SavedTabs = SavedTabs_Serialize | SavedTabs_Deserialize;
 
@@ -1221,9 +1339,13 @@ export type SchemaNode = SchemaNode_Serialize | SchemaNode_Deserialize;
 
 export type SchemaNodeKind = SchemaNodeKind_Serialize | SchemaNodeKind_Deserialize;
 
-export type SchemaNodeKind_Deserialize = { type: "schema" } | { type: "folder" } | { type: "table" } | { type: "view" } | { type: "function" } | { type: "column"; data: DataKind; key?: ColumnKey | null };
+export type SchemaNodeKind_Deserialize = { type: "schema" } | { type: "folder" } | { type: "table" } | { type: "view" } | { type: "function" } | 
+/**  The keys of a key-value database. */
+{ type: "keys" } | { type: "column"; data: DataKind; key?: ColumnKey | null };
 
-export type SchemaNodeKind_Serialize = { type: "schema" } | { type: "folder" } | { type: "table" } | { type: "view" } | { type: "function" } | { type: "column"; data: DataKind; key: ColumnKey | null };
+export type SchemaNodeKind_Serialize = { type: "schema" } | { type: "folder" } | { type: "table" } | { type: "view" } | { type: "function" } | 
+/**  The keys of a key-value database. */
+{ type: "keys" } | { type: "column"; data: DataKind; key: ColumnKey | null };
 
 /**  One node of a connection's schema tree, as every driver reports it. */
 export type SchemaNode_Deserialize = {

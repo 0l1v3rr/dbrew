@@ -1,5 +1,6 @@
 import {
   FileCodeIcon,
+  KeyRoundIcon,
   NetworkIcon,
   PanelLeftOpenIcon,
   TableIcon,
@@ -37,6 +38,7 @@ import {
   statusDot,
 } from "@/features/connections/types.ts";
 import type { DiagramLayout } from "@/features/diagram/diagram-model.ts";
+import type { KeysLocation } from "@/features/keys/connected-keys.tsx";
 import type { StructureTarget } from "@/features/structure/structure-model.ts";
 import { cn } from "@/lib/utils.ts";
 
@@ -60,12 +62,17 @@ const UsersView = lazy(async () => ({
   default: (await import("@/features/users/users-view.tsx")).UsersView,
 }));
 
+const KeysView = lazy(async () => ({
+  default: (await import("@/features/keys/keys-view.tsx")).KeysView,
+}));
+
 const tabIcons = {
   table: TableIcon,
   query: FileCodeIcon,
   diagram: WorkflowIcon,
   structure: NetworkIcon,
   users: UsersIcon,
+  keys: KeyRoundIcon,
 };
 
 export type MainPanelProps = {
@@ -81,6 +88,7 @@ export type MainPanelProps = {
   onDiagramChange: (tabId: string, layout: DiagramLayout) => void;
   onStructureChange: (tabId: string, location: StructureTarget) => void;
   onUsersChange: (tabId: string, userId: string | null) => void;
+  onKeysChange: (tabId: string, location: Partial<KeysLocation>) => void;
   onOpenTable: (connectionId: string, table: { id: string; label: string }) => void;
   onOpenQuery: (connectionId: string, tableId: string) => void;
   onConnect: (connectionId: string) => void;
@@ -100,6 +108,7 @@ export function MainPanel({
   onDiagramChange,
   onStructureChange,
   onUsersChange,
+  onKeysChange,
   onOpenTable,
   onOpenQuery,
   onConnect,
@@ -263,6 +272,17 @@ export function MainPanel({
                       }}
                       onPendingCountChange={(count) => {
                         setPendingCount(tab.id, count);
+                      }}
+                    />
+                  ) : tab.kind === "keys" ? (
+                    <KeysView
+                      connection={tabConnection}
+                      location={tab}
+                      onNavigate={(location) => {
+                        onKeysChange(tab.id, location);
+                      }}
+                      onConnect={() => {
+                        onConnect(tab.connectionId);
                       }}
                     />
                   ) : (

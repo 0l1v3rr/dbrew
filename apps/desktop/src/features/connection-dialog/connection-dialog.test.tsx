@@ -29,6 +29,7 @@ const warehouse: EngineInfo = {
   ],
   createsDatabases: false,
   managesUsers: false,
+  speaksSql: true,
   comingSoon: false,
 };
 
@@ -85,14 +86,14 @@ describe("ConnectionDialog", () => {
   });
 
   it("shows engines that are coming soon without letting you choose them", async () => {
-    renderDialog({ kind: "new" });
+    renderDialog({ kind: "new" }, undefined, undefined, [{ ...warehouse, comingSoon: true }]);
 
-    const redis = await screen.findByRole("radio", { name: "Redis" });
-    fireEvent.click(redis);
+    const engine = await screen.findByRole("radio", { name: "Warehouse" });
+    fireEvent.click(engine);
 
-    expect(redis).toHaveAttribute("aria-disabled", "true");
-    expect(redis).toHaveTextContent("Coming Soon");
-    expect(redis).not.toBeChecked();
+    expect(engine).toHaveAttribute("aria-disabled", "true");
+    expect(engine).toHaveTextContent("Coming Soon");
+    expect(engine).not.toBeChecked();
     expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
   });
 

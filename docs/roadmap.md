@@ -59,12 +59,32 @@ Rough order, not dates. Each milestone should end with a usable app.
   file and Copy Diagnostics (D-043), the README with a screenshot.
 - The repo is public; v0.7.0 is the first public release.
 
+## Next: Redis
+
+Browse first, read only (D-056). Each step can be reviewed on its own, and `pnpm check` passes
+after each.
+
+1. **Test data.** Done: every `pnpm db:up` creates `dbrew_readonly` again, which Redis forgets when
+   its container restarts, and renews the keys with a TTL.
+2. **Split the trait.** Done: `SqlDriver` out of `Driver`, reached through `Driver::sql()`. No
+   change in behavior.
+3. **Driver.** Done: `redis.rs` with `KeyDriver`, `speaks_sql` in the spec, Redis can be picked and shows
+   its database with the number of keys in the sidebar.
+4. **IPC and sidebar.** Done: `load_keys` and `load_key`, a `keys` kind of saved tab, menus without
+   the SQL items.
+5. **Keys tab.** Done: `features/keys/`. `TreeView` draws only the visible rows of a long list.
+6. **Finish.** The Redis cases of [test-data.md](test-data.md#redis) in the running app.
+
+Then TLS, a toggle in the connection form that most hosted Redis needs. After that, each with its
+own decision: a command tab with read-only access through MCP, and editing
+(values, TTLs, add, rename and delete keys, approval on production).
+
 ## Later
 
 - MySQL: done, with everything PostgreSQL has (D-044).
 - MariaDB: done, on the MySQL driver (D-046).
 - SQLite: done, with everything PostgreSQL has (D-047).
-- Redis, themes.
+- Themes.
 - Apple and Windows code signing (D-042).
 - Opt-in remote crash reporting (D-P10).
 - End-to-end tests on Linux and Windows CI.

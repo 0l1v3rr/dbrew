@@ -108,4 +108,27 @@ describe("TreeView", () => {
 
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: "public" }));
   });
+
+  it("draws only the part of a long list that can be seen", () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
+    const keys = Array.from({ length: 10_000 }, (_, index) => ({
+      id: String(index),
+      label: `key ${String(index)}`,
+    }));
+
+    render(
+      <div data-slot="scroll-area-viewport">
+        <TreeView nodes={keys} label="Keys" />
+      </div>,
+    );
+
+    expect(screen.getAllByRole("treeitem").length).toBeLessThan(100);
+    expect(screen.getByRole("treeitem", { name: "key 0" })).toBeInTheDocument();
+  });
 });

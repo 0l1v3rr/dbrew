@@ -9,7 +9,7 @@ use dbrew_core::{
 };
 
 use super::{Dialect, check_filter, quote};
-use crate::{Driver, DriverError};
+use crate::{DriverError, SqlDriver};
 
 /// A relation a change names, as its engine found it in the catalog. The quoted names are built
 /// from the catalog and never from what the caller sent.
@@ -121,7 +121,7 @@ pub(crate) fn encodings(rows: impl IntoIterator<Item = (String, String)>) -> Vec
 /// Counts the rows of a table or view that meet the filter, which can take as long as reading all
 /// of them. It is a run like any other, so `stop_query` stops it.
 pub(crate) async fn count_rows(
-    engine: &(impl Structures + Driver),
+    engine: &(impl Structures + SqlDriver),
     run_id: &str,
     table: &str,
     filter: &str,

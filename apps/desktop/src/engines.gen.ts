@@ -53,6 +53,7 @@ export const engines: EngineInfo[] = [
     ],
     "createsDatabases": true,
     "managesUsers": true,
+    "speaksSql": true,
     "comingSoon": false
   },
   {
@@ -106,6 +107,7 @@ export const engines: EngineInfo[] = [
     ],
     "createsDatabases": true,
     "managesUsers": true,
+    "speaksSql": true,
     "comingSoon": false
   },
   {
@@ -159,6 +161,7 @@ export const engines: EngineInfo[] = [
     ],
     "createsDatabases": true,
     "managesUsers": true,
+    "speaksSql": true,
     "comingSoon": false
   },
   {
@@ -171,6 +174,7 @@ export const engines: EngineInfo[] = [
     "authMethods": [],
     "createsDatabases": false,
     "managesUsers": false,
+    "speaksSql": true,
     "comingSoon": false
   },
   {
@@ -226,6 +230,7 @@ export const engines: EngineInfo[] = [
     ],
     "createsDatabases": false,
     "managesUsers": false,
-    "comingSoon": true
+    "speaksSql": false,
+    "comingSoon": false
   }
 ];

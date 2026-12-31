@@ -42,6 +42,7 @@ export type ConnectionItemProps = {
   onViewDiagram: () => void;
   onViewStructure: (node?: SchemaNode) => void;
   onViewUsers: () => void;
+  onViewKeys: () => void;
   onCreateDatabase: () => void;
   onEdit: () => void;
   onDuplicate: () => void;
@@ -75,6 +76,7 @@ export function ConnectionItem({
   onViewDiagram,
   onViewStructure,
   onViewUsers,
+  onViewKeys,
   onCreateDatabase,
   onEdit,
   onDuplicate,
@@ -100,11 +102,16 @@ export function ConnectionItem({
     host: connection.host,
     groupId,
     otherProjects: projects.filter((project) => project.id !== groupId),
-    onNewQuery,
-    onViewDiagram,
-    onViewStructure: () => {
-      onViewStructure();
-    },
+    sql: engine?.speaksSql
+      ? {
+          onNewQuery,
+          onViewDiagram,
+          onViewStructure: () => {
+            onViewStructure();
+          },
+        }
+      : undefined,
+    onViewKeys: engine?.speaksSql ? undefined : onViewKeys,
     onViewUsers: engine?.managesUsers ? onViewUsers : undefined,
     onCreateDatabase: engine?.createsDatabases ? onCreateDatabase : undefined,
     onConnect,
@@ -121,6 +128,8 @@ export function ConnectionItem({
       onOpenNode(node);
     } else if (node.kind === "function") {
       onViewStructure(node);
+    } else if (node.kind === "keys") {
+      onViewKeys();
     }
   }
 
@@ -188,7 +197,7 @@ export function ConnectionItem({
           contextMenu={(node) => (
             <SchemaNodeMenu
               node={node}
-              onOpen={onOpenNode}
+              onOpen={openNode}
               onNewQuery={onNewQuery}
               onViewStructure={onViewStructure}
               onRefresh={onRefresh}

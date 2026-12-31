@@ -3,7 +3,6 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
-use std::sync::Arc;
 
 use dbrew_core::{
     ColumnInput, ColumnKey, ConnectionConfig, ConnectionSecrets, DataKind, Endpoint, Engine,
@@ -11,12 +10,12 @@ use dbrew_core::{
     ReferentialAction, RelationKind, RelationSummary, RowChange, SchemaNode, SchemaNodeKind,
     SchemaStructure, StructureChange, TablePage, TableQuery, TableSort,
 };
-use dbrew_drivers::{Driver, DriverError, connect, test};
+use dbrew_drivers::{DriverError, connect, test};
 use tempfile::TempDir;
 
 mod common;
 
-use common::{cells, child, labels, names, rows, texts};
+use common::{SqlConnection, cells, child, labels, names, rows, texts};
 
 const SEED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docker/data/shop.sqlite");
 
@@ -31,24 +30,25 @@ fn config(path: &Path) -> ConnectionConfig {
     }
 }
 
-async fn open(path: &Path) -> Arc<dyn Driver> {
-    connect(
+async fn open(path: &Path) -> SqlConnection {
+    let driver = connect(
         Engine::Sqlite,
         &config(path),
         &ConnectionSecrets::default(),
         None,
     )
     .await
-    .unwrap()
+    .unwrap();
+    SqlConnection(driver)
 }
 
 /// The seeded file, which the test only reads.
-async fn shop() -> Arc<dyn Driver> {
+async fn shop() -> SqlConnection {
     open(Path::new(SEED)).await
 }
 
 /// A copy of the seeded file for a test that writes, removed with the folder.
-async fn copy() -> (TempDir, Arc<dyn Driver>) {
+async fn copy() -> (TempDir, SqlConnection) {
     let folder = TempDir::new().unwrap();
     let path = folder.path().join("shop.sqlite");
     std::fs::copy(SEED, &path).unwrap();
@@ -855,7 +855,7 @@ async fn refuses_sql_that_leaves_a_transaction_open() {
 async fn stops_a_running_query() {
     let driver = shop().await;
     let running = tokio::spawn({
-        let driver = Arc::clone(&driver);
+        let driver = driver.clone();
         async move {
             driver
                 .run_query(
@@ -1311,7 +1311,7 @@ fn strings(values: &[&str]) -> Vec<String> {
 }
 
 /// Writes the SQL of a change, runs it and gives it back.
-async fn change(driver: &Arc<dyn Driver>, change: StructureChange) -> String {
+async fn change(driver: &SqlConnection, change: StructureChange) -> String {
     let sql = driver.structure_sql(&change).await.unwrap();
     driver
         .run_query("change", &sql)

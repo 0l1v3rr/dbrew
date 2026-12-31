@@ -77,6 +77,11 @@ is drawn on a canvas, so check `get_diagram` in the running app, also with the w
   catalog. The password is never in the SQL that is shown. Where a permission comes from is unit
   tested in `sql/access.rs`; the pending ticks and the user form through `access-model.ts` and
   `user-form-model.ts`, and the view with mocked commands.
+- Redis (`tests/redis.rs`): every seeded type, paging through keys and large collections without a
+  gap, names that are no text, field and key TTLs, the read-only user, connecting again after the
+  connection was lost. Tests that write use the databases 2 and 3.
+- The Keys tab: grouping, paging and the time left through `key-model.ts`, the view with mocked
+  commands (filter, Load More, a page without a match, a key that expires).
 - MCP permission checks: a forbidden action must be refused, by the access check (`tools.rs`
   tests) and by the database (`run_read_only` in `tests/postgres.rs`, `tests/mysql.rs` and
   `tests/sqlite.rs`: every kind of write, and a write after `COMMIT`). SQLite tests that write

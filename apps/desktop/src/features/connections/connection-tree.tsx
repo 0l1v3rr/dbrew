@@ -37,6 +37,7 @@ export type ConnectionTreeProps = {
   onViewDiagram: (connection: Connection) => void;
   onViewStructure: (connection: Connection, node?: SchemaNode) => void;
   onViewUsers: (connection: Connection) => void;
+  onViewKeys: (connection: Connection) => void;
   onCreateDatabase: (connection: Connection) => void;
   onOpenProjectSettings: (projectId: string) => void;
   onNewConnection: (request: NewConnectionRequest) => void;
@@ -53,6 +54,7 @@ export function ConnectionTree({
   onViewDiagram,
   onViewStructure,
   onViewUsers,
+  onViewKeys,
   onCreateDatabase,
   onOpenProjectSettings,
   onNewConnection,
@@ -145,6 +147,9 @@ export function ConnectionTree({
             }}
             onViewUsers={() => {
               onViewUsers(connection);
+            }}
+            onViewKeys={() => {
+              onViewKeys(connection);
             }}
             onCreateDatabase={() => {
               onCreateDatabase(connection);

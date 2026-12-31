@@ -1,4 +1,4 @@
-//! Runs against the bastion and the seeded PostgreSQL and MySQL from `pnpm db:up`: `pnpm test:db`.
+//! Runs against the bastion and the seeded PostgreSQL, MySQL and Redis from `pnpm db:up`: `pnpm test:db`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -138,6 +138,37 @@ async fn reaches_mysql_through_a_tunnel() {
             .is_ok_and(|test| test.server.starts_with("MySQL")),
         "{result:?}"
     );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn reads_the_keys_of_redis_through_a_tunnel() {
+    let mut config = through_bastion(SshAuth::Password, 6379);
+    if let Endpoint::Server(server) = &mut config.endpoint {
+        server.host = "redis".to_owned();
+    }
+    config.values = BTreeMap::from([(
+        "user".to_owned(),
+        FieldValue::Text("dbrew_readonly".to_owned()),
+    )]);
+    let known_host = host_key().await;
+
+    let driver = connect(
+        Engine::Redis,
+        &config,
+        &secrets(&[(SSH_PASSWORD, "dbrew")]),
+        Some(&known_host),
+    )
+    .await
+    .unwrap();
+    let value = driver
+        .keys()
+        .unwrap()
+        .key_value("shop:string:counter", None)
+        .await;
+    driver.close().await;
+
+    assert!(value.is_ok(), "{value:?}");
 }
 
 #[tokio::test]

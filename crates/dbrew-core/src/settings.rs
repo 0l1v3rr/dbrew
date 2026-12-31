@@ -4,6 +4,8 @@ use std::str::FromStr;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
+use crate::KeyKind;
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "lowercase")]
 pub enum Theme {
@@ -156,6 +158,16 @@ pub enum SavedTab {
         /// The id of the user it is opened on; none shows the list.
         user_id: Option<String>,
     },
+    Keys {
+        id: String,
+        title: String,
+        connection_id: String,
+        /// What the user typed to find keys.
+        filter: String,
+        key_kind: Option<KeyKind>,
+        /// The name of the key that is open.
+        key: Option<String>,
+    },
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -225,6 +237,27 @@ mod tests {
                 table_id: None,
                 section: SchemaSection::Relations,
                 item_id: None,
+            }
+        );
+    }
+
+    #[test]
+    fn reads_a_keys_tab_with_its_filter() {
+        let tab: SavedTab = serde_json::from_str(
+            r#"{"kind":"keys","id":"c1:keys","title":"Cache Keys","connectionId":"c1",
+                "filter":"cart","keyKind":"sortedSet","key":"shop:cart:1"}"#,
+        )
+        .unwrap();
+
+        assert_eq!(
+            tab,
+            SavedTab::Keys {
+                id: "c1:keys".to_owned(),
+                title: "Cache Keys".to_owned(),
+                connection_id: "c1".to_owned(),
+                filter: "cart".to_owned(),
+                key_kind: Some(KeyKind::SortedSet),
+                key: Some("shop:cart:1".to_owned()),
             }
         );
     }

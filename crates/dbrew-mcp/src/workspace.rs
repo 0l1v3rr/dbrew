@@ -605,7 +605,7 @@ mod tests {
                     ..shop()
                 },
             ),
-            ("redis", shop()),
+            ("oracle", shop()),
         ];
         for (engine, fields) in cases {
             let result = setup.mcp.create_connection(None, engine, fields).await;
