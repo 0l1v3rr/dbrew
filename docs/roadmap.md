@@ -75,8 +75,7 @@ after each.
 5. **Keys tab.** Done: `features/keys/`. `TreeView` draws only the visible rows of a long list.
 6. **Finish.** The Redis cases of [test-data.md](test-data.md#redis) in the running app.
 
-Then TLS, a toggle in the connection form that most hosted Redis needs. After that, each with its
-own decision: a command tab with read-only access through MCP, and editing
+TLS is done too (D-057). Next, each with its own decision: a command tab with read-only access through MCP, and editing
 (values, TTLs, add, rename and delete keys, approval on production).
 
 ## Later

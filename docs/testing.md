@@ -79,7 +79,9 @@ is drawn on a canvas, so check `get_diagram` in the running app, also with the w
   `user-form-model.ts`, and the view with mocked commands.
 - Redis (`tests/redis.rs`): every seeded type, paging through keys and large collections without a
   gap, names that are no text, field and key TTLs, the read-only user, connecting again after the
-  connection was lost. Tests that write use the databases 2 and 3.
+  connection was lost. Tests that write use the databases 2 and 3. TLS (`tests/redis_tls.rs`): a
+  trusted certificate, one that is not, one for another host, one that is not verified, through the
+  bastion, and TLS set wrong. That the host name always reaches the server is tested in `redis/tls.rs`. A test that needs the test CA runs itself again with `SSL_CERT_FILE`.
 - The Keys tab: grouping, paging and the time left through `key-model.ts`, the view with mocked
   commands (filter, Load More, a page without a match, a key that expires).
 - MCP permission checks: a forbidden action must be refused, by the access check (`tools.rs`

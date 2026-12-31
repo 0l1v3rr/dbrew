@@ -22,17 +22,17 @@ Linux and Windows need extra system packages, see the
 
 ## Daily Commands
 
-| Command        | What it does                                                                                      |
-| -------------- | ------------------------------------------------------------------------------------------------- |
-| `pnpm dev`     | Opens the desktop app. React reloads instantly on save; Rust changes rebuild and restart the app. |
-| `pnpm dev:web` | UI only at http://localhost:1420, no Rust. IPC calls return nothing.                              |
-| `pnpm check`   | Format, lint, typecheck, tests. Run it before every push: there is no CI (D-018).                 |
-| `pnpm format`  | Fix formatting (Prettier and rustfmt).                                                            |
-| `pnpm test`    | Vitest and `cargo test --workspace`.                                                              |
-| `pnpm test:db` | Driver and MCP tests against the test databases. Run `pnpm db:up` first.                          |
-| `pnpm build`   | Release build and installers in `target/release/bundle/`.                                         |
-| `pnpm db:up`   | Start the seeded test databases and the SSH bastion (Docker), write the SQLite file and SSH keys. |
-| `pnpm db:down` | Stop them and delete their data.                                                                  |
+| Command        | What it does                                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`     | Opens the desktop app. React reloads instantly on save; Rust changes rebuild and restart the app.                   |
+| `pnpm dev:web` | UI only at http://localhost:1420, no Rust. IPC calls return nothing.                                                |
+| `pnpm check`   | Format, lint, typecheck, tests. Run it before every push: there is no CI (D-018).                                   |
+| `pnpm format`  | Fix formatting (Prettier and rustfmt).                                                                              |
+| `pnpm test`    | Vitest and `cargo test --workspace`.                                                                                |
+| `pnpm test:db` | Driver and MCP tests against the test databases. Run `pnpm db:up` first.                                            |
+| `pnpm build`   | Release build and installers in `target/release/bundle/`.                                                           |
+| `pnpm db:up`   | Start the seeded test databases and the SSH bastion (Docker), write the SQLite file, SSH keys and TLS certificates. |
+| `pnpm db:down` | Stop them and delete their data.                                                                                    |
 
 ## Testing Locally
 
@@ -106,6 +106,11 @@ is its own container, so nothing listens on its port 5432. It accepts the passwo
 `dbrew` and the keys `db:up` writes to `docker/data/ssh/`: `id_ed25519` (no passphrase) and
 `id_ed25519_passphrase` (passphrase `dbrew`). Rebuilding the bastion image gives it a new host
 key, which is how to see the "key changed" warning.
+
+Redis also listens with TLS on port `63791` (`6380` from the bastion). `db:up` makes its
+certificate for `localhost` and `redis` and the authority that signed it in `docker/data/tls/`, which
+needs `openssl`. To use it in the app, add `ca.crt` to the trusted certificates of your system;
+or turn Verify Certificate off; with neither, DBrew refuses the connection.
 
 Seeds live in `docker/seed/`. The SQLite file needs only Node (`node docker/seed/sqlite.mjs`).
 `pnpm db:down` deletes everything; the next `db:up` seeds again. To reseed after changing a seed,

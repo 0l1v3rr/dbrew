@@ -168,16 +168,28 @@ const SQLITE: EngineSpec = EngineSpec {
 const REDIS: EngineSpec = EngineSpec {
     label: "Redis",
     endpoint: EndpointSpec::Server { default_port: 6379 },
-    fields: &[Field::new(
-        "database",
-        "Database",
-        FieldKind::Number {
-            default: Some(0),
-            min: Some(0),
-            max: None,
-        },
-    )
-    .hint("The database index, 0 to 15 on a default server.")],
+    fields: &[
+        Field::new(
+            "database",
+            "Database",
+            FieldKind::Number {
+                default: Some(0),
+                min: Some(0),
+                max: None,
+            },
+        )
+        .hint("The database index, 0 to 15 on a default server."),
+        Field::new("tls", "TLS", FieldKind::Toggle { default: false })
+            .hint("Encrypts the connection. Most hosted Redis services need it."),
+        Field::new(
+            "verifyCertificate",
+            "Verify Certificate",
+            FieldKind::Toggle { default: true },
+        )
+        .hint(
+            "With TLS: turn it off for a server you trust whose certificate is expired or self-signed.",
+        ),
+    ],
     auth_methods: &[AuthMethod {
         id: "password",
         label: "Password",
@@ -359,6 +371,20 @@ mod tests {
                     "required": false,
                     "placeholder": null,
                     "hint": "The database index, 0 to 15 on a default server."
+                }, {
+                    "key": "tls",
+                    "label": "TLS",
+                    "kind": { "type": "toggle", "default": false },
+                    "required": false,
+                    "placeholder": null,
+                    "hint": "Encrypts the connection. Most hosted Redis services need it."
+                }, {
+                    "key": "verifyCertificate",
+                    "label": "Verify Certificate",
+                    "kind": { "type": "toggle", "default": true },
+                    "required": false,
+                    "placeholder": null,
+                    "hint": "With TLS: turn it off for a server you trust whose certificate is expired or self-signed."
                 }],
                 "authMethods": [{
                     "id": "password",

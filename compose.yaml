@@ -65,8 +65,13 @@ services:
     image: redis:8
     ports:
       - "63790:6379"
+      - "63791:6380"
     volumes:
       - ./docker/seed/redis.sh:/seed.sh:ro
+      - ./docker/data/tls:/tls:ro
+    command: >
+      redis-server --tls-port 6380 --tls-auth-clients no --tls-ca-cert-file /tls/ca.crt
+      --tls-cert-file /tls/server.crt --tls-key-file /tls/server.key
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s

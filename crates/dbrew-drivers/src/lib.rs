@@ -198,7 +198,7 @@ pub async fn connect(
     let connecting = async {
         let Endpoint::Server(server @ ServerEndpoint { ssh: Some(ssh), .. }) = &config.endpoint
         else {
-            return direct(engine, config, secrets).await;
+            return direct(engine, config, secrets, None).await;
         };
         let tunnel = Tunnel::open(ssh, secrets, &server.host, server.port, known_host).await?;
         let local = ConnectionConfig {
@@ -209,7 +209,7 @@ pub async fn connect(
             }),
             ..config.clone()
         };
-        match direct(engine, &local, secrets).await {
+        match direct(engine, &local, secrets, Some(&server.host)).await {
             Ok(driver) => Ok(Arc::new(Tunneled { driver, tunnel }) as Arc<dyn Driver>),
             Err(error) => {
                 tunnel.close().await;
@@ -228,11 +228,13 @@ pub async fn connect(
         .map_err(|_| DriverError::Timeout)?
 }
 
-/// The one place that maps engines to drivers.
+/// The one place that maps engines to drivers. `tunneled` is the real host when the config points
+/// to a tunnel: a TLS certificate is for that name.
 async fn direct(
     engine: Engine,
     config: &ConnectionConfig,
     secrets: &ConnectionSecrets,
+    tunneled: Option<&str>,
 ) -> Result<Arc<dyn Driver>, DriverError> {
     match engine {
         Engine::Postgres => Ok(Arc::new(postgres::connect(config, secrets).await?)),
@@ -243,7 +245,7 @@ async fn direct(
             mysql::connect(config, secrets, mysql::Flavor::Mariadb).await?,
         )),
         Engine::Sqlite => Ok(Arc::new(sqlite::connect(config).await?)),
-        Engine::Redis => Ok(Arc::new(redis::connect(config, secrets).await?)),
+        Engine::Redis => Ok(Arc::new(redis::connect(config, secrets, tunneled).await?)),
     }
 }
 

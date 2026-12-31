@@ -138,6 +138,8 @@ describe("ConnectionDialog", () => {
     renderDialog({ kind: "new", engine: "redis" });
 
     expect(screen.getByLabelText("Database")).toHaveValue("0");
+    expect(screen.getByRole("switch", { name: "TLS" })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "Verify Certificate" })).toBeChecked();
     expect(screen.getByText("Only for ACL users (Redis 6 and later).")).toBeInTheDocument();
   });
 

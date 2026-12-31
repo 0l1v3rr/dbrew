@@ -717,9 +717,29 @@ cursor)` reads one: its type, TTL, size and one page of its content.
 - **Read only by construction.** The driver sends a fixed list of read commands, with names and
   patterns as arguments. It works for a user with only `+@read +@connection`: the version comes
   from `HELLO`, because `INFO` and `CONFIG` are refused there.
-- **Library.** `redis` 1.8 (2.0 is a release candidate) with its `ConnectionManager`, which
-  reconnects after a dropped connection.
-- **TLS comes right after browsing.** Left out: Cluster and Sentinel, consumer groups; see Redis extras in [ideas.md](ideas.md).
+- **Library.** `redis` 1.8 (2.0 is a release candidate). Reconnecting is ours (D-057).
+- TLS is D-057. Left out: Cluster and Sentinel, consumer groups; see Redis extras in [ideas.md](ideas.md).
+
+**D-057: TLS for Redis, verified unless the user says otherwise (extends D-030, D-033 and D-056).**
+Approved by Oliver on 2026-12-31.
+
+- **A TLS toggle in the spec,** off by default. Redis has a port for TLS or one without, and no way
+  to ask which, so there is no "prefer" as in PostgreSQL. When the setting looks wrong, the error
+  says to turn it on or off.
+- **Verify Certificate, on by default,** checks the certificate against the trusted certificates of
+  the system (`rustls-native-certs`) and the host name. A connection saved without the field is
+  verified. The switch exists because the first real server had an expired certificate: without
+  it such a server cannot be reached at all. A CA file or a client certificate can become fields
+  when someone needs them.
+- **The host name always goes to the server (SNI),** also without verification: a proxy such as
+  Traefik finds the right Redis by it. The `redis` crate leaves it out then, so `redis/tls.rs` does
+  the handshake with `tokio-rustls` and gives the crate the open stream.
+- **Through an SSH tunnel** the driver connects to a local port, but names and checks the real host.
+- **Reconnecting is ours,** because the crate's `ConnectionManager` opens its own streams. Before it
+  is used, the connection answers a `PING` within 3 seconds or is opened again. That costs one round
+  trip, and the first click after a dropped connection works instead of failing.
+- **Errors say what to change:** the server is out of reach, it has no TLS, something other than
+  Redis answered (a proxy that wants TLS), or what is wrong with the certificate.
 
 ## Proposed
 

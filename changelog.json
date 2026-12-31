@@ -2,7 +2,7 @@
   "unreleased": [
     {
       "type": "added",
-      "text": "Redis: connect to a Redis database by its index, with a password or an ACL user, also through an SSH tunnel. Read only for now."
+      "text": "Redis: connect to a Redis database by its index, with a password or an ACL user, with TLS and through an SSH tunnel. Read only for now."
     },
     {
       "type": "added",

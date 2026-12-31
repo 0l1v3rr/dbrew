@@ -54,7 +54,7 @@ crates/dbrew-drivers/        Database drivers behind one `Driver` trait, open se
 crates/dbrew-mcp/            MCP server inside the app: tools, HTTP server, approvals (D-041)
 assets/brand/                Brand pack (SVGs, PNGs, Liquid Glass .icon)
 docker/seed/                 Seed data for the test databases, one folder per engine, and the SSH bastion
-docker/data/                 Generated SQLite test database and SSH test keys (git-ignored)
+docker/data/                 Generated SQLite test database, SSH test keys and TLS certificates (git-ignored)
 docs/                        Knowledge base
 .github/workflows/           release.yml: builds installers when a vX.Y.Z tag is pushed
 .agents/skills/              Agent skills: `release` plus vendored third-party ones (do not edit)

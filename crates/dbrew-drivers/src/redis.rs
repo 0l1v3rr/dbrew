@@ -7,20 +7,27 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use dbrew_core::{
     ConnectionConfig, ConnectionSecrets, Endpoint, FieldValue, KeyEntry, KeyKind, KeyPage,
-    KeyQuery, KeyValue, SchemaNode, SchemaNodeKind, ServerEndpoint,
+    KeyQuery, KeyValue, SchemaNode, SchemaNodeKind,
 };
-use redis::aio::{ConnectionManager, ConnectionManagerConfig};
-use redis::{
-    AsyncConnectionConfig, Client, IntoConnectionInfo, RedisConnectionInfo, RedisError, cmd,
-};
+use redis::aio::MultiplexedConnection;
+use redis::{AsyncConnectionConfig, ErrorKind, RedisConnectionInfo, RedisError, cmd};
+use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::net::TcpStream;
+use tokio::sync::Mutex;
 
 use self::text::{escape, unescape};
+use self::tls::Tls;
 use crate::{CONNECT_TIMEOUT, Driver, DriverError, KeyDriver, SqlDriver};
 
 mod text;
+mod tls;
 mod value;
 
+/// Under `CONNECT_TIMEOUT`, so that the error can say that the server is out of reach.
+const REACH_TIMEOUT: Duration = Duration::from_secs(8);
 const RESPONSE_TIMEOUT: Duration = Duration::from_secs(30);
+/// How long an idle connection may take to show that it is still there.
+const PING_TIMEOUT: Duration = Duration::from_secs(3);
 const KEYS_PER_PAGE: usize = 1000;
 /// How long a page looks for keys before it gives back what it has.
 const SCAN_TIME: Duration = Duration::from_secs(2);
@@ -42,29 +49,42 @@ impl From<RedisError> for DriverError {
     }
 }
 
-fn connect_error(error: RedisError, server: &ServerEndpoint) -> DriverError {
-    if error.is_timeout() {
-        DriverError::Timeout
-    } else if error.is_io_error() {
-        DriverError::Unreachable {
-            address: format!("{}:{}", server.host, server.port),
-            reason: error.to_string(),
+/// An error before the first answer of Redis, which is where a wrong port or TLS setting shows.
+fn connect_error(error: RedisError, tls: bool) -> DriverError {
+    let not_redis = error.kind() == ErrorKind::Parse;
+    let problem = match (not_redis, tls) {
+        (true, false) => {
+            "something other than Redis answered: check the port, and turn TLS on if there is a proxy \
+             in front of Redis"
         }
-    } else {
-        error.into()
-    }
+        (true, true) => "something other than Redis answered: check the host and port",
+        (false, false) if error.is_connection_dropped() => {
+            "the server closed the connection: turn TLS on if the server needs it"
+        }
+        _ => return error.into(),
+    };
+    DriverError::Database(problem.to_owned())
 }
 
 pub(crate) struct Redis {
-    manager: ConnectionManager,
-    database: i32,
+    server: Server,
+    connection: Mutex<MultiplexedConnection>,
+}
+
+/// How to reach the server and log in.
+struct Server {
+    host: String,
+    port: u16,
+    tls: Option<Tls>,
+    settings: RedisConnectionInfo,
 }
 
 pub(crate) async fn connect(
     config: &ConnectionConfig,
     secrets: &ConnectionSecrets,
+    tunneled: Option<&str>,
 ) -> Result<Redis, DriverError> {
-    let Endpoint::Server(server) = &config.endpoint else {
+    let Endpoint::Server(endpoint) = &config.endpoint else {
         return Err(DriverError::InvalidSettings(
             "Redis needs a host and a port",
         ));
@@ -80,37 +100,92 @@ pub(crate) async fn connect(
     if let Some(password) = secrets.get("password") {
         settings = settings.set_password(password);
     }
-    let info = (server.host.as_str(), server.port)
-        .into_connection_info()?
-        .set_redis_settings(settings);
-    let client = Client::open(info)?;
-
-    // The manager keeps retrying a refused connection, which hides the reason. One plain
-    // connection first fails at once with the real error. A server that wants a password says so
-    // only when it gets a command.
-    let options = AsyncConnectionConfig::new()
-        .set_connection_timeout(Some(CONNECT_TIMEOUT))
-        .set_response_timeout(Some(CONNECT_TIMEOUT));
-    let mut probe = client
-        .get_multiplexed_async_connection_with_config(&options)
-        .await
-        .map_err(|error| connect_error(error, server))?;
-    let _: u64 = cmd("DBSIZE").query_async(&mut probe).await?;
-
-    let options = ConnectionManagerConfig::new()
-        .set_connection_timeout(Some(CONNECT_TIMEOUT))
-        .set_response_timeout(Some(RESPONSE_TIMEOUT));
+    let is = |key: &str, value| config.values.get(key) == Some(&FieldValue::Bool(value));
+    let tls = if is("tls", true) {
+        let host = tunneled.unwrap_or(&endpoint.host);
+        Some(Tls::new(host, !is("verifyCertificate", false)).await?)
+    } else {
+        None
+    };
+    let server = Server {
+        host: endpoint.host.clone(),
+        port: endpoint.port,
+        tls,
+        settings,
+    };
     Ok(Redis {
-        manager: ConnectionManager::new_with_config(client, options).await?,
-        database,
+        connection: Mutex::new(server.open().await?),
+        server,
     })
+}
+
+impl Server {
+    async fn open(&self) -> Result<MultiplexedConnection, DriverError> {
+        let unreachable = |reason| DriverError::Unreachable {
+            address: format!("{}:{}", self.host, self.port),
+            reason,
+        };
+        let connecting = TcpStream::connect((self.host.as_str(), self.port));
+        let stream = tokio::time::timeout(REACH_TIMEOUT, connecting)
+            .await
+            .map_err(|_| unreachable(format!("no answer in {} seconds", REACH_TIMEOUT.as_secs())))?
+            .map_err(|error| unreachable(error.to_string()))?;
+        stream
+            .set_nodelay(true)
+            .map_err(|error| unreachable(error.to_string()))?;
+        match &self.tls {
+            Some(tls) => self.log_in(tls.connect(stream).await?).await,
+            None => self.log_in(stream).await,
+        }
+    }
+
+    async fn log_in(
+        &self,
+        stream: impl AsyncRead + AsyncWrite + Unpin + Send + 'static,
+    ) -> Result<MultiplexedConnection, DriverError> {
+        let options = AsyncConnectionConfig::new().set_response_timeout(Some(RESPONSE_TIMEOUT));
+        let problem = |error| connect_error(error, self.tls.is_some());
+        let (mut connection, traffic) =
+            MultiplexedConnection::new_with_config(&self.settings, stream, options)
+                .await
+                .map_err(problem)?;
+        // Ends when the last clone of the connection is dropped.
+        tokio::spawn(traffic);
+        // A server that wants a password says so only when it gets a command.
+        let _: u64 = cmd("DBSIZE")
+            .query_async(&mut connection)
+            .await
+            .map_err(problem)?;
+        Ok(connection)
+    }
+}
+
+impl Redis {
+    /// The open connection, or a new one when the server or the network has dropped it.
+    async fn connection(&self) -> Result<MultiplexedConnection, DriverError> {
+        let mut connection = self.connection.lock().await;
+        let ping = cmd("PING");
+        let answer = ping.exec_async(&mut *connection);
+        let alive = match tokio::time::timeout(PING_TIMEOUT, answer).await {
+            Ok(Err(error)) => error.code().is_some(),
+            Ok(Ok(())) => true,
+            Err(_) => false,
+        };
+        if !alive {
+            *connection = tokio::time::timeout(CONNECT_TIMEOUT, self.server.open())
+                .await
+                .map_err(|_| DriverError::Timeout)??;
+        }
+        Ok(connection.clone())
+    }
 }
 
 #[async_trait]
 impl Driver for Redis {
     async fn server_version(&self) -> Result<String, DriverError> {
-        let facts: Vec<(String, redis::Value)> =
-            cmd("HELLO").query_async(&mut self.manager.clone()).await?;
+        let facts: Vec<(String, redis::Value)> = cmd("HELLO")
+            .query_async(&mut self.connection().await?)
+            .await?;
         let fact = |name: &str| {
             facts
                 .iter()
@@ -126,10 +201,13 @@ impl Driver for Redis {
     }
 
     async fn schema(&self) -> Result<Vec<SchemaNode>, DriverError> {
-        let keys: u64 = cmd("DBSIZE").query_async(&mut self.manager.clone()).await?;
+        let keys: u64 = cmd("DBSIZE")
+            .query_async(&mut self.connection().await?)
+            .await?;
+        let database = self.server.settings.db();
         Ok(vec![SchemaNode {
-            id: self.database.to_string(),
-            label: format!("Database {}", self.database),
+            id: database.to_string(),
+            label: format!("Database {database}"),
             kind: SchemaNodeKind::Keys,
             detail: Some(if keys == 1 {
                 "1 key".to_owned()
@@ -155,7 +233,7 @@ impl Driver for Redis {
 #[async_trait]
 impl KeyDriver for Redis {
     async fn key_page(&self, query: &KeyQuery) -> Result<KeyPage, DriverError> {
-        let mut connection = self.manager.clone();
+        let mut connection = self.connection().await?;
         let started = Instant::now();
         let mut cursor = cursor_number(query.cursor.as_deref())?;
         let mut seen = HashSet::new();
@@ -183,7 +261,7 @@ impl KeyDriver for Redis {
     }
 
     async fn key_value(&self, key: &str, cursor: Option<&str>) -> Result<KeyValue, DriverError> {
-        let mut connection = self.manager.clone();
+        let mut connection = self.connection().await?;
         let name = unescape(key)?;
         let (type_name, ttl): (String, i64) = redis::pipe()
             .cmd("TYPE")
@@ -214,7 +292,7 @@ impl KeyDriver for Redis {
 
 /// The keys with their types. A key that has expired since the scan is left out.
 async fn entries(
-    connection: &mut ConnectionManager,
+    connection: &mut MultiplexedConnection,
     names: &[Vec<u8>],
     wanted: Option<KeyKind>,
 ) -> Result<Vec<KeyEntry>, DriverError> {
@@ -292,6 +370,11 @@ fn next_scan(cursor: u64) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::{BTreeMap, BTreeSet};
+
+    use dbrew_core::ServerEndpoint;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
     use super::*;
 
     #[test]
@@ -322,6 +405,40 @@ mod tests {
         for (filter, expected) in cases {
             assert_eq!(pattern(filter), expected, "{filter}");
         }
+    }
+
+    #[tokio::test]
+    async fn says_that_a_web_server_is_not_redis() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let _ = stream.read(&mut [0; 1024]).await;
+            let _ = stream.write_all(b"HTTP/1.1 400 Bad Request\r\n\r\n").await;
+            let _ = stream.read(&mut [0; 1024]).await;
+        });
+        let config = ConnectionConfig {
+            endpoint: Endpoint::Server(ServerEndpoint {
+                host: "127.0.0.1".to_owned(),
+                port,
+                ssh: None,
+            }),
+            auth_method: None,
+            values: BTreeMap::new(),
+            saved_secrets: BTreeSet::new(),
+        };
+
+        let error = connect(&config, &ConnectionSecrets::default(), None)
+            .await
+            .err()
+            .unwrap();
+
+        assert!(
+            error
+                .to_string()
+                .starts_with("something other than Redis answered"),
+            "{error}"
+        );
     }
 
     #[test]

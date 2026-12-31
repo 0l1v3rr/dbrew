@@ -197,6 +197,28 @@ export const engines: EngineInfo[] = [
         "required": false,
         "placeholder": null,
         "hint": "The database index, 0 to 15 on a default server."
+      },
+      {
+        "key": "tls",
+        "label": "TLS",
+        "kind": {
+          "type": "toggle",
+          "default": false
+        },
+        "required": false,
+        "placeholder": null,
+        "hint": "Encrypts the connection. Most hosted Redis services need it."
+      },
+      {
+        "key": "verifyCertificate",
+        "label": "Verify Certificate",
+        "kind": {
+          "type": "toggle",
+          "default": true
+        },
+        "required": false,
+        "placeholder": null,
+        "hint": "With TLS: turn it off for a server you trust whose certificate is expired or self-signed."
       }
     ],
     "authMethods": [

@@ -67,6 +67,9 @@ use AI coding tools such as Claude Code.
 
 - For Redis (D-056), which has keys instead of tables: a click on the database under a connection,
   or Keys in the connection's menu, opens its Keys tab. Read only for now.
+- TLS is a switch in the connection settings, off by default (D-057). The certificate is checked
+  against the trusted certificates of the system, also through an SSH tunnel, unless Verify
+  Certificate is off.
 - The keys are grouped by the parts of their names (`shop:cart:1`), about 1,000 at a time with
   Load More. The filter finds a part of a name, or a pattern with `*`, `?` and `[...]`; Enter
   applies it. A select shows the keys of one type only.

@@ -581,7 +581,6 @@ async fn connects_again_after_the_connection_was_lost() {
             .unwrap();
     }
 
-    let _ = driver.schema().await;
     let again = driver.schema().await;
 
     assert!(again.is_ok(), "{again:?}");

@@ -231,6 +231,15 @@ Takeaways for the form model:
 
 Checked against Redis 8.12 in the test container and the docs of the `redis` crate.
 
+- **TLS:** the crate's `insecure` mode turns SNI off, so a proxy that routes by name (Traefik
+  `HostSNI`) cannot find the server. `MultiplexedConnection::new_with_config` takes any open stream.
+  `SSL_CERT_FILE` replaces the trusted certificates of the system and is read by
+  `rustls-native-certs`. A plain port does not answer a TLS handshake at all; a TLS port closes a
+  plain connection, and Traefik answers it with HTTP.
+- **Certificate errors:** webpki checks the dates before the issuer, so an expired certificate is
+  reported as expired even when its authority is unknown too.
+- **`ConnectionManager`** cannot use a stream of ours, and fails the first command after a dropped
+  connection.
 - **Timeouts:** async connections give up on an answer after 500 ms by default, too short for a
   slow network. Set `set_response_timeout` and `set_connection_timeout`.
 - **Read-only users:** `+@read +@connection` allows `DBSIZE`, `SCAN`, `TYPE`, `MEMORY USAGE` and

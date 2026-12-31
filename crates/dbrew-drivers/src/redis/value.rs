@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use dbrew_core::{DataKind, KeyContent, KeyKind, QueryColumn};
-use redis::aio::ConnectionManager;
+use redis::aio::MultiplexedConnection;
 use redis::{FromRedisValue, cmd};
 
 use super::text::{cut_text, value_text};
@@ -24,7 +24,7 @@ struct Rows {
 }
 
 pub(super) async fn content(
-    connection: &mut ConnectionManager,
+    connection: &mut MultiplexedConnection,
     key: &[u8],
     kind: KeyKind,
     cursor: Option<&str>,
@@ -47,7 +47,10 @@ pub(super) async fn content(
     })
 }
 
-async fn string(connection: &mut ConnectionManager, key: &[u8]) -> Result<KeyContent, DriverError> {
+async fn string(
+    connection: &mut MultiplexedConnection,
+    key: &[u8],
+) -> Result<KeyContent, DriverError> {
     let (length, bytes): (usize, Vec<u8>) = redis::pipe()
         .cmd("STRLEN")
         .arg(key)
@@ -60,7 +63,10 @@ async fn string(connection: &mut ConnectionManager, key: &[u8]) -> Result<KeyCon
     Ok(text(bytes, length))
 }
 
-async fn json(connection: &mut ConnectionManager, key: &[u8]) -> Result<KeyContent, DriverError> {
+async fn json(
+    connection: &mut MultiplexedConnection,
+    key: &[u8],
+) -> Result<KeyContent, DriverError> {
     // The server formats it: reading it as JSON here would round large numbers.
     let mut bytes: Vec<u8> = cmd("JSON.GET")
         .arg(key)
@@ -86,7 +92,7 @@ fn text(bytes: Vec<u8>, length: usize) -> KeyContent {
 }
 
 async fn list(
-    connection: &mut ConnectionManager,
+    connection: &mut MultiplexedConnection,
     key: &[u8],
     cursor: Option<&str>,
 ) -> Result<Rows, DriverError> {
@@ -107,7 +113,7 @@ async fn list(
 }
 
 async fn sorted_set(
-    connection: &mut ConnectionManager,
+    connection: &mut MultiplexedConnection,
     key: &[u8],
     cursor: Option<&str>,
 ) -> Result<Rows, DriverError> {
@@ -127,7 +133,7 @@ async fn sorted_set(
 }
 
 async fn set(
-    connection: &mut ConnectionManager,
+    connection: &mut MultiplexedConnection,
     key: &[u8],
     cursor: Option<&str>,
 ) -> Result<Rows, DriverError> {
@@ -145,7 +151,7 @@ async fn set(
 }
 
 async fn hash(
-    connection: &mut ConnectionManager,
+    connection: &mut MultiplexedConnection,
     key: &[u8],
     cursor: Option<&str>,
 ) -> Result<Rows, DriverError> {
@@ -177,7 +183,11 @@ async fn hash(
 
 /// The seconds each field has left. Servers before Redis 7.4 do not know the command, and there
 /// no field can expire.
-async fn field_ttls(connection: &mut ConnectionManager, key: &[u8], fields: &[Pair]) -> Vec<i64> {
+async fn field_ttls(
+    connection: &mut MultiplexedConnection,
+    key: &[u8],
+    fields: &[Pair],
+) -> Vec<i64> {
     if fields.is_empty() {
         return Vec::new();
     }
@@ -191,7 +201,7 @@ async fn field_ttls(connection: &mut ConnectionManager, key: &[u8], fields: &[Pa
 
 /// The newest entries first.
 async fn stream(
-    connection: &mut ConnectionManager,
+    connection: &mut MultiplexedConnection,
     key: &[u8],
     cursor: Option<&str>,
 ) -> Result<Rows, DriverError> {
@@ -233,7 +243,7 @@ fn json_object(fields: Vec<Pair>) -> String {
 }
 
 async fn range<T: FromRedisValue>(
-    connection: &mut ConnectionManager,
+    connection: &mut MultiplexedConnection,
     command: &'static str,
     key: &[u8],
     start: usize,
@@ -249,7 +259,7 @@ async fn range<T: FromRedisValue>(
 
 /// Scans until there is a page of entries. A small collection comes whole, whatever the count.
 async fn scan<T: FromRedisValue>(
-    connection: &mut ConnectionManager,
+    connection: &mut MultiplexedConnection,
     command: &'static str,
     key: &[u8],
     cursor: Option<&str>,
