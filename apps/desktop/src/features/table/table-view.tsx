@@ -455,7 +455,6 @@ export function TableView({
         table={table}
         title={title}
         production={production}
-        columns={tableColumns}
         rowKeys={savedKeys}
         onCancel={() => {
           setDeleting((current) => ({ ...current, open: false }));

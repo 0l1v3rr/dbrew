@@ -1,4 +1,5 @@
-import { FoldVerticalIcon, PlusIcon, SettingsIcon, Trash2Icon } from "lucide-react";
+import { FoldVerticalIcon, SettingsIcon, Trash2Icon } from "lucide-react";
+import { PlugPlusIcon } from "@/components/plug-plus-icon.tsx";
 import {
   DropdownMenuGroup,
   DropdownMenuItem,
@@ -22,7 +23,7 @@ export function ProjectMenuItems({
     <>
       <DropdownMenuGroup>
         <DropdownMenuItem onClick={onNewConnection}>
-          <PlusIcon />
+          <PlugPlusIcon />
           New Connection
         </DropdownMenuItem>
         <DropdownMenuItem onClick={onCollapseOthers}>

@@ -212,7 +212,7 @@
     [data-slot="dropdown-menu-item"],
     [data-slot="dropdown-menu-sub-trigger"]
   ):not([data-variant="destructive"])
-  > svg {
+  > :is(svg, [data-slot="icon"]) {
   color: var(--muted-foreground);
 }
 

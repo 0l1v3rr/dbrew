@@ -16,6 +16,7 @@ import {
   WrapTextIcon,
 } from "lucide-react";
 import { EnvironmentBadge } from "@/components/environment-badge.tsx";
+import { PlugPlusIcon } from "@/components/plug-plus-icon.tsx";
 import { RowActionsMenu } from "@/components/row-actions-menu.tsx";
 import { environments } from "@/components/environment.ts";
 import { Shortcut } from "@/components/shortcut.tsx";
@@ -36,6 +37,7 @@ import { Toggle } from "@/components/ui/toggle.tsx";
 import { TooltipIconButton } from "@/components/tooltip-icon-button.tsx";
 import { GalleryExample } from "@/features/gallery/gallery-example.tsx";
 import { GallerySection } from "@/features/gallery/gallery-section.tsx";
+import { UpdateButton } from "@/features/updates/update-button.tsx";
 
 const variants = [
   { variant: "default", label: "Run" },
@@ -67,6 +69,30 @@ export function ActionsSection(): React.JSX.Element {
         </div>
       </GalleryExample>
       <div className="grid gap-6 md:grid-cols-2">
+        <GalleryExample
+          title="Update Button"
+          description="At the bottom of the sidebar: check, checking, a new version, installing."
+        >
+          <div className="flex flex-wrap items-center gap-3">
+            {(["idle", "checking", "available", "installing"] as const).map((status) => (
+              <UpdateButton
+                key={status}
+                status={status}
+                version="0.12.0"
+                onCheck={() => undefined}
+                onInstall={() => undefined}
+              />
+            ))}
+          </div>
+        </GalleryExample>
+        <GalleryExample
+          title="New Connection"
+          description="One icon for it, in the toolbar and in every menu."
+        >
+          <TooltipIconButton label="New Connection" size="icon" className="text-muted-foreground">
+            <PlugPlusIcon />
+          </TooltipIconButton>
+        </GalleryExample>
         <GalleryExample
           title="Sizes"
           description="sm is the default in toolbars, xs inside dense panels."

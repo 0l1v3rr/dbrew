@@ -83,7 +83,7 @@ regardless of theme.
   line of SQL for a condition, Enter applies), `OptionSelect` (a small select for a fixed list of
   text options, with an optional `icon`), `PrimaryKeyIcon` and `ForeignKeyIcon` (the key icons in their colors), `CodeViewer`,
   `SqlDiffViewer`, `TreeView`, `WorkspaceTabs`, `EnvironmentBadge`, `EngineIcon`, `Shortcut`,
-  `PasswordInput`, `DateField` (a day from the shadcn `Calendar` in a popover, or none, with a label for what none means: never `<input type="date">`), `PendingActions` (Save or Review, Cancel and "N pending", with an optional Review SQL: the one way to finish or drop changes that wait, in the bottom bar of a table and of the permission grids), `NewPasswordField` (a password someone makes up: a `PasswordInput` with Generate, which shows it, and Copy), `FormField` (label, control, then error or hint), `TextField` (a `FormField`
+  `PasswordInput`, `DateField` (a day from the shadcn `Calendar` in a popover, or none, with a label for what none means: never `<input type="date">`), `PendingActions` (Save or Review, Cancel and "N pending", with an optional SQL button that shows the statements first: the one way to finish or drop changes that wait, in the bottom bar of a table and of the permission grids), `NewPasswordField` (a password someone makes up: a `PasswordInput` with Generate, which shows it, and Copy), `FormField` (label, control, then error or hint), `TextField` (a `FormField`
   with an `Input`), `SelectField` (a `FormField` with a `Select`), `SuggestInput` (a text input that suggests values and takes any other: a column type), `NameCombobox` (picks one database name, a column or a table, from a list that can be searched), `SwitchField` (label and hint
   left, `Switch` right), `SecretField` (a `PasswordInput` with its Save checkbox), `FormSection` (a title over a `bg-inset` card; each child is a row with a divider, like `SettingsSection`), `ConfirmDeleteDialog`, `CodeBlock` (text to read or copy as it is, in mono on `bg-background`: a fingerprint, a command, SQL to approve; long lines wrap), `SqlCode` (SQL or Redis commands to read in the colors of the Monaco editor), `ChangePreview` (what a change will run, or why it cannot: a `CodeBlock` with a `SqlCode`, or the message; long texts are cut), `ChangeFormDialog` (a form for one change: its fields, the preview, and the action that runs what is shown), `BrandMark` (the glyph or tile that follows the theme), `ChoiceCardGroup`
   and `ChoiceCard` (big selectable cards: color scheme, engine picker; `disabled` dims one),
@@ -93,7 +93,7 @@ regardless of theme.
   (engine logo, name with the environment badge right after it, host in mono, and a `status` dot before the host: green
   connected, red failed), `TooltipIconButton` (an icon button whose
   one `label` is its tooltip and `aria-label`, with an optional shortcut and a `description` line that says what the action does, for example Truncate and Drop), `ProductionBadge` (a red chip with a tooltip, in the bottom bar of a production connection), `ProductionWarning` (the red sentence after the description of a dialog that changes something on production), `ReadOnlyBadge` (the lock chip with the reason as its tooltip: a table that cannot be edited, a schema the user may not change),
-  `RowActionsMenu` (the three dots that show on hover of a row in a `group/row`, with the same items
+  `PlugPlusIcon` (New Connection, in the toolbar and in every menu), `RowActionsMenu` (the three dots that show on hover of a row in a `group/row`, with the same items
   as its right-click menu: projects, connections, tree rows), `StatusBar` (the footer of a table or query view; `h-7`, the table view makes it `h-9` for its
   buttons), `OptionalContextMenu` (wraps a trigger in
   a `ContextMenu` only when there is a menu) and `WorkspaceTabMenu` (Close, Close Others, Close All,
@@ -115,6 +115,9 @@ regardless of theme.
 - **Right-click:** every item you can act on has a context menu with the same actions as its
   dropdown or toolbar (`ContextMenu`). `TreeView` and `WorkspaceTabs` take a `contextMenu` prop; the
   data grid has three of its own (cell, column header, row number, D-038). Workspace tabs use `WorkspaceTabMenu`. A tab with unsaved changes shows a dot in place of its close button (the X on hover); closing it, also with Close Others or Close All, asks first in an `AlertDialog`: Cancel and the red Discard. Right-click activates a tab; a tree row is only highlighted while its menu is open, never selected, opened or expanded.
+- **Sidebar:** a right-click next to the tree offers New Project and New Connection, like the toolbar. The
+  footer has Settings on the left and the `UpdateButton` (`features/updates`) on the right: a muted
+  Check for Updates icon, a spinner, and once there is a new version the one `default` button, Update.
 - **Engine logos:** `EngineIcon` shows the full-color brand logo, no tile. A logo that is too dark
   on the dark theme gets a lighter `-dark.svg` variant (today MySQL and MariaDB). Logos are the only place
   raw brand colors are allowed.
@@ -160,8 +163,8 @@ regardless of theme.
   label, the filter input, an "Enter to apply" hint while the text differs from the applied filter, then icon buttons
   (Clear Filter, Columns, Sort; a button with something set shows its count). A failed query
   shows an `Alert` strip under the bar and keeps the last rows. Bottom, `h-9`: Reload
-  (`secondary` while auto refresh is on) and the auto refresh select | Save, Review
-  SQL (not on production, where Save shows the SQL), Cancel, "N pending" in `warning` | Add Row, Duplicate, Delete, then the chips: Read-Only (lock in `warning`) and
+  (`secondary` while auto refresh is on) and the auto refresh select | Save, SQL
+  (Review SQL; not on production, where Save shows it), Cancel, "N pending" in `warning` | Add Row, Duplicate, Delete, then the chips: Read-Only (lock in `warning`) and
   Production (red) | on the right the query time, paging, the row range with the estimate
   (`1-500 of ~1,234`) and the tab's limit. Both selects are borderless `OptionSelect`s. Sections
   are split by short vertical separators. Save is the one `default` button, only while there are

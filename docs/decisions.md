@@ -395,7 +395,9 @@ Approved by Oliver on 2026-12-18.
   never update again. `createUpdaterArtifacts` is set only by `tauri.release.conf.json` in the
   workflow, so a local `pnpm build` needs no key.
 - **In the app.** At startup, unless Settings > Check for Updates is off, a toast offers the new
-  version; Update downloads it, installs it and restarts. Settings > About has Check for Updates.
+  version; Update downloads it, installs it and restarts. Settings > About and a button at the
+  bottom right of the sidebar check when asked. That button turns into Update once a check found a
+  version, so closing the toast does not lose it (`update-store.ts`, 2027-01-01).
   Dev and browser builds never check. This is the only request DBrew makes on its own (D-013).
 - **No OS code signing yet.** No Apple Developer ID and no Windows certificate for now: macOS
   Gatekeeper and Windows SmartScreen warn on the first start, and the README says how to get past

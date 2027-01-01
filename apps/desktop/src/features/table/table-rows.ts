@@ -56,13 +56,6 @@ export function toDeletes(rowKeys: readonly string[]): RowChange[] {
   return rowKeys.map((key) => ({ kind: "delete", key: primaryKey(key) }));
 }
 
-export function describeKey(rowKey: string, columns: readonly TableColumn[]): string {
-  const names = columns.filter((column) => column.primaryKey).map((column) => column.name);
-  return primaryKey(rowKey)
-    .map((value, index) => `${names[index] ?? "?"} = ${value}`)
-    .join(", ");
-}
-
 function newKey(): string {
   return `new-${crypto.randomUUID()}`;
 }

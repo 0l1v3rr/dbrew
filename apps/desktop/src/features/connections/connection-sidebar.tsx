@@ -1,9 +1,17 @@
 import { FolderPlusIcon, PanelLeftCloseIcon, SettingsIcon } from "lucide-react";
 import { useState } from "react";
 import { BrandMark } from "@/components/brand-mark.tsx";
+import { PlugPlusIcon } from "@/components/plug-plus-icon.tsx";
 import { SearchInput } from "@/components/search-input.tsx";
 import { TooltipIconButton } from "@/components/tooltip-icon-button.tsx";
 import { WindowHeader } from "@/components/window-header.tsx";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuGroup,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu.tsx";
 import { ScrollArea } from "@/components/ui/scroll-area.tsx";
 import { toast } from "@/components/ui/toast.tsx";
 import { ConnectionTree } from "@/features/connections/connection-tree.tsx";
@@ -15,6 +23,8 @@ import type {
   TableSelection,
 } from "@/features/connections/types.ts";
 import type { ConnectionStore } from "@/features/connections/use-connection-store.ts";
+import { canUpdate } from "@/features/updates/api.ts";
+import { SidebarUpdateButton } from "@/features/updates/sidebar-update-button.tsx";
 import { errorMessage } from "@/lib/error-message.ts";
 
 export type ConnectionSidebarProps = {
@@ -54,6 +64,19 @@ export function ConnectionSidebar({
 }: ConnectionSidebarProps): React.JSX.Element {
   const [filter, setFilter] = useState("");
 
+  const addProject = (): void => {
+    store
+      .addProject()
+      .then(onOpenProjectSettings)
+      .catch((error: unknown) => {
+        toast.add({
+          title: "Could not create the project",
+          description: errorMessage(error),
+          type: "error",
+        });
+      });
+  };
+
   return (
     <aside className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <WindowHeader windowControls>
@@ -83,18 +106,7 @@ export function ConnectionSidebar({
           label="New Project"
           size="icon"
           className="text-muted-foreground"
-          onClick={() => {
-            store
-              .addProject()
-              .then(onOpenProjectSettings)
-              .catch((error: unknown) => {
-                toast.add({
-                  title: "Could not create the project",
-                  description: errorMessage(error),
-                  type: "error",
-                });
-              });
-          }}
+          onClick={addProject}
         >
           <FolderPlusIcon />
         </TooltipIconButton>
@@ -104,27 +116,53 @@ export function ConnectionSidebar({
           }}
         />
       </div>
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="flex flex-col gap-1 px-2 pb-2">
-          <ConnectionTree
-            store={store}
-            filter={filter}
-            selection={selection}
-            onActivateConnection={onActivateConnection}
-            onOpenNode={onOpenNode}
-            onNewQuery={onNewQuery}
-            onViewDiagram={onViewDiagram}
-            onViewStructure={onViewStructure}
-            onViewUsers={onViewUsers}
-            onViewKeys={onViewKeys}
-            onCreateDatabase={onCreateDatabase}
-            onOpenProjectSettings={onOpenProjectSettings}
-            onNewConnection={onNewConnection}
-            onEditConnection={onEditConnection}
-          />
-        </div>
-      </ScrollArea>
-      <footer className="flex h-11 shrink-0 items-center px-2">
+      <ContextMenu>
+        <ContextMenuTrigger
+          render={<ScrollArea className="min-h-0 flex-1" />}
+          onContextMenu={(event) => {
+            // The dialogs of the tree are its children in React, but not on the page.
+            if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) {
+              event.preventBaseUIHandler();
+            }
+          }}
+        >
+          <div className="flex flex-col gap-1 px-2 pb-2">
+            <ConnectionTree
+              store={store}
+              filter={filter}
+              selection={selection}
+              onActivateConnection={onActivateConnection}
+              onOpenNode={onOpenNode}
+              onNewQuery={onNewQuery}
+              onViewDiagram={onViewDiagram}
+              onViewStructure={onViewStructure}
+              onViewUsers={onViewUsers}
+              onViewKeys={onViewKeys}
+              onCreateDatabase={onCreateDatabase}
+              onOpenProjectSettings={onOpenProjectSettings}
+              onNewConnection={onNewConnection}
+              onEditConnection={onEditConnection}
+            />
+          </div>
+        </ContextMenuTrigger>
+        <ContextMenuContent className="min-w-48">
+          <ContextMenuGroup>
+            <ContextMenuItem onClick={addProject}>
+              <FolderPlusIcon />
+              New Project
+            </ContextMenuItem>
+            <ContextMenuItem
+              onClick={() => {
+                onNewConnection({});
+              }}
+            >
+              <PlugPlusIcon />
+              New Connection
+            </ContextMenuItem>
+          </ContextMenuGroup>
+        </ContextMenuContent>
+      </ContextMenu>
+      <footer className="flex h-11 shrink-0 items-center justify-between px-2">
         <TooltipIconButton
           label="Settings"
           shortcut={["mod", ","]}
@@ -133,6 +171,7 @@ export function ConnectionSidebar({
         >
           <SettingsIcon />
         </TooltipIconButton>
+        {canUpdate() && <SidebarUpdateButton />}
       </footer>
     </aside>
   );

@@ -44,9 +44,15 @@ export function PendingActions({
         <span className="@max-2xl:hidden">{action}</span>
       </TooltipIconButton>
       {onReview && (
-        <TooltipIconButton label="Review SQL" size="xs" disabled={disabled} onClick={onReview}>
+        <TooltipIconButton
+          label="Review SQL"
+          description="Shows the statements that Save will run."
+          size="xs"
+          disabled={disabled}
+          onClick={onReview}
+        >
           <FileCodeIcon data-icon="inline-start" />
-          <span className="@max-2xl:hidden">Review SQL</span>
+          <span className="@max-2xl:hidden">SQL</span>
         </TooltipIconButton>
       )}
       <TooltipIconButton

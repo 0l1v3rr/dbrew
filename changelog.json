@@ -6,7 +6,7 @@
     },
     {
       "type": "added",
-      "text": "Review SQL next to Save in a table tab shows the statements your pending changes will run, with their values. Save from there, or go back and keep editing."
+      "text": "The SQL button next to Save in a table tab shows the statements your pending changes will run, with their values. Save from there, or go back and keep editing."
     },
     {
       "type": "changed",
@@ -14,7 +14,19 @@
     },
     {
       "type": "changed",
-      "text": "Delete Rows shows the SQL it will run, and says so on a production connection."
+      "text": "Delete Rows shows the SQL it will run instead of the keys of the rows, and says so on a production connection."
+    },
+    {
+      "type": "added",
+      "text": "Check for Updates at the bottom right of the sidebar. Once there is a new version it becomes an Update button, which stays when you close the message about it."
+    },
+    {
+      "type": "added",
+      "text": "Right-click an empty spot in the sidebar for New Project and New Connection."
+    },
+    {
+      "type": "fixed",
+      "text": "New Connection has the same icon in the menu of a project as in the toolbar."
     }
   ],
   "releases": [

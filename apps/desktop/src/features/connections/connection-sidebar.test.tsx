@@ -280,6 +280,39 @@ describe("ConnectionSidebar", () => {
     expect(onNewConnection).toHaveBeenCalledWith({ projectId: "shop" });
   });
 
+  it("offers a new project and a new connection on a right-click next to the tree", async () => {
+    const onNewConnection = vi.fn();
+    await renderSidebar({ onNewConnection });
+    const empty = screen.getByRole("list", { name: "Projects" });
+
+    fireEvent.contextMenu(empty);
+
+    expect(await screen.findByRole("menuitem", { name: "New Project" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitem", { name: "New Connection" }));
+    expect(onNewConnection).toHaveBeenCalledExactlyOnceWith({});
+  });
+
+  it("keeps the menu of a project on a right-click on the project", async () => {
+    await renderSidebar();
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: /^Shop ?\d+$/, expanded: true }));
+
+    expect(await screen.findByRole("menuitem", { name: "Project Settings" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "New Project" })).not.toBeInTheDocument();
+  });
+
+  it("leaves a right-click in a dialog of the tree alone", async () => {
+    await renderSidebar();
+    fireEvent.contextMenu(screen.getByRole("button", { name: /^Shop ?\d+$/, expanded: true }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete Project" }));
+    const input = within(await screen.findByRole("dialog")).getByRole("textbox");
+
+    const native = fireEvent.contextMenu(input);
+
+    expect(native).toBe(true);
+    expect(screen.queryByRole("menuitem", { name: "New Project" })).not.toBeInTheDocument();
+  });
+
   it("opens the settings of a project from its actions menu", async () => {
     const onOpenProjectSettings = vi.fn();
     await renderSidebar({ onOpenProjectSettings });

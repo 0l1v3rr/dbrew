@@ -7,7 +7,6 @@ import {
 import {
   addCondition,
   copyRows,
-  describeKey,
   describeRows,
   emptyRow,
   isNewRow,
@@ -93,12 +92,6 @@ describe("toDeletes", () => {
       { kind: "delete", key: ["1"] },
       { kind: "delete", key: ["2"] },
     ]);
-  });
-});
-
-describe("describeKey", () => {
-  it("names the key columns", () => {
-    expect(describeKey('["7"]', columns)).toBe("id = 7");
   });
 });
 

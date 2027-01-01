@@ -1,7 +1,7 @@
-import { PlugIcon, PlusIcon } from "lucide-react";
 import type { Engine } from "@/bindings.gen.ts";
 import { ComingSoonBadge } from "@/components/coming-soon-badge.tsx";
 import { EngineIcon } from "@/components/engine-icon.tsx";
+import { PlugPlusIcon } from "@/components/plug-plus-icon.tsx";
 import { Shortcut } from "@/components/shortcut.tsx";
 import { TooltipIconButton } from "@/components/tooltip-icon-button.tsx";
 import {
@@ -15,18 +15,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu.tsx";
 import { useEngines } from "@/features/engines/use-engines.ts";
-
-function PlugPlusIcon(): React.JSX.Element {
-  return (
-    <span aria-hidden className="relative flex">
-      <PlugIcon />
-      <PlusIcon
-        strokeWidth={3}
-        className="absolute -right-1 -bottom-1 size-2.5 rounded-full bg-sidebar"
-      />
-    </span>
-  );
-}
 
 export type NewConnectionMenuProps = {
   onSelect: (engine?: Engine) => void;

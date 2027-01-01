@@ -84,9 +84,10 @@ DBrew is not signed by Apple or Microsoft yet, so the first start shows a warnin
 
 - **Windows:** in the SmartScreen dialog click More info, then Run anyway.
 
-**Updates:** DBrew checks for a new version at startup and installs it when you click Update. Your
-connections, settings and saved passwords are kept; DBrew even backs up its own database before an
-update changes it. Turn the check off in Settings > General.
+**Updates:** DBrew checks for a new version at startup and installs it when you click Update. The
+button at the bottom right of the sidebar checks at any time. Your connections, settings and saved
+passwords are kept; DBrew even backs up its own database before an update changes it. Turn the check
+at startup off in Settings > General.
 
 ## Connect Your AI
 
