@@ -179,10 +179,12 @@ use AI coding tools such as Claude Code.
 
 ### Command Palette
 
-- `Cmd/Ctrl+K` from anywhere, also from the SQL editor, except while a dialog is open.
+- `Cmd/Ctrl+K` from anywhere, also from the SQL editor, except while a dialog is open. Search in the
+  sidebar opens it too: it replaced a field that filtered the tree.
 - Finds open tabs, the tables and views of every open connection, all connections, and the actions New
-  Query, New Connection, New Project and Settings. Every word has to be in the name, the connection
-  or the schema; an exact name comes first.
+  Query, Structure, New Connection, New Project and Settings. Once something is typed it also offers
+  the structure of every table it finds; "structure orders" gives only that. Every word has to be in the name, the
+  connection, the schema, the project or the database; an exact name comes first.
 - A connection opens its Structure tab, or its Keys tab on Redis, and connects when it is closed.
 
 ### SQL Editor

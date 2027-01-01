@@ -11,7 +11,6 @@ import {
 import { Spinner } from "@/components/ui/spinner.tsx";
 import { ConnectionState } from "@/features/connections/connection-state.tsx";
 import { ConnectionMenuItems } from "@/features/connections/connection-menu-items.tsx";
-import { filterSchema } from "@/features/connections/filter-connections.ts";
 import { SchemaNodeMenu } from "@/features/connections/schema-node-menu.tsx";
 import { useEngines } from "@/features/engines/use-engines.ts";
 import {
@@ -30,8 +29,6 @@ export type ConnectionItemProps = {
   projects: Project[];
   selectedNodeId: string | null;
   expanded: boolean;
-  sortable: boolean;
-  filter: string;
   onToggle: () => void;
   onConnect: () => void;
   onDisconnect: () => void;
@@ -49,14 +46,6 @@ export type ConnectionItemProps = {
   onDelete: () => void;
 };
 
-function folderIds(nodes: SchemaNode[]): string[] {
-  return nodes.flatMap((node) =>
-    node.kind === "table" || node.kind === "view"
-      ? []
-      : [node.id, ...folderIds(node.children ?? [])],
-  );
-}
-
 export function ConnectionItem({
   connection,
   index,
@@ -64,8 +53,6 @@ export function ConnectionItem({
   projects,
   selectedNodeId,
   expanded,
-  sortable,
-  filter,
   onToggle,
   onConnect,
   onDisconnect,
@@ -88,15 +75,10 @@ export function ConnectionItem({
     group: groupId,
     type: "connection",
     accept: "connection",
-    disabled: !sortable,
   });
   const engine = useEngines().find((entry) => entry.id === connection.engine);
   const name = connectionName(connection);
-  const { status } = connection;
-  const found = filterSchema(connection.schema, filter);
-  const searching = found.length > 0;
-  const schema = searching ? found : connection.schema;
-  const open = expanded || searching;
+  const { status, schema } = connection;
   const menu = {
     status,
     host: connection.host,
@@ -145,7 +127,7 @@ export function ConnectionItem({
           <button
             ref={handleRef}
             type="button"
-            aria-expanded={open}
+            aria-expanded={expanded}
             onClick={onToggle}
             className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1.5 pl-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring/50"
           >
@@ -159,7 +141,7 @@ export function ConnectionItem({
                 aria-hidden
                 className={cn(
                   "size-3.5 shrink-0 text-muted-foreground transition-transform",
-                  open && "rotate-90",
+                  expanded && "rotate-90",
                 )}
               />
             )}
@@ -180,18 +162,15 @@ export function ConnectionItem({
           <ConnectionMenuItems {...menu} />
         </ContextMenuContent>
       </ContextMenu>
-      {open && schema.length === 0 && (
+      {expanded && schema.length === 0 && (
         <ConnectionState status={status} error={connection.error} onConnect={onConnect} />
       )}
-      {open && schema.length > 0 && (
+      {expanded && schema.length > 0 && (
         <TreeView
-          key={searching ? `search:${filter}` : "schema"}
           nodes={schema}
           label={`${name} schema`}
           selectedId={selectedNodeId}
-          defaultExpandedIds={
-            searching ? folderIds(schema) : schema.length === 1 ? schema.map((node) => node.id) : []
-          }
+          defaultExpandedIds={schema.length === 1 ? schema.map((node) => node.id) : []}
           expandOnClick={(node) => node.kind !== "table" && node.kind !== "view"}
           onSelect={openNode}
           onActivate={openNode}

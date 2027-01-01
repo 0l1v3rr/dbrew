@@ -1,9 +1,9 @@
-import { FolderPlusIcon, PanelLeftCloseIcon, SettingsIcon } from "lucide-react";
-import { useState } from "react";
+import { FolderPlusIcon, PanelLeftCloseIcon, SearchIcon, SettingsIcon } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark.tsx";
 import { PlugPlusIcon } from "@/components/plug-plus-icon.tsx";
-import { SearchInput } from "@/components/search-input.tsx";
+import { Shortcut } from "@/components/shortcut.tsx";
 import { TooltipIconButton } from "@/components/tooltip-icon-button.tsx";
+import { Button } from "@/components/ui/button.tsx";
 import { WindowHeader } from "@/components/window-header.tsx";
 import {
   ContextMenu,
@@ -41,6 +41,8 @@ export type ConnectionSidebarProps = {
   onNewProject: () => void;
   onNewConnection: (request: NewConnectionRequest) => void;
   onEditConnection: (connection: Connection, projectId: string | null) => void;
+  /** Opens the command palette. */
+  onSearch: () => void;
   onCollapse: () => void;
 };
 
@@ -60,10 +62,9 @@ export function ConnectionSidebar({
   onNewProject,
   onNewConnection,
   onEditConnection,
+  onSearch,
   onCollapse,
 }: ConnectionSidebarProps): React.JSX.Element {
-  const [filter, setFilter] = useState("");
-
   return (
     <aside className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <WindowHeader windowControls>
@@ -83,12 +84,15 @@ export function ConnectionSidebar({
         </TooltipIconButton>
       </WindowHeader>
       <div className="flex shrink-0 items-center gap-0.5 px-2 pt-1 pb-3">
-        <SearchInput
-          value={filter}
-          onValueChange={setFilter}
-          placeholder="Search"
-          label="Search connections and tables"
-        />
+        <Button
+          variant="ghost"
+          className="min-w-0 flex-1 justify-start text-muted-foreground hover:bg-sidebar-accent/60 dark:hover:bg-sidebar-accent/60"
+          onClick={onSearch}
+        >
+          <SearchIcon data-icon="inline-start" />
+          Search
+          <Shortcut size="sm" keys={["mod", "k"]} className="ml-auto" />
+        </Button>
         <TooltipIconButton
           label="New Project"
           size="icon"
@@ -116,7 +120,6 @@ export function ConnectionSidebar({
           <div className="flex flex-col gap-1 px-2 pb-2">
             <ConnectionTree
               store={store}
-              filter={filter}
               selection={selection}
               onActivateConnection={onActivateConnection}
               onOpenNode={onOpenNode}

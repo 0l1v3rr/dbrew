@@ -21,6 +21,8 @@ export type PaletteItem = Searchable & {
 
 export type PaletteGroup = {
   heading: string;
+  /** Shows up only once something is typed, for what would repeat another group. */
+  typedOnly?: boolean;
   items: readonly PaletteItem[];
 };
 
@@ -39,9 +41,14 @@ export function CommandPalette({
   onOpenChange,
 }: CommandPaletteProps): React.JSX.Element {
   const [query, setQuery] = useState("");
-  const limit = query.trim() === "" ? shownAtFirst : shownMatches;
+  const typed = query.trim() !== "";
+  const limit = typed ? shownMatches : shownAtFirst;
   const shown = groups
-    .map((group) => ({ ...group, items: searchItems(group.items, query, limit) }))
+    .filter((group) => typed || !group.typedOnly)
+    .map(({ heading, items }) => {
+      const found = searchItems(items, query);
+      return { heading, items: found.slice(0, limit), more: Math.max(0, found.length - limit) };
+    })
     .filter((group) => group.items.length > 0);
 
   return (
@@ -86,6 +93,11 @@ export function CommandPalette({
                   </CommandShortcut>
                 </CommandItem>
               ))}
+              {group.more > 0 && (
+                <p className="px-2 py-1.5 text-xs text-muted-foreground">
+                  {group.more.toLocaleString()} more. {typed ? "Keep typing" : "Type"} to find them.
+                </p>
+              )}
             </CommandGroup>
           ))}
         </CommandList>

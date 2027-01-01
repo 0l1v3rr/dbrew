@@ -329,6 +329,9 @@ export function AppShell(): React.JSX.Element {
             onEditConnection={(editing, projectId) => {
               setConnectionDialog({ kind: "edit", connection: editing, projectId });
             }}
+            onSearch={() => {
+              setPaletteOpen(true);
+            }}
             onCollapse={toggleSidebar}
           />
         </ResizablePanel>
@@ -404,12 +407,21 @@ export function AppShell(): React.JSX.Element {
                 tabs: tabs.tabs,
                 connections: [...store.connections.values()],
                 active: connection,
+                projectOf: ({ id }) =>
+                  store.projects.find((entry) => store.layout[entry.id]?.includes(id))?.name,
                 onPickTab: (tab) => {
                   setTabs((current) => ({ ...current, activeId: tab.id }));
                   setActiveConnectionId(tab.connectionId);
                 },
                 onOpenTable: (next, table) => {
                   openTable(next.id, table);
+                },
+                onOpenStructure: (next, table) => {
+                  openStructure(
+                    next.id,
+                    connectionName(next),
+                    table && locationOf(next.schema, table),
+                  );
                 },
                 onOpenConnection: openConnection,
                 onNewQuery: (next) => {

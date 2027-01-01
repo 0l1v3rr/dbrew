@@ -20,7 +20,6 @@ export type ProjectGroupProps = ProjectMenuItemsProps & {
   index: number;
   count: number;
   expanded: boolean;
-  sortable: boolean;
   onToggle: () => void;
   children: React.ReactNode;
 };
@@ -30,7 +29,6 @@ export function ProjectGroup({
   index,
   count,
   expanded,
-  sortable,
   onToggle,
   children,
   ...menu
@@ -42,7 +40,6 @@ export function ProjectGroup({
     type: "project",
     accept: ["project", "connection"],
     collisionPriority: CollisionPriority.Low,
-    disabled: !sortable,
   });
 
   return (

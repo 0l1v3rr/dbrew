@@ -66,10 +66,7 @@ export function NewConnectionMenu({ onSelect }: NewConnectionMenuProps): React.J
             <PlugPlusIcon />
             New Connection...
             <DropdownMenuShortcut>
-              <Shortcut
-                keys={["mod", "shift", "n"]}
-                className="*:h-4 *:min-w-4 *:px-0.5 *:text-[10px] [&_svg]:size-2.5"
-              />
+              <Shortcut size="sm" keys={["mod", "shift", "n"]} />
             </DropdownMenuShortcut>
           </DropdownMenuItem>
         </DropdownMenuGroup>

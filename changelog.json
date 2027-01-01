@@ -2,7 +2,11 @@
   "unreleased": [
     {
       "type": "added",
-      "text": "Command palette: Cmd+K or Ctrl+K jumps to a table or view of any open connection, to a connection or to an open tab, and starts a query, a connection or a project. Type a part of the name, also with the connection or schema in front."
+      "text": "Command palette: Cmd+K or Ctrl+K jumps to a table or view of any open connection, to a connection or to an open tab, and starts a query, a connection or a project. Type a part of the name, also with the connection or schema in front, or with \"structure\" to open the structure of a table."
+    },
+    {
+      "type": "changed",
+      "text": "Search in the sidebar opens the command palette and shows its shortcut, instead of filtering the tree."
     },
     {
       "type": "added",

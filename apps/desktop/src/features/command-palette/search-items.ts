@@ -2,12 +2,17 @@ export type Searchable = {
   label: string;
   /** What else finds the item: the name of its connection and schema. */
   detail?: string;
+  /** Finds the item too, but is not shown. */
+  keywords?: string;
 };
 
-/** How well a label matches, best first; null when a word is in neither the label nor the detail. */
-function rank({ label, detail = "" }: Searchable, words: readonly string[]): number | null {
+/** How well a label matches, best first; null when a word is nowhere in the item. */
+function rank(
+  { label, detail = "", keywords = "" }: Searchable,
+  words: readonly string[],
+): number | null {
   const name = label.toLowerCase();
-  const all = `${detail} ${label}`.toLowerCase();
+  const all = `${detail} ${keywords} ${label}`.toLowerCase();
   if (!words.every((word) => all.includes(word))) {
     return null;
   }
@@ -23,11 +28,7 @@ function rank({ label, detail = "" }: Searchable, words: readonly string[]): num
 }
 
 /** The items that have every word of the query, the best matches first. */
-export function searchItems<T extends Searchable>(
-  items: readonly T[],
-  query: string,
-  limit: number,
-): T[] {
+export function searchItems<T extends Searchable>(items: readonly T[], query: string): T[] {
   const words = query
     .toLowerCase()
     .split(/[\s./]+/)
@@ -39,6 +40,5 @@ export function searchItems<T extends Searchable>(
       return found === null ? [] : [{ item, found }];
     })
     .sort((a, b) => a.found - b.found)
-    .slice(0, limit)
     .map(({ item }) => item);
 }

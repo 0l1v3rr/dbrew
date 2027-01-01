@@ -9,8 +9,8 @@ const items = [
   { label: "products", detail: "Orders DB / public" },
 ];
 
-function found(query: string, limit = 10): string[] {
-  return searchItems(items, query, limit).map(({ label, detail }) => `${detail}: ${label}`);
+function found(query: string): string[] {
+  return searchItems(items, query).map(({ label, detail }) => `${detail}: ${label}`);
 }
 
 describe("searchItems", () => {
@@ -31,11 +31,14 @@ describe("searchItems", () => {
     },
   );
 
-  it("gives the first items in their order without a query", () => {
-    expect(found("", 2)).toEqual([
-      "Shop / public: customer_orders",
-      "Shop / public: orders_archive",
-    ]);
+  it("gives every item in its order without a query", () => {
+    expect(searchItems(items, " ")).toEqual(items);
+  });
+
+  it("finds an item by a keyword it does not show", () => {
+    const hidden = { label: "Staging", detail: "localhost", keywords: "My Project shop_db" };
+
+    expect(searchItems([...items, hidden], "project shop_db")).toEqual([hidden]);
   });
 
   it("finds nothing when a word is nowhere", () => {

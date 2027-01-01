@@ -120,7 +120,7 @@ regardless of theme.
   Check for Updates icon, a spinner, and once there is a new version the one `default` button, Update.
 - **Command palette:** `CommandPalette` (`features/command-palette`) gets its groups from
   `app/palette-groups.tsx`. A row is an icon, the name, where it is in muted text and the environment
-  badge or the shortcut on the right. Six rows per group until something is typed. A new screen or
+  badge or the shortcut on the right. Six rows per group until something is typed, then 30; a line under them says how many more there are. A new screen or
   action that can be reached from anywhere gets an entry.
 - **Cell editors:** a list or a calendar in a popover under the cell, a dialog for JSON (`Apply`, not
   Save: it waits with the other edits). A foreign key cell ends in an arrow in the `foreign-key` color.
@@ -139,7 +139,7 @@ regardless of theme.
 - **Copy:** every copy action calls `copyText` (`lib/copy-text.ts`): a success toast only after the
   clipboard accepted the text, an error toast when it did not. The toast repeats only a short text
   (a name); for anything longer pass a label ("the source of order_total").
-- **Shortcuts:** show them with `Shortcut keys={["mod", "enter"]}`. `mod` renders Command on macOS
+- **Shortcuts:** show them with `Shortcut keys={["mod", "enter"]}`, `size="sm"` in the sidebar and where a row is tight. `mod` renders Command on macOS
   and Ctrl elsewhere; keys are icons or text, never typed symbols.
 - **Forms:** `FieldGroup` and `Field`, labels on top, hint below, the error under the field.
   Use `TextField` or wrap a control in `FormField`, and group fields in `FormSection` cards like the
@@ -302,9 +302,7 @@ regardless of theme.
   title bar for now. Empty header space drags the window; mark text inside it `data-drag-through`.
 - **Search fields** in side panels use `SearchInput` (ghost, background on hover and focus); opening
   a dialog never focuses its search.
-- **Sidebar rows:** a ghost search field ("Search": connection name, host, database, project, and
-  the tables and views of connected databases; a connection with a matching table opens with only
-  those tables, their folders open), then New Project and New Connection (plug icon, a menu
+- **Sidebar rows:** a ghost Search button with its shortcut, which opens the command palette, then New Project and New Connection (plug icon, a menu
   of the engines with "New Connection..." at the bottom), all ghost. Projects are
   folders (chevron, icon, name, count); the hover covers the whole row. Connections are two-line
   cards (engine logo, name, environment badge, host in mono). Projects, connections and tree rows

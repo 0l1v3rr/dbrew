@@ -15,8 +15,11 @@ export type PaletteContext = {
   connections: readonly Connection[];
   /** Its tables come first. */
   active: Connection | undefined;
+  projectOf: (connection: Connection) => string | undefined;
   onPickTab: (tab: SavedTab) => void;
   onOpenTable: (connection: Connection, table: SchemaNode) => void;
+  /** Of one table, or of the whole connection. */
+  onOpenStructure: (connection: Connection, table?: SchemaNode) => void;
   onOpenConnection: (connection: Connection) => void;
   onNewQuery: (connection: Connection) => void;
   onNewConnection: () => void;
@@ -32,8 +35,10 @@ export function paletteGroups({
   tabs,
   connections,
   active,
+  projectOf,
   onPickTab,
   onOpenTable,
+  onOpenStructure,
   onOpenConnection,
   onNewQuery,
   onNewConnection,
@@ -45,6 +50,14 @@ export function paletteGroups({
     ...connections.filter((connection) => connection.id === active?.id),
     ...connections.filter((connection) => connection.id !== active?.id),
   ];
+
+  const tables = activeFirst.flatMap((connection) =>
+    tablesOf(connection.schema).map(({ node, schema }) => ({
+      connection,
+      node,
+      detail: [connectionName(connection), schema].filter(Boolean).join(" / "),
+    })),
+  );
 
   return [
     {
@@ -70,32 +83,47 @@ export function paletteGroups({
     },
     {
       heading: "Tables",
-      items: activeFirst.flatMap((connection) =>
-        tablesOf(connection.schema).map(({ node, schema }) => {
-          const Icon = schemaIcons[node.kind === "view" ? "view" : "table"];
-          return {
-            id: `table:${connection.id}:${node.id}`,
-            label: node.label,
-            detail: `${connectionName(connection)} / ${schema}`,
-            icon: <Icon />,
-            trailing: badge(connection),
-            onSelect: () => {
-              onOpenTable(connection, node);
-            },
-          };
-        }),
-      ),
+      items: tables.map(({ connection, node, detail }) => {
+        const Icon = schemaIcons[node.kind === "view" ? "view" : "table"];
+        return {
+          id: `table:${connection.id}:${node.id}`,
+          label: node.label,
+          detail,
+          keywords: projectOf(connection),
+          icon: <Icon />,
+          trailing: badge(connection),
+          onSelect: () => {
+            onOpenTable(connection, node);
+          },
+        };
+      }),
     },
     {
       heading: "Connections",
       items: connections.map((connection) => ({
         id: `connection:${connection.id}`,
         label: connectionName(connection),
-        detail: connection.host,
+        detail: [projectOf(connection), connection.host].filter(Boolean).join(" / "),
+        keywords: connection.database,
         icon: <EngineIcon engine={connection.engine} size="sm" />,
         trailing: badge(connection),
         onSelect: () => {
           onOpenConnection(connection);
+        },
+      })),
+    },
+    {
+      heading: "Structure",
+      typedOnly: true,
+      items: tables.map(({ connection, node, detail }) => ({
+        id: `structure:${connection.id}:${node.id}`,
+        label: node.label,
+        detail,
+        keywords: `structure ${projectOf(connection) ?? ""}`,
+        icon: <tabIcons.structure />,
+        trailing: badge(connection),
+        onSelect: () => {
+          onOpenStructure(connection, node);
         },
       })),
     },
@@ -111,6 +139,19 @@ export function paletteGroups({
                 icon: <FileCodeIcon />,
                 onSelect: () => {
                   onNewQuery(active);
+                },
+              },
+            ]
+          : []),
+        ...(active && tables.some(({ connection }) => connection.id === active.id)
+          ? [
+              {
+                id: "action:structure",
+                label: "Structure",
+                detail: connectionName(active),
+                icon: <tabIcons.structure />,
+                onSelect: () => {
+                  onOpenStructure(active);
                 },
               },
             ]

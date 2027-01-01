@@ -1,12 +1,11 @@
 import { PointerActivationConstraints, PointerSensor } from "@dnd-kit/dom";
 import { move } from "@dnd-kit/helpers";
 import { DragDropProvider } from "@dnd-kit/react";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog.tsx";
 import { toast } from "@/components/ui/toast.tsx";
 import { ConnectionItem } from "@/features/connections/connection-item.tsx";
 import { DeleteProjectDialog } from "@/features/connections/delete-project-dialog.tsx";
-import { filterConnections } from "@/features/connections/filter-connections.ts";
 import { ProjectGroup } from "@/features/connections/project-group.tsx";
 import {
   type Connection,
@@ -29,7 +28,6 @@ const sensors = [
 
 export type ConnectionTreeProps = {
   store: ConnectionStore;
-  filter: string;
   selection: TableSelection | null;
   onActivateConnection: (connection: Connection) => void;
   onOpenNode: (connection: Connection, node: SchemaNode) => void;
@@ -46,7 +44,6 @@ export type ConnectionTreeProps = {
 
 export function ConnectionTree({
   store,
-  filter,
   selection,
   onActivateConnection,
   onOpenNode,
@@ -75,11 +72,6 @@ export function ConnectionTree({
   const [deletingConnection, setDeletingConnection] = useState<Connection | null>(null);
   const snapshot = useRef({ projects, layout });
   const dragLayout = useRef(layout);
-  const filtering = filter.trim() !== "";
-  const visible = useMemo(
-    () => filterConnections(layout, projects, connections, filter),
-    [layout, projects, connections, filter],
-  );
 
   function toggle(id: string): void {
     setExpandedIds((current) => {
@@ -92,7 +84,7 @@ export function ConnectionTree({
   }
 
   function renderConnections(groupId: string): React.ReactNode {
-    return (visible[groupId] ?? []).map((id, index) => {
+    return (layout[groupId] ?? []).map((id, index) => {
       const connection = connections.get(id);
       return (
         connection && (
@@ -104,8 +96,6 @@ export function ConnectionTree({
             projects={projects}
             selectedNodeId={selection?.connectionId === id ? selection.nodeId : null}
             expanded={expandedIds.has(id)}
-            sortable={!filtering}
-            filter={filter}
             onToggle={() => {
               const opening = !expandedIds.has(id);
               toggle(id);
@@ -201,18 +191,13 @@ export function ConnectionTree({
     >
       <ul aria-label="Projects" className="flex flex-col gap-2.5">
         {projects.map((project, index) => {
-          const ids = visible[project.id];
-          if (filtering && !ids) {
-            return null;
-          }
           return (
             <ProjectGroup
               key={project.id}
               project={project}
               index={index}
-              count={ids?.length ?? 0}
-              expanded={filtering || expandedIds.has(project.id)}
-              sortable={!filtering}
+              count={layout[project.id]?.length ?? 0}
+              expanded={expandedIds.has(project.id)}
               onToggle={() => {
                 toggle(project.id);
               }}
@@ -238,7 +223,7 @@ export function ConnectionTree({
           );
         })}
       </ul>
-      <UngroupedConnections empty={(visible[UNGROUPED] ?? []).length === 0}>
+      <UngroupedConnections empty={(layout[UNGROUPED] ?? []).length === 0}>
         {renderConnections(UNGROUPED)}
       </UngroupedConnections>
       <DeleteProjectDialog
