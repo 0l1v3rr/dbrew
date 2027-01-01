@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ChangePreview } from "@/components/change-preview.tsx";
+import { ProductionWarning } from "@/components/production-warning.tsx";
 import type { SqlCodeProps } from "@/components/sql-code.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import {
@@ -101,12 +102,7 @@ export function ChangeFormDialog<T>({
             <DialogTitle className="text-xl font-semibold">{title}</DialogTitle>
             <DialogDescription>
               {description}
-              {production && (
-                <span className="font-semibold text-destructive">
-                  {" "}
-                  This is a production connection.
-                </span>
-              )}
+              {production && <ProductionWarning />}
             </DialogDescription>
           </div>
           <FieldGroup className="min-h-0 gap-5 overflow-y-auto px-6 pt-1 pb-6 empty:hidden">

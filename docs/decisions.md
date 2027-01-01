@@ -312,8 +312,8 @@ tab on 2026-12-18.
   back with Restore Tabs; there are no query files and no size limit. Migration 0006 gives the
   tabs saved before this their `kind`. Closing a query tab drops its text.
 - **Nothing is refused.** `Driver::run_query(run_id, sql)` runs what the user wrote, one statement or
-  several. The database user's permissions are the guard, as in any client; warnings before
-  dangerous statements and a confirmation on production are ideas for later.
+  several. The database user's permissions are the guard, as in any client; the question
+  about a missing `WHERE` came later (D-060).
 - **Run** takes the selection, or the statement under the cursor (`SqlEditor`), so a tab can hold
   many statements. A cursor outside every statement takes the nearest one: the one above it
   first, so an empty line under a statement runs that statement. Several statements in one run are one transaction unless they say otherwise
@@ -798,6 +798,26 @@ D-058).** Set on 2026-12-31, after Oliver asked for it.
   Structure tab and serve both.
 - **Left out:** adding to a stream (the command tab does it), the expiry of a single hash field,
   deleting a group of keys, and disabling what the user may not do: the server's message says it.
+
+**D-060: Safe writes: see the SQL, and a question where a mistake is expensive (extends D-035, D-038
+and D-039).** Approved by Oliver on 2027-01-01.
+
+- **A missing WHERE asks first,** in every query tab and not only on production: an empty line ends a
+  statement (D-039), so a `WHERE` after one is left behind without anybody noticing.
+  `Driver::unfiltered_writes(text)` finds each `UPDATE` and `DELETE` that has no `WHERE` of its own,
+  also in a `WITH`, with the scanner of the filter check (D-036), which knows the strings and comments
+  of the engine. It is a question and no protection: what the scan cannot read, a `DO` block or an
+  `EXPLAIN ANALYZE` is not caught, and `DROP` and `TRUNCATE` say what they do. When the check itself
+  fails, nothing runs.
+- **Table edits show their SQL.** `SqlDriver::changes_sql` comes out of the same builder as
+  `apply_changes`, with literals in place of the placeholders. Unlike D-050, Save does not run the
+  text that was shown: it binds the values, and an update or delete that does not hit exactly one
+  row still undoes everything. A test per engine runs the shown SQL and compares the rows.
+- **Production always asks.** Save and `Cmd/Ctrl+S` open the SQL with Save on Production; elsewhere
+  Save saves at once and Review SQL is there for who wants it. Delete Rows shows its SQL
+  everywhere. There is no setting to turn it off.
+- **Left out:** a question before every write in a query tab on production. The MCP server has its own
+  approval (D-041).
 
 ## Proposed
 

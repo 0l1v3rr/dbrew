@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { ChangePreview } from "@/components/change-preview.tsx";
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog.tsx";
+import { ProductionWarning } from "@/components/production-warning.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
 import { toast } from "@/components/ui/toast.tsx";
 import { type KeyChange, keyChangeCommands } from "@/features/keys/api.ts";
@@ -37,12 +38,7 @@ export function DeleteKeyDialog({
       description={
         <>
           The key and everything in it will be deleted.
-          {production && (
-            <span className="font-semibold text-destructive">
-              {" "}
-              This is a production connection.
-            </span>
-          )}
+          {production && <ProductionWarning />}
         </>
       }
       confirmText="delete"

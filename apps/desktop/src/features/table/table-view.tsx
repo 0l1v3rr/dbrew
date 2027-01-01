@@ -1,6 +1,6 @@
 import { PlusIcon, UnplugIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
-import type { TableColumn, TableSort } from "@/bindings.gen.ts";
+import type { RowChange, TableColumn, TableSort } from "@/bindings.gen.ts";
 import { DataGrid } from "@/components/data-grid/data-grid.tsx";
 import type { SelectionStats } from "@/components/data-grid/selection-stats.ts";
 import type { DataGridCell, SortState } from "@/components/data-grid/types.ts";
@@ -21,6 +21,7 @@ import { type Connection, connectionName } from "@/features/connections/types.ts
 import { usePreferences } from "@/features/settings/use-preferences.ts";
 import { saveTable } from "@/features/table/api.ts";
 import { DeleteRowsDialog } from "@/features/table/delete-rows-dialog.tsx";
+import { ReviewChangesDialog } from "@/features/table/review-changes-dialog.tsx";
 import {
   reconcileColumnSettings,
   shownColumns,
@@ -34,7 +35,6 @@ import { TableFooter } from "@/features/table/table-footer.tsx";
 import {
   addCondition,
   copyRows,
-  describeKey,
   describeRows,
   emptyRow,
   isNewRow,
@@ -83,12 +83,14 @@ export function TableView({
   const [stats, setStats] = useState<SelectionStats | null>(null);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [reviewing, setReviewing] = useState<RowChange[] | null>(null);
   const [deleting, setDeleting] = useState({ open: false, rowKeys: noKeys });
   const [refreshSeconds, setRefreshSeconds] = useState(0);
 
   const { page, request, rows } = data;
   const tableColumns = page?.columns ?? noColumns;
   const editable = page !== null && page.readOnly === null;
+  const production = connection.environment === "production";
   const loading = data.loading || status === "connecting";
 
   useAutoRefresh(
@@ -147,29 +149,50 @@ export function TableView({
     }
   };
 
-  const save = async (): Promise<void> => {
+  const saveChanges = async (changes: RowChange[]): Promise<void> => {
+    await saveTable(connection.id, table, changes);
+    pending.discard();
+    counts.clear();
+    data.reload();
+    toast.add({
+      title: "Changes Saved",
+      description: `${String(changes.length)} ${changes.length === 1 ? "change was" : "changes were"} saved in one transaction.`,
+      type: "success",
+    });
+  };
+
+  const review = (): void => {
     const changes = toRowChanges(pending.changes, tableColumns);
-    if (changes.length === 0 || saving) {
+    if (changes.length > 0 && !saving && reviewing === null) {
+      setFailure(null);
+      setReviewing(changes);
+    }
+  };
+
+  const save = async (): Promise<void> => {
+    if (production) {
+      review();
+      return;
+    }
+    const changes = toRowChanges(pending.changes, tableColumns);
+    if (changes.length === 0 || saving || reviewing !== null) {
       return;
     }
     setSaving(true);
     setFailure(null);
     try {
-      await saveTable(connection.id, table, changes);
-      pending.discard();
-      counts.clear();
-      data.reload();
-      toast.add({
-        title: "Changes Saved",
-        description: `${String(changes.length)} ${changes.length === 1 ? "change was" : "changes were"} saved in one transaction.`,
-        type: "success",
-      });
+      await saveChanges(changes);
     } catch (error) {
       setFailure(errorMessage(error));
     } finally {
       setSaving(false);
     }
   };
+
+  const savedKeys = useMemo(
+    () => deleting.rowKeys.filter((key) => !isNewRow(key)),
+    [deleting.rowKeys],
+  );
 
   const requestDelete = (rowKeys: readonly string[]): void => {
     if (rowKeys.every(isNewRow)) {
@@ -181,16 +204,18 @@ export function TableView({
 
   const deleteRows = async (): Promise<void> => {
     const { rowKeys } = deleting;
-    const saved = rowKeys.filter((key) => !isNewRow(key));
     setDeleting({ open: false, rowKeys });
     setFailure(null);
     try {
-      await saveTable(connection.id, table, toDeletes(saved));
+      await saveTable(connection.id, table, toDeletes(savedKeys));
       pending.forget(rowKeys);
       counts.clear();
       data.reload();
       toast.add({
-        title: saved.length === 1 ? "Row Deleted" : `${saved.length.toLocaleString()} Rows Deleted`,
+        title:
+          savedKeys.length === 1
+            ? "Row Deleted"
+            : `${savedKeys.length.toLocaleString()} Rows Deleted`,
         type: "success",
       });
     } catch (error) {
@@ -376,7 +401,7 @@ export function TableView({
         selectedCount={selectedKeys.length}
         stats={stats}
         readOnly={page?.readOnly ?? null}
-        production={connection.environment === "production"}
+        production={production}
         rows={
           page === null
             ? ""
@@ -404,6 +429,7 @@ export function TableView({
           counts.stop(table, request.filter);
         }}
         onSave={() => void save()}
+        onReview={review}
         onCancel={pending.discard}
         onAddRow={addRow}
         onDuplicate={() => {
@@ -425,15 +451,30 @@ export function TableView({
       />
       <DeleteRowsDialog
         open={deleting.open}
-        table={title}
-        rows={deleting.rowKeys
-          .filter((key) => !isNewRow(key))
-          .map((key) => describeKey(key, tableColumns))}
+        connectionId={connection.id}
+        table={table}
+        title={title}
+        production={production}
+        columns={tableColumns}
+        rowKeys={savedKeys}
         onCancel={() => {
           setDeleting((current) => ({ ...current, open: false }));
         }}
         onConfirm={() => void deleteRows()}
       />
+      {reviewing && (
+        <ReviewChangesDialog
+          connectionId={connection.id}
+          table={table}
+          title={title}
+          production={production}
+          changes={reviewing}
+          onSave={saveChanges}
+          onClose={() => {
+            setReviewing(null);
+          }}
+        />
+      )}
     </div>
   );
 }

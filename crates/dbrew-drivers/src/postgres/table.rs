@@ -1,6 +1,7 @@
 use dbrew_core::{RowChange, TablePage, TableQuery};
 use sqlx::{AssertSqlSafe, PgConnection, PgPool, Row};
 
+use super::structure::DDL;
 use super::{DIALECT, data_kind};
 use crate::DriverError;
 use crate::sql::{self, Bind, Column, Relation};
@@ -113,6 +114,17 @@ pub(super) async fn page(
         .map(|row| (0..row.len()).map(|index| row.try_get(index)).collect())
         .collect::<Result<_, sqlx::Error>>()?;
     relation.page(query, rows)
+}
+
+pub(super) async fn changes_sql(
+    pool: &PgPool,
+    table: &str,
+    changes: &[RowChange],
+) -> Result<String, DriverError> {
+    let mut connection = pool.acquire().await?;
+    load(&mut connection, table)
+        .await?
+        .changes_sql(&DIALECT, |text| DDL.literal(text), changes)
 }
 
 /// Applies the changes in one transaction. An update or delete that does not hit exactly one

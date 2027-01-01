@@ -50,7 +50,11 @@ is drawn on a canvas, so check `get_diagram` in the running app, also with the w
 - SQL generation for pending changes, including quoting and NULLs.
 - The table view through its pure parts (`table-rows.ts`, `table-columns.ts`, `pending-changes.ts`,
   `clipboard-text.ts`), its hook and its bottom bar. The grid itself draws on a canvas, which
-  jsdom does not have: check it in the running app.
+  jsdom does not have: check it in the running app. `table-view.test.tsx` mocks it, to test what
+  Save, Review SQL and Delete Rows ask before they write (D-060).
+- The SQL shown for row changes, per engine against the test databases: it is run, and has to leave
+  the same values, with quotes, backslashes, NULL and binary data. Which statements have no `WHERE`
+  of their own is unit tested in `sql/scan.rs`.
 - The diagram through its pure parts (`diagram-model.ts`, `diagram-layout.ts`,
   `diagram-scene.ts`, `viewport.ts`), its hook and its DOM parts (toolbar, Tables picker). The
   canvas (drawing, pan, zoom, drag, the saved image) is checked in the running app. Whether a

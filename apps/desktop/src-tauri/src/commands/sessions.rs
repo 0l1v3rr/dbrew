@@ -347,6 +347,17 @@ pub async fn count_rows(
     Ok(sessions.count_rows(&id, &run_id, &table, &filter).await?)
 }
 
+/// The SQL `save_table` runs for the changes, for the user to read.
+#[tauri::command]
+pub async fn table_changes_sql(
+    sessions: State<'_, Sessions>,
+    id: String,
+    table: String,
+    changes: Vec<RowChange>,
+) -> Result<String, CommandError> {
+    Ok(sessions.changes_sql(&id, &table, &changes).await?)
+}
+
 #[tauri::command]
 pub async fn save_table(
     sessions: State<'_, Sessions>,
@@ -355,6 +366,16 @@ pub async fn save_table(
     changes: Vec<RowChange>,
 ) -> Result<(), CommandError> {
     Ok(sessions.apply_changes(&id, &table, &changes).await?)
+}
+
+/// The statements to ask about before `run_query`: an `UPDATE` or `DELETE` without a `WHERE`.
+#[tauri::command]
+pub async fn unfiltered_writes(
+    sessions: State<'_, Sessions>,
+    id: String,
+    sql: String,
+) -> Result<Vec<String>, CommandError> {
+    Ok(sessions.unfiltered_writes(&id, &sql).await?)
 }
 
 #[tauri::command]

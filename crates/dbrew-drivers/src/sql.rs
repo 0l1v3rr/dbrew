@@ -26,7 +26,9 @@ pub(crate) use relation::{Bind, Column, Encode, Relation};
 pub(crate) use results::{Results, Runs};
 #[cfg(test)]
 pub(crate) use scan::cases as filter_cases;
-pub(crate) use scan::{check_filter, checks, single_statement, unwrapped, words};
+pub(crate) use scan::{
+    check_filter, checks, single_statement, unfiltered_writes, unwrapped, words,
+};
 pub(crate) use tree::{Catalog, tree};
 
 /// How a quoted string treats a backslash.

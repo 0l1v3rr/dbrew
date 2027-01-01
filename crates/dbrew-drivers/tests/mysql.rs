@@ -9,7 +9,10 @@ use dbrew_drivers::{DriverError, test};
 
 mod common;
 
-use common::{Server, SqlConnection, cells, child, labels, names, password, rows, texts};
+use common::{
+    NASTY, Server, SqlConnection, cells, child, labels, names, password, rows, run_shown_changes,
+    shown_rows, texts,
+};
 
 const DB: Server = Server {
     engine: Engine::Mysql,
@@ -478,6 +481,29 @@ async fn inserts_updates_and_deletes_a_row() {
             0
         )
     );
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn shows_row_changes_as_sql_that_does_the_same() {
+    let driver = DB.driver(&DB.shop()).await;
+    driver
+        .run_query(
+            "create",
+            "DROP TABLE IF EXISTS preview_scratch; \
+             CREATE TABLE preview_scratch (id bigint unsigned PRIMARY KEY, note text, data varbinary(8))",
+        )
+        .await
+        .unwrap();
+
+    let left = run_shown_changes(&driver, "`shop`.`preview_scratch`", NASTY, "0xCAFE").await;
+    driver
+        .run_query("drop", "DROP TABLE preview_scratch")
+        .await
+        .unwrap();
+    driver.close().await;
+
+    assert_eq!(left, shown_rows("0xCAFE"));
 }
 
 #[tokio::test]

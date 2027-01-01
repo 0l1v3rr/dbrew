@@ -88,6 +88,10 @@ pub trait Driver: Send + Sync {
     /// Cancels a run on the server, which makes its `run_query` fail. A run that has ended is
     /// left alone.
     async fn stop_query(&self, run_id: &str) -> Result<(), DriverError>;
+    /// The statements in `text` that change or delete every row of a table because a `WHERE` is
+    /// missing, for a question before `run_query`. It catches mistakes and is no protection: what
+    /// it cannot read is not in the list.
+    fn unfiltered_writes(&self, text: &str) -> Vec<String>;
     /// The tables and SQL of the connection; an error for an engine that has none.
     fn sql(&self) -> Result<&(dyn SqlDriver + 'static), DriverError>;
     /// The keys of the connection; an error for an engine that has none.
@@ -127,6 +131,9 @@ pub trait SqlDriver: Send + Sync {
     /// counts all. It reads them, so it can take long: `run_id` works as in `run_query`.
     async fn count_rows(&self, run_id: &str, table: &str, filter: &str)
     -> Result<f64, DriverError>;
+    /// The SQL of row changes with the values in it, for the user to read. `apply_changes` runs the
+    /// same statements with the values bound.
+    async fn changes_sql(&self, table: &str, changes: &[RowChange]) -> Result<String, DriverError>;
     /// Applies all changes or none of them.
     async fn apply_changes(&self, table: &str, changes: &[RowChange]) -> Result<(), DriverError>;
 }
@@ -171,6 +178,10 @@ impl Driver for Tunneled {
 
     async fn stop_query(&self, run_id: &str) -> Result<(), DriverError> {
         self.driver.stop_query(run_id).await
+    }
+
+    fn unfiltered_writes(&self, text: &str) -> Vec<String> {
+        self.driver.unfiltered_writes(text)
     }
 
     fn sql(&self) -> Result<&(dyn SqlDriver + 'static), DriverError> {

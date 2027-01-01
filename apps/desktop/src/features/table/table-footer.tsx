@@ -41,6 +41,7 @@ export type TableFooterProps = {
   onCountRows: () => void;
   onStopCounting: () => void;
   onSave: () => void;
+  onReview: () => void;
   onCancel: () => void;
   onAddRow: () => void;
   onDuplicate: () => void;
@@ -98,6 +99,7 @@ export function TableFooter({
   onCountRows,
   onStopCounting,
   onSave,
+  onReview,
   onCancel,
   onAddRow,
   onDuplicate,
@@ -140,6 +142,7 @@ export function TableFooter({
         shortcut={["mod", "s"]}
         busy={saving}
         onAction={onSave}
+        onReview={production ? undefined : onReview}
         onCancel={onCancel}
       />
       {divider}

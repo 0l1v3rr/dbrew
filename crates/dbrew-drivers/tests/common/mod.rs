@@ -8,8 +8,8 @@ use std::ops::Deref;
 use std::sync::Arc;
 
 use dbrew_core::{
-    ConnectionConfig, ConnectionSecrets, Endpoint, Engine, FieldValue, QueryResult, SchemaNode,
-    ServerEndpoint, TablePage, TableQuery,
+    ConnectionConfig, ConnectionSecrets, Endpoint, Engine, FieldValue, QueryResult, RowChange,
+    SchemaNode, ServerEndpoint, TablePage, TableQuery,
 };
 use dbrew_drivers::{Driver, DriverError, SqlDriver, connect, test};
 
@@ -172,4 +172,50 @@ pub fn names(result: &QueryResult) -> Vec<&str> {
         .iter()
         .map(|column| column.name.as_str())
         .collect()
+}
+
+/// Runs the SQL that is shown for row changes and gives the rows it leaves. `table` has the columns
+/// `id`, `note` and `data`, and is empty.
+pub async fn run_shown_changes(
+    driver: &SqlConnection,
+    table: &str,
+    note: &str,
+    data: &str,
+) -> Vec<Vec<Option<String>>> {
+    let insert = |id: &str| RowChange::Insert {
+        values: texts(&[("id", Some(id)), ("note", Some(note)), ("data", Some(data))]),
+    };
+    let changes = [
+        insert("1"),
+        insert("2"),
+        insert("3"),
+        RowChange::Update {
+            key: vec!["2".to_owned()],
+            values: texts(&[("note", None), ("data", None)]),
+        },
+        RowChange::Delete {
+            key: vec!["3".to_owned()],
+        },
+    ];
+
+    let sql = driver.changes_sql(table, &changes).await.unwrap();
+    driver.run_query("shown", &sql).await.unwrap();
+
+    let page = driver.table_page(table, &rows(10)).await.unwrap();
+    page.rows.into_iter().map(|row| row.values).collect()
+}
+
+/// A text that a literal gets wrong when it does not escape it.
+pub const NASTY: &str = "O'Brien \\' \\n \\\\ -- ; $1 ? \n\u{e1}";
+
+/// The rows `run_shown_changes` leaves when every value arrived as it is.
+pub fn shown_rows(data: &str) -> Vec<Vec<Option<String>>> {
+    vec![
+        vec![
+            Some("1".to_owned()),
+            Some(NASTY.to_owned()),
+            Some(data.to_owned()),
+        ],
+        vec![Some("2".to_owned()), None, None],
+    ]
 }

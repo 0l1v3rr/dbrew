@@ -14,7 +14,7 @@ use crate::sql::checks;
 use crate::sql::structure::{self, Comments, Ddl, IndexColumn, KeyColumn, Structures, Target};
 
 // SQLite has no TRUNCATE: a DELETE without a condition is its way to empty a table.
-const DDL: Ddl = Ddl {
+pub(super) const DDL: Ddl = Ddl {
     dialect: &DIALECT,
     quote: '"',
     truncate: "DELETE FROM",

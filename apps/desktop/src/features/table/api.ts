@@ -5,7 +5,12 @@ import {
   type TablePage_Serialize,
   type TableQuery_Deserialize,
 } from "@/bindings.gen.ts";
-import { countDemoRows, loadDemoTable, saveDemoTable } from "@/features/table/demo-table.ts";
+import {
+  countDemoRows,
+  demoChangesSql,
+  loadDemoTable,
+  saveDemoTable,
+} from "@/features/table/demo-table.ts";
 
 export type TablePage = TablePage_Serialize;
 export type TableQuery = TableQuery_Deserialize;
@@ -38,6 +43,17 @@ export async function countRows(
     throw new Error("The database returned no count.");
   }
   return rows;
+}
+
+/** The SQL `saveTable` runs for the changes, for the user to read. */
+export async function tableChangesSql(
+  connectionId: string,
+  table: string,
+  changes: RowChange[],
+): Promise<string> {
+  return isTauri()
+    ? commands.tableChangesSql(connectionId, table, changes)
+    : demoChangesSql(table, changes);
 }
 
 export async function saveTable(

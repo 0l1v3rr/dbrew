@@ -1,6 +1,11 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { commands, type QueryResult } from "@/bindings.gen.ts";
-import { runDemoQuery, stopDemoQuery } from "@/features/query/demo-query.ts";
+import { demoUnfilteredWrites, runDemoQuery, stopDemoQuery } from "@/features/query/demo-query.ts";
+
+/** The statements that change every row of a table because a WHERE is missing. */
+export async function unfilteredWrites(connectionId: string, sql: string): Promise<string[]> {
+  return isTauri() ? commands.unfilteredWrites(connectionId, sql) : demoUnfilteredWrites(sql);
+}
 
 export async function runQuery(
   connectionId: string,

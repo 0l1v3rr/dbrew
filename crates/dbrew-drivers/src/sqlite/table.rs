@@ -1,6 +1,7 @@
 use dbrew_core::{RowChange, TablePage, TableQuery};
 use sqlx::{AssertSqlSafe, Connection, SqliteConnection, SqlitePool};
 
+use super::structure::DDL;
 use super::{DIALECT, data_kind, quote, table_name, texts};
 use crate::DriverError;
 use crate::sql::{self, Bind, Column, Encode, Relation};
@@ -95,6 +96,17 @@ pub(super) async fn page(
         .map(texts)
         .collect::<Result<_, DriverError>>()?;
     relation.page(query, rows)
+}
+
+pub(super) async fn changes_sql(
+    pool: &SqlitePool,
+    table: &str,
+    changes: &[RowChange],
+) -> Result<String, DriverError> {
+    let mut connection = pool.acquire().await?;
+    load(&mut connection, table)
+        .await?
+        .changes_sql(&DIALECT, |text| DDL.literal(text), changes)
 }
 
 /// Applies the changes in one transaction, which takes the write lock at once. An update or

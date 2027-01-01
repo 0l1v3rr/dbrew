@@ -55,7 +55,11 @@ export const commands = {
 	changeKey: (id: string, change: KeyChange_Deserialize, shown: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("change_key", { id, change, shown }, options),
 	/** Every row the filter leaves, counted. `stop_query` stops it by `run_id`. */
 	countRows: (id: string, runId: string, table: string, filter: string, options?: InvokeOptions) => __TAURI_INVOKE<number | null>("count_rows", { id, runId, table, filter }, options),
+	/** The SQL `save_table` runs for the changes, for the user to read. */
+	tableChangesSql: (id: string, table: string, changes: RowChange[], options?: InvokeOptions) => __TAURI_INVOKE<string>("table_changes_sql", { id, table, changes }, options),
 	saveTable: (id: string, table: string, changes: RowChange[], options?: InvokeOptions) => __TAURI_INVOKE<null>("save_table", { id, table, changes }, options),
+	/** The statements to ask about before `run_query`: an `UPDATE` or `DELETE` without a `WHERE`. */
+	unfilteredWrites: (id: string, sql: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("unfiltered_writes", { id, sql }, options),
 	runQuery: (id: string, runId: string, sql: string, options?: InvokeOptions) => __TAURI_INVOKE<QueryResult>("run_query", { id, runId, sql }, options),
 	stopQuery: (id: string, runId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("stop_query", { id, runId }, options),
 	connectionsToReconnect: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("connections_to_reconnect", undefined, options),

@@ -1,4 +1,4 @@
-import { CheckIcon, Undo2Icon } from "lucide-react";
+import { CheckIcon, FileCodeIcon, Undo2Icon } from "lucide-react";
 import type { ShortcutKey } from "@/components/shortcut.tsx";
 import { TooltipIconButton } from "@/components/tooltip-icon-button.tsx";
 import { Spinner } from "@/components/ui/spinner.tsx";
@@ -10,6 +10,8 @@ export type PendingActionsProps = {
   shortcut?: ShortcutKey[];
   busy?: boolean;
   onAction: () => void;
+  /** Shows the SQL first, where the first button does not. */
+  onReview?: () => void;
   onCancel: () => void;
 };
 
@@ -23,6 +25,7 @@ export function PendingActions({
   shortcut,
   busy = false,
   onAction,
+  onReview,
   onCancel,
 }: PendingActionsProps): React.JSX.Element {
   const disabled = count === 0 || busy;
@@ -40,6 +43,12 @@ export function PendingActions({
         {busy ? <Spinner data-icon="inline-start" /> : <CheckIcon data-icon="inline-start" />}
         <span className="@max-2xl:hidden">{action}</span>
       </TooltipIconButton>
+      {onReview && (
+        <TooltipIconButton label="Review SQL" size="xs" disabled={disabled} onClick={onReview}>
+          <FileCodeIcon data-icon="inline-start" />
+          <span className="@max-2xl:hidden">Review SQL</span>
+        </TooltipIconButton>
+      )}
       <TooltipIconButton
         label="Cancel Changes"
         size="xs"

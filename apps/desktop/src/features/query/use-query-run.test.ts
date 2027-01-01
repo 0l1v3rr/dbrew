@@ -14,7 +14,7 @@ const rows: QueryResult = {
 describe("useQueryRun", () => {
   it("runs the SQL on the connection and keeps the result", async () => {
     const runQuery = vi.fn(() => rows);
-    mockCommands({ run_query: runQuery });
+    mockCommands({ unfiltered_writes: () => [], run_query: runQuery });
     const onDone = vi.fn();
     const { result } = renderHook(() => useQueryRun("c1", onDone));
 
@@ -31,6 +31,7 @@ describe("useQueryRun", () => {
 
   it("shows the message of the database when the SQL fails", async () => {
     mockCommands({
+      unfiltered_writes: () => [],
       run_query: () => {
         throw new Error('relation "nowhere" does not exist');
       },
@@ -49,7 +50,7 @@ describe("useQueryRun", () => {
 
   it("does not start a second run while one is running", async () => {
     const runQuery = vi.fn(() => new Promise(() => undefined));
-    mockCommands({ run_query: runQuery });
+    mockCommands({ unfiltered_writes: () => [], run_query: runQuery });
     const { result } = renderHook(() => useQueryRun("c1", vi.fn()));
 
     act(() => {
@@ -77,11 +78,14 @@ describe("useQueryRun", () => {
           };
         }),
     );
-    mockCommands({ run_query: runQuery, stop_query: stopQuery });
+    mockCommands({ unfiltered_writes: () => [], run_query: runQuery, stop_query: stopQuery });
     const { result } = renderHook(() => useQueryRun("c1", vi.fn()));
 
     act(() => {
       result.current.run("SELECT pg_sleep(30)");
+    });
+    await waitFor(() => {
+      expect(result.current.running).toBe(true);
     });
     act(() => {
       result.current.stop();
@@ -94,6 +98,93 @@ describe("useQueryRun", () => {
     expect(runQuery).toHaveBeenCalledWith(expect.objectContaining(stopQuery.mock.calls[0]?.[0]));
     expect(result.current.error).toBe("canceling statement due to user request");
     expect(result.current.running).toBe(false);
+  });
+
+  it("asks before it runs a statement without a WHERE", async () => {
+    const runQuery = vi.fn(() => rows);
+    mockCommands({ unfiltered_writes: () => ["DELETE FROM orders"], run_query: runQuery });
+    const { result } = renderHook(() => useQueryRun("c1", vi.fn()));
+
+    act(() => {
+      result.current.run("DELETE FROM orders;");
+    });
+
+    await waitFor(() => {
+      expect(result.current.unfiltered).toEqual(["DELETE FROM orders"]);
+    });
+    expect(result.current.running).toBe(false);
+    expect(runQuery).not.toHaveBeenCalled();
+  });
+
+  it("runs exactly the SQL it asked about", async () => {
+    const runQuery = vi.fn(() => rows);
+    mockCommands({ unfiltered_writes: () => ["DELETE FROM orders"], run_query: runQuery });
+    const { result } = renderHook(() => useQueryRun("c1", vi.fn()));
+    act(() => {
+      result.current.run("SELECT 1; DELETE FROM orders;");
+    });
+    await waitFor(() => {
+      expect(result.current.unfiltered).not.toBeNull();
+    });
+
+    act(() => {
+      result.current.runAnyway();
+    });
+
+    await waitFor(() => {
+      expect(result.current.result).toEqual(rows);
+    });
+    expect(result.current.unfiltered).toBeNull();
+    expect(runQuery).toHaveBeenCalledWith(
+      expect.objectContaining({ sql: "SELECT 1; DELETE FROM orders;" }),
+    );
+  });
+
+  it("runs nothing after Cancel, and can run again", async () => {
+    const runQuery = vi.fn(() => rows);
+    const risky = vi.fn(() => ["DELETE FROM orders"]);
+    mockCommands({ unfiltered_writes: risky, run_query: runQuery });
+    const { result } = renderHook(() => useQueryRun("c1", vi.fn()));
+    act(() => {
+      result.current.run("DELETE FROM orders");
+    });
+    await waitFor(() => {
+      expect(result.current.unfiltered).not.toBeNull();
+    });
+
+    act(() => {
+      result.current.cancel();
+    });
+    expect(runQuery).not.toHaveBeenCalled();
+    risky.mockReturnValue([]);
+    act(() => {
+      result.current.run("SELECT 1");
+    });
+
+    await waitFor(() => {
+      expect(runQuery).toHaveBeenCalledTimes(1);
+    });
+    expect(runQuery).toHaveBeenCalledWith(expect.objectContaining({ sql: "SELECT 1" }));
+  });
+
+  it("runs nothing when the SQL could not be checked", async () => {
+    const runQuery = vi.fn(() => rows);
+    mockCommands({
+      unfiltered_writes: () => {
+        throw new Error("the connection is not open");
+      },
+      run_query: runQuery,
+    });
+    const { result } = renderHook(() => useQueryRun("c1", vi.fn()));
+
+    act(() => {
+      result.current.run("DELETE FROM orders");
+    });
+
+    await waitFor(() => {
+      expect(result.current.error).toBe("the connection is not open");
+    });
+    expect(runQuery).not.toHaveBeenCalled();
   });
 
   it("has nothing to stop when no run is going", () => {

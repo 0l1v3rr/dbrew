@@ -15,7 +15,6 @@ Format: `- **Name:** one sentence. (date, who)`
   (2026-12-15, Oliver)
 - **Command palette:** Cmd+K to jump to any table, connection or saved query. (2026-12-15, Oliver)
 - **Schema diff:** compare two environments and generate the migration SQL. (2026-12-15, Oliver)
-- **Guard rails:** warn before UPDATE or DELETE without WHERE. (2026-12-15, Oliver)
 - **Redis extras:** delete a group of keys, the expiry of a hash field, add to a stream, completion of commands and key names, a warning before `FLUSHALL`, `MONITOR` and
   `SUBSCRIBE` in a tab of their own, New Query on a key, a CA file and client certificates for TLS, Cluster and Sentinel, consumer groups of a stream, content of time series and
   vector sets. (2026-12-31, Claude)
@@ -62,12 +61,6 @@ Format: `- **Name:** one sentence. (date, who)`
 - **One session per query tab:** keep a connection per tab so BEGIN, SET and temporary tables
   last between runs, like psql. Today every run is a session of its own (D-039). (2026-12-18,
   Claude)
-- **SQL preview before Save:** show the statements the pending changes will run, with the
-  `SqlDiffViewer`. (2026-12-17, Claude)
-- **Confirm on production:** Save and Delete on a prod connection ask first and show the SQL.
-  (2026-12-17, Claude)
-- **Unsaved tabs:** a dot on a tab with pending changes and a question before closing it or
-  quitting. (2026-12-17, Claude)
 - **Typed cell editors:** date picker, boolean and enum selects, a JSON editor in the cell
   inspector. Today everything is text (D-035). (2026-12-17, Claude)
 - **Filter history:** the last filters per table with arrow up, and saved filters per project.
@@ -79,3 +72,7 @@ Format: `- **Name:** one sentence. (date, who)`
 - **SSH extras:** read `~/.ssh/known_hosts` and `~/.ssh/config`, jump hosts, the SSH agent on
   Windows, one SSH session shared by the connections of a bastion, a list of trusted servers to
   review and forget. (2026-12-17, Claude)
+- **Quit with unsaved changes:** ask before the app closes while a tab has pending changes. Closing
+  the tab asks already. (2026-12-17, Claude)
+- **Confirm writes in a query tab on production:** ask before any statement that changes something,
+  if the question for a missing `WHERE` turns out not to be enough (D-060). (2027-01-01, Claude)

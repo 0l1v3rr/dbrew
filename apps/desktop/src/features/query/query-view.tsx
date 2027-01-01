@@ -26,6 +26,7 @@ import { describeResult, resultText, toResultGrid } from "@/features/query/query
 import { toSqlTables } from "@/features/query/query-tabs.ts";
 import { SampleBar } from "@/features/query/sample-bar.tsx";
 import { findSchemaNode } from "@/features/query/sample-statements.ts";
+import { UnfilteredWritesDialog } from "@/features/query/unfiltered-writes-dialog.tsx";
 import { useQueryRun } from "@/features/query/use-query-run.ts";
 import { usePreferences } from "@/features/settings/use-preferences.ts";
 import { TableError } from "@/features/table/table-error.tsx";
@@ -198,6 +199,12 @@ export function QueryView({
           </div>
         </ResizablePanel>
       </ResizablePanelGroup>
+      <UnfilteredWritesDialog
+        statements={query.unfiltered}
+        production={connection.environment === "production"}
+        onRun={query.runAnyway}
+        onCancel={query.cancel}
+      />
       <StatusBar>
         {connection.environment === "production" && <ProductionBadge />}
         <span className="ml-auto flex items-center gap-4">

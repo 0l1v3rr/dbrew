@@ -44,6 +44,13 @@ function demoResult(sql: string): QueryResult {
   };
 }
 
+export function demoUnfilteredWrites(sql: string): string[] {
+  return sql
+    .split(";")
+    .map((statement) => statement.trim())
+    .filter((statement) => /^(update|delete)\b/i.test(statement) && !/\bwhere\b/i.test(statement));
+}
+
 export function runDemoQuery(runId: string, sql: string): Promise<QueryResult> {
   const seconds = Number(/pg_sleep\((\d+)\)/i.exec(sql)?.[1] ?? 0);
 

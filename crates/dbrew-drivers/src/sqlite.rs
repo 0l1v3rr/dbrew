@@ -333,6 +333,10 @@ impl Driver for Sqlite {
         Ok(())
     }
 
+    fn unfiltered_writes(&self, text: &str) -> Vec<String> {
+        sql::unfiltered_writes(text, &DIALECT)
+    }
+
     fn sql(&self) -> Result<&(dyn SqlDriver + 'static), DriverError> {
         Ok(self)
     }
@@ -420,6 +424,10 @@ impl SqlDriver for Sqlite {
         filter: &str,
     ) -> Result<f64, DriverError> {
         sql::structure::count_rows(self, run_id, table, filter).await
+    }
+
+    async fn changes_sql(&self, table: &str, changes: &[RowChange]) -> Result<String, DriverError> {
+        table::changes_sql(&self.pool, table, changes).await
     }
 
     async fn apply_changes(&self, table: &str, changes: &[RowChange]) -> Result<(), DriverError> {

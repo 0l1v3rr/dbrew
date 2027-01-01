@@ -42,10 +42,12 @@ its own is the update check, which you can turn off.
   runs. Read functions and triggers with their source, and see the values of an enum.
 - **Data grid:** filter with a SQL `WHERE`, sort by several columns, pick columns, page through
   large tables, auto refresh every few seconds. Edit, add, duplicate and delete rows, saved in one
-  transaction; a tab with unsaved edits shows a dot and asks before it closes. Count, Sum and
+  transaction, and review the SQL before you save; on production DBrew always shows it first. A tab
+  with unsaved edits shows a dot and asks before it closes. Count, Sum and
   Average of the selected cells in the bottom bar.
 - **SQL editor:** query tabs with completion, run the statement under the cursor or the selection,
-  stop a running query, sample statements for a table.
+  stop a running query, sample statements for a table. DBrew asks before it runs an `UPDATE` or
+  `DELETE` without a `WHERE`.
 - **ER diagram:** the tables of a connection on a canvas you can pan and zoom, with the relations
   drawn between the keys, badges for keys, indexes and nullable fields and row counts. Move
   tables, hide some, search, save the whole diagram as an image.

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { ChangePreview } from "@/components/change-preview.tsx";
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog.tsx";
+import { ProductionWarning } from "@/components/production-warning.tsx";
 import { Checkbox } from "@/components/ui/checkbox.tsx";
 import { Field, FieldLabel } from "@/components/ui/field.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
@@ -58,12 +59,7 @@ export function StructureChangeDialog({
       description={
         <>
           {text?.description}
-          {production && (
-            <span className="font-semibold text-destructive">
-              {" "}
-              This is a production connection.
-            </span>
-          )}
+          {production && <ProductionWarning />}
         </>
       }
       confirmText={text?.confirmText ?? connectionName}

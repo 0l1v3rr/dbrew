@@ -160,6 +160,20 @@ impl Sessions {
             .await
     }
 
+    /// The SQL of row changes, for the user to read.
+    pub async fn changes_sql(
+        &self,
+        id: &str,
+        table: &str,
+        changes: &[RowChange],
+    ) -> Result<String, DriverError> {
+        self.driver(id)
+            .await?
+            .sql()?
+            .changes_sql(table, changes)
+            .await
+    }
+
     pub async fn apply_changes(
         &self,
         id: &str,
@@ -171,6 +185,15 @@ impl Sessions {
             .sql()?
             .apply_changes(table, changes)
             .await
+    }
+
+    /// The statements in `text` that change every row of a table because a `WHERE` is missing.
+    pub async fn unfiltered_writes(
+        &self,
+        id: &str,
+        text: &str,
+    ) -> Result<Vec<String>, DriverError> {
+        Ok(self.driver(id).await?.unfiltered_writes(text))
     }
 
     pub async fn run_query(

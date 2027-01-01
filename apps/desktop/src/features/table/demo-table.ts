@@ -114,6 +114,33 @@ export async function countDemoRows(table: string, filter: string): Promise<numb
   return filtered(rowsOf(table), filter).length;
 }
 
+function demoLiteral(value: string | null | undefined): string {
+  return typeof value === "string" ? `'${value.replaceAll("'", "''")}'` : "NULL";
+}
+
+export function demoChangesSql(table: string, changes: readonly RowChange[]): string {
+  return changes
+    .map((change) => {
+      if (change.kind === "insert") {
+        const columns = Object.keys(change.values).join(", ");
+        if (columns === "") {
+          return `INSERT INTO ${table} DEFAULT VALUES;`;
+        }
+        const values = Object.values(change.values).map(demoLiteral).join(", ");
+        return `INSERT INTO ${table} (${columns}) VALUES (${values});`;
+      }
+      const row = `WHERE id = ${demoLiteral(change.key[0])}`;
+      if (change.kind === "delete") {
+        return `DELETE FROM ${table} ${row};`;
+      }
+      const values = Object.entries(change.values).map(
+        ([column, value]) => `${column} = ${demoLiteral(value)}`,
+      );
+      return `UPDATE ${table} SET ${values.join(", ")} ${row};`;
+    })
+    .join("\n");
+}
+
 export function saveDemoTable(table: string, changes: readonly RowChange[]): void {
   let rows = rowsOf(table);
 

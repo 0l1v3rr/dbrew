@@ -320,6 +320,10 @@ impl Driver for Redis {
         Ok(())
     }
 
+    fn unfiltered_writes(&self, _text: &str) -> Vec<String> {
+        Vec::new()
+    }
+
     fn sql(&self) -> Result<&(dyn SqlDriver + 'static), DriverError> {
         Err(NO_SQL)
     }

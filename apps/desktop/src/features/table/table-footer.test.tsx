@@ -23,6 +23,7 @@ function renderFooter(overrides: Partial<TableFooterProps> = {}): TableFooterPro
     onCountRows: vi.fn(),
     onStopCounting: vi.fn(),
     onSave: vi.fn(),
+    onReview: vi.fn(),
     onCancel: vi.fn(),
     onAddRow: vi.fn(),
     onDuplicate: vi.fn(),
@@ -52,6 +53,20 @@ describe("TableFooter", () => {
 
     expect(screen.getByText("3")).toBeInTheDocument();
     expect(props.onSave).toHaveBeenCalledOnce();
+  });
+
+  it("offers the SQL of the pending changes next to Save", () => {
+    const props = renderFooter({ pendingCount: 1 });
+
+    fireEvent.click(screen.getByRole("button", { name: "Review SQL" }));
+
+    expect(props.onReview).toHaveBeenCalledOnce();
+  });
+
+  it("has no Review SQL on production, where Save shows the SQL", () => {
+    renderFooter({ pendingCount: 1, production: true });
+
+    expect(screen.queryByRole("button", { name: "Review SQL" })).not.toBeInTheDocument();
   });
 
   it("disables Duplicate and Delete without selected rows", () => {

@@ -8,6 +8,7 @@ import {
   TriangleAlertIcon,
 } from "lucide-react";
 import { ProductionBadge } from "@/components/production-badge.tsx";
+import { ProductionWarning } from "@/components/production-warning.tsx";
 import { ReadOnlyBadge } from "@/components/read-only-badge.tsx";
 import { StatusBar } from "@/components/status-bar.tsx";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert.tsx";
@@ -196,7 +197,10 @@ export function FeedbackSection(): React.JSX.Element {
         description="The status bar closes a table or query view. A production connection shows the red Production badge in it."
         className="overflow-hidden p-0"
       >
-        <div className="h-24" />
+        <p className="h-24 p-4 text-sm text-muted-foreground">
+          3 changes to orders will be saved in one transaction.
+          <ProductionWarning />
+        </p>
         <StatusBar>
           <span className="flex items-center gap-1.5">
             <CircleIcon className="size-2 fill-success text-success" />

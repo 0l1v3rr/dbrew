@@ -43,8 +43,9 @@ Rough order, not dates. Each milestone should end with a usable app.
 
 - In-place editing, multi-row changes, copy and paste. Done as text editing: edit, add,
   duplicate and delete rows, saved in one transaction.
-- Next: typed editors (dates, booleans, enums), a pending changes tray with SQL preview, and a
-  confirmation that shows the SQL before saving changes on a production connection.
+- Done: Review SQL, a confirmation with the SQL before saving on a production connection, and a
+  question before an `UPDATE` or `DELETE` without a `WHERE` (D-060).
+- Next: typed editors (dates, booleans, enums).
 
 ## 0.6: SQL and ERD
 

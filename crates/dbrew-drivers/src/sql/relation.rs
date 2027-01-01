@@ -74,6 +74,9 @@ pub(crate) struct Statement<'a> {
     pub one_row: bool,
 }
 
+/// Writes a value into a statement: as a placeholder, or as the value itself.
+type WriteValue<'w, 'a> = dyn FnMut(Option<&'a str>) -> String + 'w;
+
 impl Relation {
     fn column(&self, name: &str) -> Result<&Column, DriverError> {
         self.columns
@@ -188,27 +191,23 @@ impl Relation {
 
     fn assignments<'a>(
         &self,
-        dialect: &Dialect,
         values: &'a BTreeMap<String, Option<String>>,
-        statement: &mut Statement<'a>,
+        write: &mut WriteValue<'_, 'a>,
     ) -> Result<Vec<(String, String)>, DriverError> {
         values
             .iter()
             .map(|(name, value)| {
                 let column = self.column(name)?;
                 let value = value.as_deref().map(column.encode).transpose()?;
-                statement.values.push(value);
-                let placeholder = (dialect.placeholder)(statement.values.len());
-                Ok((column.ident.clone(), column.write.around(&placeholder)))
+                Ok((column.ident.clone(), column.write.around(&write(value))))
             })
             .collect()
     }
 
     fn row_condition<'a>(
         &self,
-        dialect: &Dialect,
         key: &'a [String],
-        statement: &mut Statement<'a>,
+        write: &mut WriteValue<'_, 'a>,
     ) -> Result<String, DriverError> {
         let columns = self.key();
         if columns.is_empty() || columns.len() != key.len() {
@@ -220,44 +219,31 @@ impl Relation {
             .iter()
             .zip(key)
             .map(|(column, value)| {
-                statement.values.push(Some((column.encode)(value)?));
-                let placeholder = (dialect.placeholder)(statement.values.len());
-                Ok(format!(
-                    "{} = {}",
-                    column.ident,
-                    column.find.around(&placeholder)
-                ))
+                let value = write(Some((column.encode)(value)?));
+                Ok(format!("{} = {}", column.ident, column.find.around(&value)))
             })
             .collect::<Result<Vec<_>, DriverError>>()?;
         Ok(conditions.join(" AND "))
     }
 
-    pub(crate) fn statement<'a>(
+    fn change_sql<'a>(
         &self,
         dialect: &Dialect,
         change: &'a RowChange,
-    ) -> Result<Statement<'a>, DriverError> {
+        write: &mut WriteValue<'_, 'a>,
+    ) -> Result<String, DriverError> {
         let table = &self.ident;
-        let mut statement = Statement {
-            sql: String::new(),
-            values: Vec::new(),
-            one_row: true,
-        };
-        statement.sql = match change {
+        Ok(match change {
             RowChange::Insert { values } if values.is_empty() => {
-                statement.one_row = false;
                 format!("INSERT INTO {table} {}", dialect.default_row)
             }
             RowChange::Insert { values } => {
-                statement.one_row = false;
-                let (columns, placeholders): (Vec<_>, Vec<_>) = self
-                    .assignments(dialect, values, &mut statement)?
-                    .into_iter()
-                    .unzip();
+                let (columns, values): (Vec<_>, Vec<_>) =
+                    self.assignments(values, write)?.into_iter().unzip();
                 format!(
                     "INSERT INTO {table} ({}) VALUES ({})",
                     columns.join(", "),
-                    placeholders.join(", ")
+                    values.join(", ")
                 )
             }
             RowChange::Update { key, values } => {
@@ -265,22 +251,57 @@ impl Relation {
                     return Err(DriverError::InvalidChange("an update without values"));
                 }
                 let assignments: Vec<_> = self
-                    .assignments(dialect, values, &mut statement)?
+                    .assignments(values, write)?
                     .into_iter()
-                    .map(|(column, placeholder)| format!("{column} = {placeholder}"))
+                    .map(|(column, value)| format!("{column} = {value}"))
                     .collect();
-                let condition = self.row_condition(dialect, key, &mut statement)?;
+                let condition = self.row_condition(key, write)?;
                 format!(
                     "UPDATE {table} SET {} WHERE {condition}",
                     assignments.join(", ")
                 )
             }
             RowChange::Delete { key } => {
-                let condition = self.row_condition(dialect, key, &mut statement)?;
+                let condition = self.row_condition(key, write)?;
                 format!("DELETE FROM {table} WHERE {condition}")
             }
-        };
-        Ok(statement)
+        })
+    }
+
+    pub(crate) fn statement<'a>(
+        &self,
+        dialect: &Dialect,
+        change: &'a RowChange,
+    ) -> Result<Statement<'a>, DriverError> {
+        let mut values = Vec::new();
+        let sql = self.change_sql(dialect, change, &mut |value| {
+            values.push(value);
+            (dialect.placeholder)(values.len())
+        })?;
+        Ok(Statement {
+            sql,
+            values,
+            one_row: !matches!(change, RowChange::Insert { .. }),
+        })
+    }
+
+    /// The statements of the changes with their values in them, for the user to read.
+    pub(crate) fn changes_sql(
+        &self,
+        dialect: &Dialect,
+        literal: fn(&str) -> String,
+        changes: &[RowChange],
+    ) -> Result<String, DriverError> {
+        let statements = changes
+            .iter()
+            .map(|change| {
+                let sql = self.change_sql(dialect, change, &mut |value| {
+                    value.map_or_else(|| "NULL".to_owned(), literal)
+                })?;
+                Ok(format!("{sql};"))
+            })
+            .collect::<Result<Vec<_>, DriverError>>()?;
+        Ok(statements.join("\n"))
     }
 }
 
@@ -543,6 +564,39 @@ mod tests {
                 "DELETE FROM t WHERE \"order_id\" = find($1) AND \"line\" = find($2)",
                 vec![Some("7"), Some("2")]
             )
+        );
+    }
+
+    #[test]
+    fn shows_every_change_with_its_values() {
+        let quoted = |text: &str| format!("'{}'", text.replace('\'', "''"));
+        let changes = [
+            RowChange::Insert {
+                values: BTreeMap::new(),
+            },
+            RowChange::Insert {
+                values: values(&[("note", Some("O'Brien $1")), ("line", Some("3"))]),
+            },
+            RowChange::Update {
+                key: key(&["7", "2"]),
+                values: values(&[("note", None)]),
+            },
+            RowChange::Delete {
+                key: key(&["7", "2"]),
+            },
+        ];
+
+        let sql = order_items()
+            .changes_sql(&NUMBERED, quoted, &changes)
+            .unwrap();
+
+        assert_eq!(
+            sql,
+            "INSERT INTO t DEFAULT VALUES;\n\
+             INSERT INTO t (\"line\", \"note\") VALUES (write('3'), write('O''Brien $1'));\n\
+             UPDATE t SET \"note\" = write(NULL) \
+             WHERE \"order_id\" = find('7') AND \"line\" = find('2');\n\
+             DELETE FROM t WHERE \"order_id\" = find('7') AND \"line\" = find('2');"
         );
     }
 

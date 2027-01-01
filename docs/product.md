@@ -167,7 +167,10 @@ use AI coding tools such as Claude Code.
 
 ### Safe Changes
 
-- Edits collect as pending changes. Before saving, the user can preview the generated SQL.
+- Edits collect as pending changes. Review SQL shows the statements with their values before they
+  are saved. On a production connection Save always shows them first (D-060).
+- Delete Rows shows its SQL and asks for the name of the table, on every connection.
+- A query tab asks before it runs an UPDATE or DELETE without a WHERE, on every connection.
 - Everything is applied in one transaction.
 
 ### SQL Editor

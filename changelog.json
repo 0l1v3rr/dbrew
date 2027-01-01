@@ -1,5 +1,22 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    {
+      "type": "added",
+      "text": "DBrew asks before it runs an UPDATE or DELETE without a WHERE in a query tab, and shows the statement. That also catches a WHERE left behind by an empty line, which ends a statement."
+    },
+    {
+      "type": "added",
+      "text": "Review SQL next to Save in a table tab shows the statements your pending changes will run, with their values. Save from there, or go back and keep editing."
+    },
+    {
+      "type": "changed",
+      "text": "On a production connection, Save always shows the SQL first and saves only after Save on Production."
+    },
+    {
+      "type": "changed",
+      "text": "Delete Rows shows the SQL it will run, and says so on a production connection."
+    }
+  ],
   "releases": [
     {
       "version": "0.11.0",

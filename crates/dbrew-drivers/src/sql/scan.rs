@@ -158,26 +158,115 @@ pub(crate) fn single_statement<'a>(
     }
 }
 
+enum Part {
+    /// In upper case.
+    Word(String),
+    Mark(char),
+}
+
+/// The words and marks outside strings, quoted names and comments, with their positions.
+fn parts(sql: &str, tokens: &[(usize, Token)]) -> Vec<(usize, Part)> {
+    let mut parts = Vec::new();
+    let mut codes = tokens
+        .iter()
+        .filter_map(|(index, token)| match token {
+            Token::Code(character) => Some((*index, *character)),
+            Token::Comment | Token::Unclosed => None,
+        })
+        .peekable();
+    while let Some((start, character)) = codes.next() {
+        if character.is_whitespace() {
+            continue;
+        }
+        if !is_word(character) {
+            parts.push((start, Part::Mark(character)));
+            continue;
+        }
+        let mut end = start + character.len_utf8();
+        while let Some((index, next)) =
+            codes.next_if(|(index, next)| *index == end && is_word(*next))
+        {
+            end = index + next.len_utf8();
+        }
+        parts.push((start, Part::Word(sql[start..end].to_ascii_uppercase())));
+    }
+    parts
+}
+
 /// The words outside strings, quoted names and comments, in upper case.
 pub(crate) fn words(sql: &str, dialect: &Dialect) -> Vec<String> {
-    let mut words = Vec::new();
-    let mut end = None;
-    for (index, token) in tokens(sql, dialect) {
-        let Token::Code(character) = token else {
-            end = None;
-            continue;
-        };
-        if !is_word(character) {
-            end = None;
-            continue;
+    parts(sql, &tokens(sql, dialect))
+        .into_iter()
+        .filter_map(|(_, part)| match part {
+            Part::Word(word) => Some(word),
+            Part::Mark(_) => None,
+        })
+        .collect()
+}
+
+/// What a statement, or the part of one in parentheses, does.
+#[derive(Clone, Copy, PartialEq)]
+enum Verb {
+    Unknown,
+    /// After `WITH`, until the word that says what the statement does.
+    With,
+    Write,
+    Filtered,
+    Other,
+}
+
+impl Verb {
+    fn after(self, word: &str) -> Self {
+        match (self, word) {
+            (Self::Unknown | Self::With, "UPDATE" | "DELETE") => Self::Write,
+            (Self::Unknown, "WITH") => Self::With,
+            (Self::With, "SELECT" | "INSERT" | "REPLACE" | "MERGE" | "VALUES")
+            | (Self::Unknown, _) => Self::Other,
+            (Self::Write, "WHERE") => Self::Filtered,
+            _ => self,
         }
-        match words.last_mut() {
-            Some(word) if end == Some(index) => String::push(word, character.to_ascii_uppercase()),
-            _ => words.push(character.to_ascii_uppercase().to_string()),
-        }
-        end = Some(index + character.len_utf8());
     }
-    words
+}
+
+/// The statements in `sql` with an `UPDATE` or a `DELETE` that has no `WHERE` of its own. SQL the
+/// scan cannot read gives none: the server judges it.
+pub(crate) fn unfiltered_writes(sql: &str, dialect: &Dialect) -> Vec<String> {
+    let tokens = tokens(sql, dialect);
+    if tokens
+        .iter()
+        .any(|(_, token)| matches!(token, Token::Unclosed))
+    {
+        return Vec::new();
+    }
+    let mut found = Vec::new();
+    let mut start = None;
+    let mut unfiltered = false;
+    let mut outer = Vec::new();
+    let mut verb = Verb::Unknown;
+    let end = (sql.len(), Part::Mark(';'));
+    for (index, part) in parts(sql, &tokens).into_iter().chain([end]) {
+        match part {
+            Part::Mark(';') => {
+                unfiltered |= verb == Verb::Write || outer.contains(&Verb::Write);
+                if let Some(start) = start.take().filter(|_| unfiltered) {
+                    found.push(sql[start..index].trim_end().to_owned());
+                }
+                unfiltered = false;
+                outer.clear();
+                verb = Verb::Unknown;
+                continue;
+            }
+            Part::Mark('(') => outer.push(std::mem::replace(&mut verb, Verb::Unknown)),
+            Part::Mark(')') => {
+                unfiltered |= verb == Verb::Write;
+                verb = outer.pop().unwrap_or(Verb::Other);
+            }
+            Part::Mark(_) => {}
+            Part::Word(word) => verb = verb.after(&word),
+        }
+        start.get_or_insert(index);
+    }
+    found
 }
 
 /// Where the parenthesis at `open` closes.
@@ -343,6 +432,60 @@ mod tests {
         assert_eq!(
             words(sql, &PLAIN),
             ["CREATE", "TRIGGER", "ON", "T1", "A_B", "WHEN"]
+        );
+    }
+
+    #[test]
+    fn finds_an_update_or_delete_without_a_where_of_its_own() {
+        let cases = [
+            "DELETE FROM orders",
+            "update orders set paid = true",
+            "DELETE FROM orders -- WHERE id = 7",
+            "DELETE FROM orders /* WHERE id = 7 */",
+            "UPDATE orders SET note = 'WHERE id = 7'",
+            "UPDATE \"where\" SET a = 1",
+            "UPDATE orders SET total = (SELECT max(total) FROM items WHERE paid)",
+            "WITH old AS (SELECT id FROM orders WHERE paid) DELETE FROM orders",
+            "WITH gone AS (DELETE FROM orders RETURNING id) SELECT id FROM gone WHERE id > 1",
+            "WITH RECURSIVE a AS (SELECT 1), b(x) AS (SELECT 2) UPDATE orders SET paid = true",
+        ];
+
+        for sql in cases {
+            assert_eq!(unfiltered_writes(sql, &PLAIN), [sql], "{sql}");
+        }
+    }
+
+    #[test]
+    fn leaves_other_statements_alone() {
+        let cases = [
+            "",
+            "SELECT 1",
+            "DELETE FROM orders WHERE id = 7",
+            "delete from orders\n\nwhere id = 7",
+            "UPDATE orders SET paid = true WHERE false",
+            "SELECT id FROM orders FOR UPDATE",
+            "INSERT INTO t VALUES (1) ON CONFLICT (id) DO UPDATE SET a = 2",
+            "INSERT INTO t VALUES (1) ON DUPLICATE KEY UPDATE a = 2",
+            "CREATE TABLE t (a INT REFERENCES o (id) ON DELETE CASCADE ON UPDATE CASCADE)",
+            "GRANT UPDATE, DELETE ON orders TO app",
+            "WITH old AS (SELECT 1) DELETE FROM orders USING old WHERE orders.id = old.id",
+            "SELECT 'DELETE FROM orders'",
+            "-- DELETE FROM orders",
+            "DELETE FROM orders WHERE note = 'open",
+        ];
+
+        for sql in cases {
+            assert!(unfiltered_writes(sql, &PLAIN).is_empty(), "{sql}");
+        }
+    }
+
+    #[test]
+    fn names_only_the_statements_without_a_where() {
+        let sql = "-- cleanup\nDELETE FROM a; DELETE FROM b WHERE id = 1;\nUPDATE c SET d = ';' ;";
+
+        assert_eq!(
+            unfiltered_writes(sql, &PLAIN),
+            ["DELETE FROM a", "UPDATE c SET d = ';'"]
         );
     }
 

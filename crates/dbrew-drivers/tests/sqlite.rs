@@ -15,7 +15,9 @@ use tempfile::TempDir;
 
 mod common;
 
-use common::{SqlConnection, cells, child, labels, names, rows, texts};
+use common::{
+    NASTY, SqlConnection, cells, child, labels, names, rows, run_shown_changes, shown_rows, texts,
+};
 
 const SEED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docker/data/shop.sqlite");
 
@@ -619,6 +621,25 @@ async fn edits_a_row_by_a_composite_key() {
     driver.close().await;
 
     assert_eq!((saved, value(&after, "quantity")), (Ok(()), Some("7")));
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn shows_row_changes_as_sql_that_does_the_same() {
+    let (_folder, driver) = copy().await;
+    driver
+        .run_query(
+            "create",
+            "DROP TABLE IF EXISTS preview_scratch; \
+             CREATE TABLE preview_scratch (id INTEGER PRIMARY KEY, note TEXT, data BLOB)",
+        )
+        .await
+        .unwrap();
+
+    let left = run_shown_changes(&driver, "\"main\".\"preview_scratch\"", NASTY, "0xCAFE").await;
+    driver.close().await;
+
+    assert_eq!(left, shown_rows("0xCAFE"));
 }
 
 #[tokio::test]
