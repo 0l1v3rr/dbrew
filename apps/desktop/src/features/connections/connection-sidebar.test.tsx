@@ -45,6 +45,7 @@ function Sidebar({
       onCreateDatabase={onCreateDatabase}
       onOpenSettings={vi.fn()}
       onOpenProjectSettings={onOpenProjectSettings}
+      onNewProject={vi.fn()}
       onNewConnection={onNewConnection}
       onEditConnection={onEditConnection}
       onCollapse={vi.fn()}

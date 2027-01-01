@@ -377,7 +377,7 @@ async fn target(pool: &MySqlPool, id: &str) -> Result<(Target, String, String), 
 }
 
 /// The values in `enum('a','b')` or `set('a','b')`.
-fn listed_values(data_type: &str) -> Option<Vec<String>> {
+pub(super) fn listed_values(data_type: &str) -> Option<Vec<String>> {
     let mut rest = data_type
         .strip_prefix("enum(")
         .or_else(|| data_type.strip_prefix("set("))?;

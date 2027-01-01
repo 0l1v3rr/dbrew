@@ -1537,7 +1537,13 @@ export type StructureSupport = {
  *  A column of a table as the data view needs it. `ident` is the name quoted for the engine,
  *  ready to be typed into a filter.
  */
-export type TableColumn = {
+export type TableColumn = TableColumn_Serialize | TableColumn_Deserialize;
+
+/**
+ *  A column of a table as the data view needs it. `ident` is the name quoted for the engine,
+ *  ready to be typed into a filter.
+ */
+export type TableColumn_Deserialize = {
 	name: string,
 	ident: string,
 	dataType: string,
@@ -1551,6 +1557,30 @@ export type TableColumn = {
 	 *  `GENERATED ALWAYS`), so it cannot be written.
 	 */
 	generated: boolean,
+	/**  The values to pick from, as the engine writes them: the labels of an enum, or true and false. */
+	values?: string[] | null,
+};
+
+/**
+ *  A column of a table as the data view needs it. `ident` is the name quoted for the engine,
+ *  ready to be typed into a filter.
+ */
+export type TableColumn_Serialize = {
+	name: string,
+	ident: string,
+	dataType: string,
+	kind: DataKind,
+	primaryKey: boolean,
+	foreignKey: boolean,
+	nullable: boolean,
+	hasDefault: boolean,
+	/**
+	 *  The database always computes the value (a generated column or an identity that is
+	 *  `GENERATED ALWAYS`), so it cannot be written.
+	 */
+	generated: boolean,
+	/**  The values to pick from, as the engine writes them: the labels of an enum, or true and false. */
+	values: string[] | null,
 };
 
 /**
@@ -1586,7 +1616,7 @@ export type TablePage = TablePage_Serialize | TablePage_Deserialize;
 
 /**  `columns` are all columns of the table; the values of a row follow the columns of the query. */
 export type TablePage_Deserialize = {
-	columns: TableColumn[],
+	columns: TableColumn_Deserialize[],
 	rows: TableRow[],
 	hasMore: boolean,
 	estimatedRows?: number | null,
@@ -1595,7 +1625,7 @@ export type TablePage_Deserialize = {
 
 /**  `columns` are all columns of the table; the values of a row follow the columns of the query. */
 export type TablePage_Serialize = {
-	columns: TableColumn[],
+	columns: TableColumn_Serialize[],
 	rows: TableRow[],
 	hasMore: boolean,
 	estimatedRows: number | null,

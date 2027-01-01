@@ -1,11 +1,13 @@
 import { useMemo, useState } from "react";
 import { usePanelRef } from "react-resizable-panels";
 import { MainPanel } from "@/app/main-panel.tsx";
+import { paletteGroups } from "@/app/palette-groups.tsx";
 import { useSavedTabs } from "@/app/use-saved-tabs.ts";
 import { closeTabs } from "@/components/workspace-tabs/tab-actions.ts";
 import { PanelHandle } from "@/components/panel-handle.tsx";
 import { ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable.tsx";
 import { toast } from "@/components/ui/toast.tsx";
+import { CommandPalette } from "@/features/command-palette/command-palette.tsx";
 import { ConnectionSecretsDialog } from "@/features/connections/connection-secrets-dialog.tsx";
 import { ConnectionSidebar } from "@/features/connections/connection-sidebar.tsx";
 import { HostKeyDialog } from "@/features/connections/host-key-dialog.tsx";
@@ -29,6 +31,7 @@ import { SettingsDialog } from "@/features/settings/settings-dialog.tsx";
 import { CreateDatabaseForm } from "@/features/structure/create-database-form.tsx";
 import { describeForm } from "@/features/structure/structure-form-model.ts";
 import { locationOf, type StructureTarget } from "@/features/structure/structure-model.ts";
+import type { TableFilter } from "@/features/table/table-view.tsx";
 import { useUpdateCheck } from "@/features/updates/use-update-check.ts";
 import type { SettingsPageId } from "@/features/settings/settings-items.tsx";
 import { useHotkey } from "@/hooks/use-hotkey.ts";
@@ -42,6 +45,8 @@ export function AppShell(): React.JSX.Element {
   useUpdateCheck();
   const [connectionDialog, setConnectionDialog] = useState<ConnectionDialogRequest | null>(null);
   const [creatingDatabaseOn, setCreatingDatabaseOn] = useState<Connection | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [tableFilters, setTableFilters] = useState<Record<string, TableFilter | undefined>>({});
   const sidebar = usePanelRef();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [settingsPage, setSettingsPage] = useState<SettingsPageId | null>(null);
@@ -91,8 +96,16 @@ export function AppShell(): React.JSX.Element {
     setActiveConnectionId(queryConnectionId);
   }
 
-  function openTable(tableConnectionId: string, node: { id: string; label: string }): void {
+  function openTable(
+    tableConnectionId: string,
+    node: { id: string; label: string },
+    filter?: string,
+  ): void {
     const id = `${tableConnectionId}:${node.id}`;
+    setTableFilters((current) => ({
+      ...current,
+      [id]: filter === undefined ? undefined : { filter },
+    }));
     setTabs((current) => ({
       tabs: current.tabs.some((tab) => tab.id === id)
         ? current.tabs
@@ -217,6 +230,33 @@ export function AppShell(): React.JSX.Element {
       });
   }
 
+  function openConnection(opened: Connection): void {
+    if (opened.status === "disconnected" || opened.status === "failed") {
+      void store.connect(opened.id);
+    }
+    const engine = engines.find((entry) => entry.id === opened.engine);
+    if (engine?.language === "redis") {
+      openKeys(opened.id, connectionName(opened));
+    } else {
+      openStructure(opened.id, connectionName(opened));
+    }
+  }
+
+  function newProject(): void {
+    store.addProject().then(
+      (projectId) => {
+        setSettingsPage(`project:${projectId}`);
+      },
+      (error: unknown) => {
+        toast.add({
+          title: "Could not create the project",
+          description: errorMessage(error),
+          type: "error",
+        });
+      },
+    );
+  }
+
   function toggleSidebar(): void {
     if (sidebar.current?.isCollapsed()) {
       sidebar.current.expand();
@@ -225,6 +265,10 @@ export function AppShell(): React.JSX.Element {
     }
   }
 
+  useHotkey({ key: "k", mod: true, capture: true }, () => {
+    const inDialog = document.querySelector("[role=dialog], [role=alertdialog]") !== null;
+    setPaletteOpen((current) => !current && !inDialog);
+  });
   useHotkey({ key: "b", mod: true }, toggleSidebar);
   useHotkey({ key: ",", mod: true }, () => {
     setSettingsPage((current) => current ?? "general");
@@ -278,6 +322,7 @@ export function AppShell(): React.JSX.Element {
             onOpenProjectSettings={(projectId) => {
               setSettingsPage(`project:${projectId}`);
             }}
+            onNewProject={newProject}
             onNewConnection={(request) => {
               setConnectionDialog({ kind: "new", ...request });
             }}
@@ -294,6 +339,7 @@ export function AppShell(): React.JSX.Element {
             connection={connection}
             connections={store.connections}
             project={project}
+            tableFilters={tableFilters}
             sidebarCollapsed={sidebarCollapsed}
             onExpandSidebar={toggleSidebar}
             onTabsChange={setTabs}
@@ -350,6 +396,37 @@ export function AppShell(): React.JSX.Element {
           />
         </ResizablePanel>
       </ResizablePanelGroup>
+      <CommandPalette
+        open={paletteOpen}
+        groups={
+          paletteOpen
+            ? paletteGroups({
+                tabs: tabs.tabs,
+                connections: [...store.connections.values()],
+                active: connection,
+                onPickTab: (tab) => {
+                  setTabs((current) => ({ ...current, activeId: tab.id }));
+                  setActiveConnectionId(tab.connectionId);
+                },
+                onOpenTable: (next, table) => {
+                  openTable(next.id, table);
+                },
+                onOpenConnection: openConnection,
+                onNewQuery: (next) => {
+                  openQuery(next.id, null);
+                },
+                onNewConnection: () => {
+                  setConnectionDialog({ kind: "new" });
+                },
+                onNewProject: newProject,
+                onOpenSettings: () => {
+                  setSettingsPage("general");
+                },
+              })
+            : []
+        }
+        onOpenChange={setPaletteOpen}
+      />
       <SettingsDialog page={settingsPage} store={store} onPageChange={setSettingsPage} />
       <ConnectionDialog
         request={connectionDialog}

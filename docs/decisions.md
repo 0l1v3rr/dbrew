@@ -821,6 +821,32 @@ and D-039).** Approved by Oliver on 2027-01-01.
 - **Left out:** a question before every write in a query tab on production. The MCP server has its own
   approval (D-041).
 
+**D-061: Cell editors by what a column takes, still text end to end (refines D-035 and D-038).** Set
+on 2027-01-01, after Oliver asked for typed editors.
+
+- **The driver lists the values.** `TableColumn.values` has the labels of an enum, or how the engine
+  writes true and false (`true`/`false` on PostgreSQL, `1`/`0` on MySQL, MariaDB and SQLite). So the
+  UI has one list editor and knows no engine. A MySQL `SET` takes several values and stays text. A
+  value that is not in the list is still shown, and pasting one still works.
+- **A date stays the text the engine wrote.** The calendar changes only the day, so microseconds and
+  the zone survive, and "infinity" or a year 294276 can be typed. Times, intervals and years have
+  no calendar. There is no Now button: it would have to know the time zone of the session.
+- **JSON opens in a dialog,** not over the cell: a document needs room, and a click outside must not
+  throw an edit away. It is never parsed and written again, which would change large numbers:
+  `json-text.ts` moves only the spaces. What was one line is saved as one line.
+- **Where they live.** List and calendar are popovers in the overlay of Glide (`provideEditor`), so
+  typing, Enter, Tab and a click outside work like in a text cell.
+
+**D-062: A foreign key opens its row in the tab of the other table.** Set on 2027-01-01, after
+Oliver asked for it.
+
+- **An arrow in the cell,** not a click on the value: a click selects and a double-click edits. The
+  same action is in the cell menu. A NULL has no arrow.
+- **The key is read on the click** (`table_structure`), so pages stay as fast as they were. A key of
+  several columns needs all of them, and says which one is hidden.
+- **The row is shown with the filter** of D-036, in the one tab a table has. There are no
+  breadcrumbs: the tab it came from is still there. The filter is not saved with the tab.
+
 ## Proposed
 
 **D-P06: Frontend state.** TanStack Query for anything loaded through IPC, Zustand only if shared

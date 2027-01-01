@@ -128,6 +128,7 @@ src/
   features/<feature>/      api.ts, components, hooks, tests for one feature
   features/gallery/        Component gallery (#/components, dev builds only) for the design system.
                            It imports from the rest of the app, never the reverse (D-024)
+  features/command-palette/ Cmd+K: the palette and its search; `app/palette-groups.tsx` fills it
   features/demo/           Demo data of the gallery and the browser build: orders rows, schema tree
   features/table/          The table view of a tab: filter bar, Columns and Sort menus, grid,
                            bottom bar, api.ts (load_table, save_table; demo rows in the browser)

@@ -16,6 +16,7 @@ export type CodeViewerProps = {
   /** Fills its parent and numbers the lines, for a source that is read on its own. */
   fill?: boolean;
   className?: string;
+  autoFocus?: boolean;
   /** Makes the text editable. */
   onChange?: (value: string) => void;
   "aria-label"?: string;
@@ -42,6 +43,7 @@ export function CodeViewer({
   maxHeight = 320,
   fill = false,
   className,
+  autoFocus = false,
   onChange,
   "aria-label": ariaLabel = "Code",
 }: CodeViewerProps): React.JSX.Element {
@@ -71,6 +73,9 @@ export function CodeViewer({
 
           editor.onDidContentSizeChange(fit);
           fit();
+          if (autoFocus) {
+            editor.focus();
+          }
         }}
         loading={<Skeleton className="size-full rounded-none" />}
         options={{

@@ -1,14 +1,7 @@
-import {
-  FileCodeIcon,
-  KeyRoundIcon,
-  NetworkIcon,
-  PanelLeftOpenIcon,
-  TableIcon,
-  UsersIcon,
-  WorkflowIcon,
-} from "lucide-react";
+import { PanelLeftOpenIcon } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { HomePage } from "@/app/home-page.tsx";
+import { tabIcons } from "@/app/tab-icons.ts";
 import type { SavedTab } from "@/features/settings/api.ts";
 import { ConnectionSummary } from "@/components/connection-summary.tsx";
 import { TooltipIconButton } from "@/components/tooltip-icon-button.tsx";
@@ -39,6 +32,7 @@ import {
 } from "@/features/connections/types.ts";
 import type { DiagramLayout } from "@/features/diagram/diagram-model.ts";
 import type { KeysLocation } from "@/features/keys/connected-keys.tsx";
+import type { TableFilter } from "@/features/table/table-view.tsx";
 import type { StructureTarget } from "@/features/structure/structure-model.ts";
 import { cn } from "@/lib/utils.ts";
 
@@ -66,20 +60,13 @@ const KeysView = lazy(async () => ({
   default: (await import("@/features/keys/keys-view.tsx")).KeysView,
 }));
 
-const tabIcons = {
-  table: TableIcon,
-  query: FileCodeIcon,
-  diagram: WorkflowIcon,
-  structure: NetworkIcon,
-  users: UsersIcon,
-  keys: KeyRoundIcon,
-};
-
 export type MainPanelProps = {
   tabs: TabsState<SavedTab>;
   connection: Connection | undefined;
   connections: ReadonlyMap<string, Connection>;
   project: Project | undefined;
+  /** The filters that table tabs were opened with, by tab id. */
+  tableFilters: Readonly<Record<string, TableFilter | undefined>>;
   sidebarCollapsed: boolean;
   onExpandSidebar: () => void;
   onTabsChange: (tabs: TabsState<SavedTab>) => void;
@@ -89,7 +76,11 @@ export type MainPanelProps = {
   onStructureChange: (tabId: string, location: StructureTarget) => void;
   onUsersChange: (tabId: string, userId: string | null) => void;
   onKeysChange: (tabId: string, location: Partial<KeysLocation>) => void;
-  onOpenTable: (connectionId: string, table: { id: string; label: string }) => void;
+  onOpenTable: (
+    connectionId: string,
+    table: { id: string; label: string },
+    filter?: string,
+  ) => void;
   onOpenQuery: (connectionId: string, tableId: string) => void;
   onConnect: (connectionId: string) => void;
   onRefreshConnection: (connectionId: string) => void;
@@ -100,6 +91,7 @@ export function MainPanel({
   connection,
   connections,
   project,
+  tableFilters,
   sidebarCollapsed,
   onExpandSidebar,
   onTabsChange,
@@ -297,6 +289,7 @@ export function MainPanel({
                       table={tab.nodeId}
                       title={tab.title}
                       active={tab.id === tabs.activeId}
+                      openFilter={tableFilters[tab.id]}
                       onConnect={() => {
                         onConnect(tab.connectionId);
                       }}
@@ -305,6 +298,9 @@ export function MainPanel({
                       }}
                       onPendingCountChange={(count) => {
                         setPendingCount(tab.id, count);
+                      }}
+                      onOpenTable={(target, filter) => {
+                        onOpenTable(tab.connectionId, target, filter);
                       }}
                     />
                   )}

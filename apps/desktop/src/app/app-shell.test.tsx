@@ -7,6 +7,10 @@ import { Toaster } from "@/components/ui/toast.tsx";
 import { TooltipProvider } from "@/components/ui/tooltip.tsx";
 import { mockCommands } from "@/test/tauri.ts";
 
+// Monaco and the grid need more of a browser than jsdom is.
+vi.mock("@/components/data-grid/data-grid.tsx", () => ({ DataGrid: () => null }));
+vi.mock("@/components/sql-editor/sql-filter-input.tsx", () => ({ SqlFilterInput: () => null }));
+
 const connection: McpConnectionDraft["connection"] = {
   projectId: null,
   name: "Shop",
@@ -156,5 +160,59 @@ describe("AppShell", () => {
         trustedHostKey: null,
       });
     });
+  });
+
+  it("jumps to a table with Cmd+K, also from the SQL editor", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const loadTable = vi.fn(() => new Promise(() => undefined));
+    mockCommands({
+      list_projects: () => [],
+      list_connections: () => [{ ...connection, id: "c1" }],
+      connections_to_reconnect: () => ["c1"],
+      open_connection: () => ({ status: "connected" }),
+      load_schema: () => [
+        {
+          id: "public",
+          label: "public",
+          kind: { type: "schema" },
+          detail: null,
+          children: [
+            {
+              id: "public.orders",
+              label: "orders",
+              kind: { type: "table" },
+              detail: null,
+              children: [],
+            },
+          ],
+        },
+      ],
+      list_mcp_approvals: () => [],
+      list_mcp_connection_drafts: () => [],
+      list_mcp_diagrams: () => [],
+      load_table: loadTable,
+    });
+    render(
+      <TooltipProvider>
+        <Toaster>
+          <AppShell />
+        </Toaster>
+      </TooltipProvider>,
+    );
+    await screen.findByRole("treeitem", { name: /public/ });
+    const editor = document.createElement("input");
+    editor.addEventListener("keydown", (event) => {
+      event.stopPropagation();
+    });
+    document.body.append(editor);
+
+    fireEvent.keyDown(editor, { key: "k", ctrlKey: true });
+    fireEvent.change(await screen.findByRole("combobox"), { target: { value: "shop ord" } });
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+
+    await waitFor(() => {
+      expect(loadTable).toHaveBeenCalledWith(expect.objectContaining({ table: "public.orders" }));
+    });
+    editor.remove();
   });
 });

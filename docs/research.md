@@ -61,6 +61,11 @@ Added with the table view (2026-12-17):
 - **Right-click.** Glide calls `onCellContextMenu` first and then selects the clicked cell, which
   would undo a row selection made in the callback; `DataGrid` re-applies it in a microtask. A
   right-click on a header selects nothing by itself.
+- **Editors.** `provideEditor` gets the cell but not its position, so the editor reads the selected cell
+  from a context. A typed key becomes the new text of the cell before the editor sees it. A click
+  on an element with the class `click-outside-ignore` does not close the overlay: popovers in `body` need it.
+- **Drawing.** `drawCell` may `save()`, clip and `restore()`: fonts and colors are set before it. Give the
+  content less room that way, `rect` is one object that is used again for every cell.
 - A menu closes with focus on the page body; `finalFocus` on the menu popup gives it back to the
   canvas, so the keyboard keeps working.
 

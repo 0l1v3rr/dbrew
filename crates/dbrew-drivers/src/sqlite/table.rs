@@ -1,4 +1,4 @@
-use dbrew_core::{RowChange, TablePage, TableQuery};
+use dbrew_core::{DataKind, RowChange, TablePage, TableQuery};
 use sqlx::{AssertSqlSafe, Connection, SqliteConnection, SqlitePool};
 
 use super::structure::DDL;
@@ -42,8 +42,10 @@ fn column(row: ColumnRow) -> Column {
     } else {
         (Bind::new("", ""), Column::as_text)
     };
+    let kind = data_kind(&row.data_type);
     Column {
-        kind: data_kind(&row.data_type),
+        kind,
+        values: (kind == DataKind::Bool).then(sql::truth_values),
         read: ident.clone(),
         name: row.name,
         ident,

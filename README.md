@@ -40,8 +40,10 @@ its own is the update check, which you can turn off.
   table its columns, indexes, foreign keys and checks. Create and rename tables, add, change and
   drop their parts, count rows exactly, truncate or drop tables, with the SQL shown before it
   runs. Read functions and triggers with their source, and see the values of an enum.
+- **Command palette:** Cmd+K or Ctrl+K jumps to any table, connection or open tab.
 - **Data grid:** filter with a SQL `WHERE`, sort by several columns, pick columns, page through
-  large tables, auto refresh every few seconds. Edit, add, duplicate and delete rows, saved in one
+  large tables, auto refresh every few seconds. Follow a foreign key to the row it points to. Pick
+  enums and booleans from a list and dates from a calendar, and edit JSON in an editor. Edit, add, duplicate and delete rows, saved in one
   transaction, and review the SQL before you save; on production DBrew always shows it first. A tab
   with unsaved edits shows a dot and asks before it closes. Count, Sum and
   Average of the selected cells in the bottom bar.

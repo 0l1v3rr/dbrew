@@ -82,4 +82,20 @@ describe("toGridColumn", () => {
   it("shows a uuid column as uuid", () => {
     expect(toGridColumn(column("id", { dataType: "uuid", kind: "other" })).type).toBe("uuid");
   });
+
+  it.each([
+    ["date", "day"],
+    ["DATE", "day"],
+    ["timestamp with time zone", "dayTime"],
+    ["datetime(6)", "dayTime"],
+    ["time without time zone", undefined],
+    ["interval", undefined],
+    ["year", undefined],
+  ])("picks the calendar of %s", (dataType, calendar) => {
+    expect(toGridColumn(column("at", { dataType, kind: "date" })).calendar).toBe(calendar);
+  });
+
+  it("has no calendar for a text that is only called like a date", () => {
+    expect(toGridColumn(column("at", { dataType: "date" })).calendar).toBeUndefined();
+  });
 });

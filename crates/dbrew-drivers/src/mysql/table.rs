@@ -1,7 +1,7 @@
-use dbrew_core::{RowChange, TablePage, TableQuery};
+use dbrew_core::{DataKind, RowChange, TablePage, TableQuery};
 use sqlx::{AssertSqlSafe, Connection, MySqlConnection, MySqlPool, Row};
 
-use super::structure::DDL;
+use super::structure::{DDL, listed_values};
 use super::{DIALECT, column_kind, error_number, quote, split_table_id};
 use crate::DriverError;
 use crate::sql::{self, Bind, Column, Encode, Relation};
@@ -97,8 +97,15 @@ fn column(row: ColumnRow) -> Column {
         }
         _ => write.clone(),
     };
+    let kind = column_kind(&row.data_type, &row.column_type);
+    let values = match row.data_type.as_str() {
+        "enum" => listed_values(&row.column_type),
+        _ if kind == DataKind::Bool => Some(sql::truth_values()),
+        _ => None,
+    };
     Column {
-        kind: column_kind(&row.data_type, &row.column_type),
+        kind,
+        values,
         name: row.name,
         ident,
         data_type: row.column_type,

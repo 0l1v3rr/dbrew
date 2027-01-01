@@ -1,5 +1,5 @@
 import type { DataKind, TableColumn } from "@/bindings.gen.ts";
-import type { ColumnType, DataGridColumn } from "@/components/data-grid/types.ts";
+import type { CalendarMode, ColumnType, DataGridColumn } from "@/components/data-grid/types.ts";
 
 export type ColumnSetting = {
   id: string;
@@ -54,6 +54,18 @@ export function gridColumnType(kind: DataKind, dataType: string): ColumnType {
   return dataType === "uuid" ? "uuid" : types[kind];
 }
 
+/** A time or an interval has no day to pick. */
+function calendarMode({ kind, dataType }: TableColumn): CalendarMode | undefined {
+  if (kind !== "date") {
+    return undefined;
+  }
+  return /^date$/i.test(dataType)
+    ? "day"
+    : /^(timestamp|datetime)/i.test(dataType)
+      ? "dayTime"
+      : undefined;
+}
+
 export function toGridColumn(column: TableColumn): DataGridColumn {
   return {
     id: column.name,
@@ -63,5 +75,8 @@ export function toGridColumn(column: TableColumn): DataGridColumn {
     foreignKey: column.foreignKey,
     readOnly: column.generated,
     hasDefault: column.hasDefault,
+    nullable: column.nullable,
+    values: column.values ?? undefined,
+    calendar: calendarMode(column),
   };
 }

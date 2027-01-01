@@ -95,7 +95,7 @@ export function copyRows(
   });
 }
 
-export function valueCondition(column: TableColumn, value: CellValue): string {
+export function valueCondition(column: Pick<TableColumn, "ident">, value: CellValue): string {
   return value === null
     ? `${column.ident} IS NULL`
     : `${column.ident} = '${value.replaceAll("'", "''")}'`;

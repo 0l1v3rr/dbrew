@@ -16,7 +16,8 @@ use tempfile::TempDir;
 mod common;
 
 use common::{
-    NASTY, SqlConnection, cells, child, labels, names, rows, run_shown_changes, shown_rows, texts,
+    NASTY, SqlConnection, cells, child, labels, names, offered, rows, run_shown_changes,
+    save_offered_values, shown_rows, texts,
 };
 
 const SEED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docker/data/shop.sqlite");
@@ -640,6 +641,25 @@ async fn shows_row_changes_as_sql_that_does_the_same() {
     driver.close().await;
 
     assert_eq!(left, shown_rows("0xCAFE"));
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn offers_the_values_an_enum_and_a_boolean_take() {
+    let (_folder, driver) = copy().await;
+    driver
+        .run_query(
+            "create",
+            "DROP TABLE IF EXISTS values_scratch; \
+             CREATE TABLE values_scratch (id INTEGER PRIMARY KEY, flag BOOLEAN, note TEXT)",
+        )
+        .await
+        .unwrap();
+
+    let saved = save_offered_values(&driver, "\"main\".\"values_scratch\"").await;
+    driver.close().await;
+
+    assert_eq!(saved, [offered("flag", &["1", "0"])]);
 }
 
 #[tokio::test]

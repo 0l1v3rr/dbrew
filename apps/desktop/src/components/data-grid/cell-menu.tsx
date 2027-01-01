@@ -1,4 +1,10 @@
-import { CircleSlashIcon, ClipboardPasteIcon, CopyIcon, FilterIcon } from "lucide-react";
+import {
+  ArrowUpRightIcon,
+  CircleSlashIcon,
+  ClipboardPasteIcon,
+  CopyIcon,
+  FilterIcon,
+} from "lucide-react";
 import { Shortcut } from "@/components/shortcut.tsx";
 import {
   ContextMenuGroup,
@@ -13,6 +19,8 @@ export type CellMenuProps = {
   onPaste: () => void;
   onSetNull: () => void;
   onFilter?: () => void;
+  /** Left out where the cell points to no other row. */
+  onOpenReference?: () => void;
 };
 
 export function CellMenu({
@@ -21,9 +29,21 @@ export function CellMenu({
   onPaste,
   onSetNull,
   onFilter,
+  onOpenReference,
 }: CellMenuProps): React.JSX.Element {
   return (
     <>
+      {onOpenReference && (
+        <>
+          <ContextMenuGroup>
+            <ContextMenuItem onClick={onOpenReference}>
+              <ArrowUpRightIcon />
+              Open Referenced Row
+            </ContextMenuItem>
+          </ContextMenuGroup>
+          <ContextMenuSeparator />
+        </>
+      )}
       <ContextMenuGroup>
         <ContextMenuItem onClick={onCopy}>
           <CopyIcon />

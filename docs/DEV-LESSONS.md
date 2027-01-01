@@ -2,6 +2,11 @@
 
 One line per lesson: date, what happened, the rule now. Newest first.
 
+- 2027-01-01: The arrow keys did nothing in the calendar: the generated `calendar.tsx` makes a `ref` for
+  the day button and never passes it on. Fixed by hand in the generated file; check it again after
+  every `shadcn add calendar`, and try a generated component with the keyboard before using it.
+- 2027-01-01: Cmd+Enter in the JSON dialog added a line instead of applying: Monaco takes its keys before
+  a listener on a parent. A shortcut that must win over an editor listens in the capture phase.
 - 2026-12-26: The permission grid got its own Discard and Review buttons and a native date input,
   though the table's bottom bar had Save, Cancel and "N pending" and shadcn has a calendar. Oliver
   had asked for consistency many times. Before building a bar, button or input, look for the screen

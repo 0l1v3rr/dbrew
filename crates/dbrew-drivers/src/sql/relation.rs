@@ -42,6 +42,8 @@ pub(crate) struct Column {
     pub generated: bool,
     pub key_position: Option<i64>,
     pub foreign_key: bool,
+    /// The labels of an enum, or how the engine writes true and false.
+    pub values: Option<Vec<String>>,
     /// The SQL that reads the value as text.
     pub read: String,
     /// How a value is written.
@@ -316,6 +318,7 @@ fn table_column(column: &Column) -> TableColumn {
         nullable: column.nullable,
         has_default: column.has_default,
         generated: column.generated,
+        values: column.values.clone(),
     }
 }
 
@@ -353,6 +356,7 @@ mod tests {
             generated: false,
             key_position,
             foreign_key: false,
+            values: None,
             read: format!("read(\"{name}\")"),
             write: Bind::new("write(", ")"),
             find: Bind::new("find(", ")"),

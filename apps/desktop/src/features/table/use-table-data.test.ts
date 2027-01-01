@@ -16,6 +16,7 @@ const page: TablePage = {
       nullable: false,
       hasDefault: true,
       generated: false,
+      values: null,
     },
   ],
   rows: [{ key: ["1"], values: ["1"] }],
@@ -29,7 +30,9 @@ describe("useTableData", () => {
     const load = vi.fn(() => page);
     mockCommands({ load_table: load });
 
-    const { result } = renderHook(() => useTableData("c1", "public.orders", 500, true));
+    const { result } = renderHook(() =>
+      useTableData("c1", "public.orders", { limit: 500, filter: "" }, true),
+    );
 
     await waitFor(() => {
       expect(result.current.rows).toEqual([{ key: '["1"]', values: { id: "1" } }]);
@@ -45,7 +48,9 @@ describe("useTableData", () => {
     const load = vi.fn(() => page);
     mockCommands({ load_table: load });
 
-    const { result } = renderHook(() => useTableData("c1", "public.orders", 500, false));
+    const { result } = renderHook(() =>
+      useTableData("c1", "public.orders", { limit: 500, filter: "" }, false),
+    );
 
     expect(load).not.toHaveBeenCalled();
     expect(result.current.loading).toBe(false);
@@ -60,7 +65,9 @@ describe("useTableData", () => {
         return page;
       },
     });
-    const { result } = renderHook(() => useTableData("c1", "public.orders", 500, true));
+    const { result } = renderHook(() =>
+      useTableData("c1", "public.orders", { limit: 500, filter: "" }, true),
+    );
     await waitFor(() => {
       expect(result.current.rows).toHaveLength(1);
     });
@@ -78,7 +85,9 @@ describe("useTableData", () => {
   it("loads again on reload", async () => {
     const load = vi.fn(() => page);
     mockCommands({ load_table: load });
-    const { result } = renderHook(() => useTableData("c1", "public.orders", 500, true));
+    const { result } = renderHook(() =>
+      useTableData("c1", "public.orders", { limit: 500, filter: "" }, true),
+    );
     await waitFor(() => {
       expect(result.current.loading).toBe(false);
     });

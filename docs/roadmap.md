@@ -45,7 +45,8 @@ Rough order, not dates. Each milestone should end with a usable app.
   duplicate and delete rows, saved in one transaction.
 - Done: Review SQL, a confirmation with the SQL before saving on a production connection, and a
   question before an `UPDATE` or `DELETE` without a `WHERE` (D-060).
-- Next: typed editors (dates, booleans, enums).
+- Done: editors for dates, booleans, enums and JSON (D-061), foreign keys that open their row
+  (D-062).
 
 ## 0.6: SQL and ERD
 

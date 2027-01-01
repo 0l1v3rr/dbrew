@@ -21,6 +21,8 @@ pub struct TableColumn {
     /// The database always computes the value (a generated column or an identity that is
     /// `GENERATED ALWAYS`), so it cannot be written.
     pub generated: bool,
+    /// The values to pick from, as the engine writes them: the labels of an enum, or true and false.
+    pub values: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]

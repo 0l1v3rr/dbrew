@@ -52,6 +52,9 @@ is drawn on a canvas, so check `get_diagram` in the running app, also with the w
   `clipboard-text.ts`), its hook and its bottom bar. The grid itself draws on a canvas, which
   jsdom does not have: check it in the running app. `table-view.test.tsx` mocks it, to test what
   Save, Review SQL and Delete Rows ask before they write (D-060).
+- Cell editors: the text rules (`json-text.ts`, `date-text.ts`) and each editor on its own; that they open
+  over the cell, and the arrow of a foreign key, in the running app. Every value a driver offers for
+  an enum or a boolean is saved and read back per engine.
 - The SQL shown for row changes, per engine against the test databases: it is run, and has to leave
   the same values, with quotes, backslashes, NULL and binary data. Which statements have no `WHERE`
   of their own is unit tested in `sql/scan.rs`.

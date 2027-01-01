@@ -11,9 +11,6 @@ Format: `- **Name:** one sentence. (date, who)`
   this client on this connection" in the approval dialog. (2026-12-18, Claude)
 - **Data masking:** blur emails, phones and tokens on screen and in MCP results for prod.
   (2026-12-15, Oliver)
-- **Follow foreign keys:** click a foreign key value to open the related row, with breadcrumbs.
-  (2026-12-15, Oliver)
-- **Command palette:** Cmd+K to jump to any table, connection or saved query. (2026-12-15, Oliver)
 - **Schema diff:** compare two environments and generate the migration SQL. (2026-12-15, Oliver)
 - **Redis extras:** delete a group of keys, the expiry of a hash field, add to a stream, completion of commands and key names, a warning before `FLUSHALL`, `MONITOR` and
   `SUBSCRIBE` in a tab of their own, New Query on a key, a CA file and client certificates for TLS, Cluster and Sentinel, consumer groups of a stream, content of time series and
@@ -27,7 +24,7 @@ Format: `- **Name:** one sentence. (date, who)`
 - **Structure extras, worth building:** the DDL of a table (`SHOW CREATE TABLE`, `pg_get_viewdef`)
   to read and copy; partitions under their parent instead of among the tables; foreign keys,
   checks and column comments in the New Table form (the only way to add a key or check on
-  SQLite); a select with the enum values when a cell is edited; Drop Table in the sidebar menu,
+  SQLite); Drop Table in the sidebar menu,
   which is still a placeholder. (2026-12-24, Claude)
 - **Structure extras, rarely needed:** the size of each index (to find a large one nobody uses),
   the per-column collation, sequences, VACUUM, ANALYZE and OPTIMIZE (servers do this on their
@@ -61,8 +58,6 @@ Format: `- **Name:** one sentence. (date, who)`
 - **One session per query tab:** keep a connection per tab so BEGIN, SET and temporary tables
   last between runs, like psql. Today every run is a session of its own (D-039). (2026-12-18,
   Claude)
-- **Typed cell editors:** date picker, boolean and enum selects, a JSON editor in the cell
-  inspector. Today everything is text (D-035). (2026-12-17, Claude)
 - **Filter history:** the last filters per table with arrow up, and saved filters per project.
   (2026-12-17, Claude)
 - **Export and copy as:** the current rows or selection as CSV, JSON or INSERT statements.
@@ -76,3 +71,8 @@ Format: `- **Name:** one sentence. (date, who)`
   the tab asks already. (2026-12-17, Claude)
 - **Confirm writes in a query tab on production:** ask before any statement that changes something,
   if the question for a missing `WHERE` turns out not to be enough (D-060). (2027-01-01, Claude)
+- **Navigation extras:** breadcrumbs after following a foreign key, the rows that point to a row, a
+  foreign key in a query result, binary keys on MySQL and SQLite (the filter compares text), more
+  actions in the command palette, saved queries in it once there are some. (2027-01-01, Claude)
+- **Cell editor extras:** a list with several choices for a MySQL `SET`, arrays, the cell inspector of
+  the gallery in the table view for long texts. (2027-01-01, Claude)

@@ -81,7 +81,7 @@ describe("useAutoRefresh", () => {
     const load = vi.fn(() => (load.mock.calls.length === 1 ? page : new Promise(() => {})));
     mockCommands({ load_table: load });
     renderHook(() => {
-      const data = useTableData("c1", "public.orders", 500, true);
+      const data = useTableData("c1", "public.orders", { limit: 500, filter: "" }, true);
       useAutoRefresh(5, !data.loading, data.reload);
     });
     await act(() => vi.advanceTimersByTimeAsync(0));

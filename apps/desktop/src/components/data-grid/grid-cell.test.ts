@@ -79,6 +79,10 @@ describe("toGridCell", () => {
 });
 
 describe("fromCellText", () => {
+  it("reads an empty text as NULL for a column that lists its values", () => {
+    expect(fromCellText("", { ...column("text"), values: ["sad", "ok"] })).toBeNull();
+  });
+
   it("keeps text as typed", () => {
     expect(fromCellText(" 12.50 ", column("number"))).toBe(" 12.50 ");
   });

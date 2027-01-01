@@ -219,3 +219,42 @@ pub fn shown_rows(data: &str) -> Vec<Vec<Option<String>>> {
         vec![Some("2".to_owned()), None, None],
     ]
 }
+
+/// Saves every value the columns of `table` offer, one after the other, and gives for each column
+/// the values that were offered and the ones that came back. The table has an `id` and no rows.
+pub async fn save_offered_values(
+    driver: &SqlConnection,
+    table: &str,
+) -> Vec<(String, Vec<String>, Vec<String>)> {
+    let columns = driver.table_page(table, &rows(1)).await.unwrap().columns;
+    let mut saved = Vec::new();
+    for column in columns {
+        let Some(offered) = column.values else {
+            continue;
+        };
+        let mut came_back = Vec::new();
+        for value in &offered {
+            let id = vec!["1".to_owned()];
+            let insert = RowChange::Insert {
+                values: texts(&[("id", Some("1")), (&column.name, Some(value))]),
+            };
+            driver.apply_changes(table, &[insert]).await.unwrap();
+            let query = TableQuery {
+                columns: Some(vec![column.name.clone()]),
+                ..rows(1)
+            };
+            let page = driver.table_page(table, &query).await.unwrap();
+            came_back.extend(page.rows.into_iter().flat_map(|row| row.values).flatten());
+            let delete = RowChange::Delete { key: id };
+            driver.apply_changes(table, &[delete]).await.unwrap();
+        }
+        saved.push((column.name, offered, came_back));
+    }
+    saved
+}
+
+/// What `save_offered_values` gives for a column when every value came back as it was.
+pub fn offered(column: &str, values: &[&str]) -> (String, Vec<String>, Vec<String>) {
+    let values: Vec<String> = values.iter().map(|value| (*value).to_owned()).collect();
+    (column.to_owned(), values.clone(), values)
+}

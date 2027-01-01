@@ -13,7 +13,6 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu.tsx";
 import { ScrollArea } from "@/components/ui/scroll-area.tsx";
-import { toast } from "@/components/ui/toast.tsx";
 import { ConnectionTree } from "@/features/connections/connection-tree.tsx";
 import { NewConnectionMenu } from "@/features/connections/new-connection-menu.tsx";
 import type {
@@ -25,7 +24,6 @@ import type {
 import type { ConnectionStore } from "@/features/connections/use-connection-store.ts";
 import { canUpdate } from "@/features/updates/api.ts";
 import { SidebarUpdateButton } from "@/features/updates/sidebar-update-button.tsx";
-import { errorMessage } from "@/lib/error-message.ts";
 
 export type ConnectionSidebarProps = {
   store: ConnectionStore;
@@ -40,6 +38,7 @@ export type ConnectionSidebarProps = {
   onCreateDatabase: (connection: Connection) => void;
   onOpenSettings: () => void;
   onOpenProjectSettings: (projectId: string) => void;
+  onNewProject: () => void;
   onNewConnection: (request: NewConnectionRequest) => void;
   onEditConnection: (connection: Connection, projectId: string | null) => void;
   onCollapse: () => void;
@@ -58,24 +57,12 @@ export function ConnectionSidebar({
   onCreateDatabase,
   onOpenSettings,
   onOpenProjectSettings,
+  onNewProject,
   onNewConnection,
   onEditConnection,
   onCollapse,
 }: ConnectionSidebarProps): React.JSX.Element {
   const [filter, setFilter] = useState("");
-
-  const addProject = (): void => {
-    store
-      .addProject()
-      .then(onOpenProjectSettings)
-      .catch((error: unknown) => {
-        toast.add({
-          title: "Could not create the project",
-          description: errorMessage(error),
-          type: "error",
-        });
-      });
-  };
 
   return (
     <aside className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
@@ -106,7 +93,7 @@ export function ConnectionSidebar({
           label="New Project"
           size="icon"
           className="text-muted-foreground"
-          onClick={addProject}
+          onClick={onNewProject}
         >
           <FolderPlusIcon />
         </TooltipIconButton>
@@ -147,7 +134,7 @@ export function ConnectionSidebar({
         </ContextMenuTrigger>
         <ContextMenuContent className="min-w-48">
           <ContextMenuGroup>
-            <ContextMenuItem onClick={addProject}>
+            <ContextMenuItem onClick={onNewProject}>
               <FolderPlusIcon />
               New Project
             </ContextMenuItem>

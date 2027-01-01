@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import type { RowChange, TableColumn, TableSort } from "@/bindings.gen.ts";
 import { DataGrid } from "@/components/data-grid/data-grid.tsx";
 import type { SelectionStats } from "@/components/data-grid/selection-stats.ts";
+import { resolveCellValue } from "@/components/data-grid/pending-changes.ts";
 import type { DataGridCell, SortState } from "@/components/data-grid/types.ts";
 import { usePendingChanges } from "@/components/data-grid/use-pending-changes.ts";
 import { Button } from "@/components/ui/button.tsx";
@@ -19,8 +20,10 @@ import { toast } from "@/components/ui/toast.tsx";
 import { NotConnected } from "@/features/connections/not-connected.tsx";
 import { type Connection, connectionName } from "@/features/connections/types.ts";
 import { usePreferences } from "@/features/settings/use-preferences.ts";
+import { loadTableStructure } from "@/features/structure/api.ts";
 import { saveTable } from "@/features/table/api.ts";
 import { DeleteRowsDialog } from "@/features/table/delete-rows-dialog.tsx";
+import { referencedRow } from "@/features/table/referenced-row.ts";
 import { ReviewChangesDialog } from "@/features/table/review-changes-dialog.tsx";
 import {
   reconcileColumnSettings,
@@ -49,14 +52,19 @@ import { useTableData } from "@/features/table/use-table-data.ts";
 import { useHotkey } from "@/hooks/use-hotkey.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 
+/** A filter the tab was opened with. Every one that comes is a new object, also with the same text. */
+export type TableFilter = { filter: string };
+
 export type TableViewProps = {
   connection: Connection;
   table: string;
   title: string;
   active: boolean;
+  openFilter?: TableFilter;
   onConnect: () => void;
   onRefreshConnection: () => void;
   onPendingCountChange: (count: number) => void;
+  onOpenTable: (table: { id: string; label: string }, filter: string) => void;
 };
 
 const noColumns: readonly TableColumn[] = [];
@@ -67,18 +75,26 @@ export function TableView({
   table,
   title,
   active,
+  openFilter,
   onConnect,
   onRefreshConnection,
   onPendingCountChange,
+  onOpenTable,
 }: TableViewProps): React.JSX.Element {
   const { rowLimit, fontSize } = usePreferences();
   const { status } = connection;
-  const data = useTableData(connection.id, table, rowLimit, status === "connected");
+  const data = useTableData(
+    connection.id,
+    table,
+    { limit: rowLimit, filter: openFilter?.filter ?? "" },
+    status === "connected",
+  );
   const pending = usePendingChanges();
   const counts = useRowCounts(connection.id);
   const reportPendingCount = useEffectEvent(onPendingCountChange);
   const [settings, setSettings] = useState<ColumnSetting[] | null>(null);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(openFilter?.filter ?? "");
+  const [appliedFilter, setAppliedFilter] = useState(openFilter);
   const [selectedKeys, setSelectedKeys] = useState<readonly string[]>(noKeys);
   const [stats, setStats] = useState<SelectionStats | null>(null);
   const [saving, setSaving] = useState(false);
@@ -86,6 +102,14 @@ export function TableView({
   const [reviewing, setReviewing] = useState<RowChange[] | null>(null);
   const [deleting, setDeleting] = useState({ open: false, rowKeys: noKeys });
   const [refreshSeconds, setRefreshSeconds] = useState(0);
+
+  if (openFilter !== appliedFilter) {
+    setAppliedFilter(openFilter);
+    if (openFilter) {
+      setDraft(openFilter.filter);
+      data.run({ filter: openFilter.filter, offset: 0 });
+    }
+  }
 
   const { page, request, rows } = data;
   const tableColumns = page?.columns ?? noColumns;
@@ -240,6 +264,28 @@ export function TableView({
     }
   };
 
+  const openReference = (cell: DataGridCell): void => {
+    const fail = (description: string): void => {
+      toast.add({ title: "Could not open the row", description, type: "error" });
+    };
+    const values = Object.fromEntries(
+      data.columns.map((name) => [name, resolveCellValue(pending.changes, cell.row, name)]),
+    );
+    loadTableStructure(connection.id, table).then(
+      ({ foreignKeys }) => {
+        const found = referencedRow(foreignKeys, cell.column.id, values, connection.schema);
+        if ("problem" in found) {
+          fail(found.problem);
+        } else {
+          onOpenTable(found.table, found.filter);
+        }
+      },
+      (error: unknown) => {
+        fail(errorMessage(error));
+      },
+    );
+  };
+
   useEffect(() => {
     reportPendingCount(pending.count);
   }, [pending.count]);
@@ -374,6 +420,7 @@ export function TableView({
         onDeleteRows={editable ? requestDelete : undefined}
         onDuplicateRows={editable ? duplicate : undefined}
         onFilterByCell={filterByCell}
+        onOpenReference={openReference}
         onPinColumn={(columnId, pinned) => {
           setSettings(
             columnSettings.map((setting) =>

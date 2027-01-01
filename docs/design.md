@@ -118,6 +118,12 @@ regardless of theme.
 - **Sidebar:** a right-click next to the tree offers New Project and New Connection, like the toolbar. The
   footer has Settings on the left and the `UpdateButton` (`features/updates`) on the right: a muted
   Check for Updates icon, a spinner, and once there is a new version the one `default` button, Update.
+- **Command palette:** `CommandPalette` (`features/command-palette`) gets its groups from
+  `app/palette-groups.tsx`. A row is an icon, the name, where it is in muted text and the environment
+  badge or the shortcut on the right. Six rows per group until something is typed. A new screen or
+  action that can be reached from anywhere gets an entry.
+- **Cell editors:** a list or a calendar in a popover under the cell, a dialog for JSON (`Apply`, not
+  Save: it waits with the other edits). A foreign key cell ends in an arrow in the `foreign-key` color.
 - **Engine logos:** `EngineIcon` shows the full-color brand logo, no tile. A logo that is too dark
   on the dark theme gets a lighter `-dark.svg` variant (today MySQL and MariaDB). Logos are the only place
   raw brand colors are allowed.

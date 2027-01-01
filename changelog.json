@@ -2,6 +2,18 @@
   "unreleased": [
     {
       "type": "added",
+      "text": "Command palette: Cmd+K or Ctrl+K jumps to a table or view of any open connection, to a connection or to an open tab, and starts a query, a connection or a project. Type a part of the name, also with the connection or schema in front."
+    },
+    {
+      "type": "added",
+      "text": "Follow foreign keys: the arrow in a foreign key cell opens the row it points to, in the tab of its table. It is also in the right-click menu as Open Referenced Row."
+    },
+    {
+      "type": "added",
+      "text": "Cells have an editor for their type: a list with a search for enums and booleans, a calendar for dates that keeps the time and its zone, and a JSON editor in a dialog that checks the document and keeps every digit of a number."
+    },
+    {
+      "type": "added",
       "text": "DBrew asks before it runs an UPDATE or DELETE without a WHERE in a query tab, and shows the statement. That also catches a WHERE left behind by an empty line, which ends a statement."
     },
     {
@@ -23,6 +35,10 @@
     {
       "type": "added",
       "text": "Right-click an empty spot in the sidebar for New Project and New Connection."
+    },
+    {
+      "type": "fixed",
+      "text": "The arrow keys move through the days of a calendar."
     },
     {
       "type": "fixed",

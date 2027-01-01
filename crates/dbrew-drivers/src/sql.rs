@@ -63,6 +63,11 @@ impl From<sqlx::Error> for DriverError {
     }
 }
 
+/// True and false, as an engine without a type for them writes them.
+pub(crate) fn truth_values() -> Vec<String> {
+    vec!["1".to_owned(), "0".to_owned()]
+}
+
 /// Binary data as the grid shows it: hex digits after `0x`.
 pub(crate) fn hex(bytes: &[u8]) -> String {
     let mut text = String::from("0x");

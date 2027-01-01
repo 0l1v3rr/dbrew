@@ -6,7 +6,13 @@ import type {
   TableQuery_Deserialize,
 } from "@/bindings.gen.ts";
 import type { ColumnType } from "@/components/data-grid/types.ts";
-import { filterRows, generateOrders, orderColumns, sortRows } from "@/features/demo/demo-orders.ts";
+import {
+  filterRows,
+  generateOrders,
+  orderColumns,
+  sortRows,
+  statuses,
+} from "@/features/demo/demo-orders.ts";
 
 type DemoRow = ReturnType<typeof generateOrders>[number];
 
@@ -38,7 +44,28 @@ export const demoColumns: TableColumn[] = orderColumns.map((column) => ({
   nullable: column.id === "notes",
   hasDefault: column.primaryKey === true || column.id === "created_at",
   generated: false,
+  values: column.id === "status" ? statuses : column.id === "paid" ? ["true", "false"] : undefined,
 }));
+
+const customerId: TableColumn = {
+  name: "customer_id",
+  ident: "customer_id",
+  dataType: "uuid",
+  kind: "other",
+  primaryKey: false,
+  foreignKey: true,
+  nullable: false,
+  hasDefault: false,
+  generated: false,
+};
+
+const ordersTable = /public\.orders$/;
+
+function columnsOf(table: string): TableColumn[] {
+  return ordersTable.test(table)
+    ? [...demoColumns.slice(0, 1), customerId, ...demoColumns.slice(1)]
+    : demoColumns;
+}
 
 const tables = new Map<string, DemoRow[]>();
 
@@ -46,6 +73,13 @@ function rowsOf(table: string): DemoRow[] {
   let rows = tables.get(table);
   if (!rows) {
     rows = generateOrders(1_234, table.length);
+    if (ordersTable.test(table)) {
+      const customers = rowsOf(table.replace(ordersTable, "public.customers"));
+      rows = rows.map((row, index) => ({
+        ...row,
+        values: { ...row.values, customer_id: customers[index % 40]?.key ?? null },
+      }));
+    }
     tables.set(table, rows);
   }
   return rows;
@@ -83,7 +117,7 @@ export async function loadDemoTable(
     throw new Error("A filter is one condition: remove the semicolon.");
   }
 
-  const names = query.columns ?? demoColumns.map((column) => column.name);
+  const names = query.columns ?? columnsOf(table).map((column) => column.name);
   const matching = sortRows(
     filtered(rowsOf(table), query.filter),
     query.sort.map((entry) => ({
@@ -94,7 +128,7 @@ export async function loadDemoTable(
   const rows = matching.slice(query.offset, query.offset + query.limit);
 
   return {
-    columns: demoColumns,
+    columns: columnsOf(table).map((column) => ({ ...column, values: column.values ?? null })),
     rows: rows.map((row) => ({
       key: [row.key],
       values: names.map((name) => row.values[name] ?? null),

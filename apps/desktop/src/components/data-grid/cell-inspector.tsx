@@ -1,6 +1,6 @@
 import { CopyIcon, MousePointerClickIcon } from "lucide-react";
 import { lazy, Suspense } from "react";
-import { formatJson } from "@/components/data-grid/grid-cell.ts";
+import { formatJsonText } from "@/components/data-grid/json-text.ts";
 import type { DataGridSelection } from "@/components/data-grid/types.ts";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -40,7 +40,7 @@ export function CellInspector({ cell }: CellInspectorProps): React.JSX.Element {
   }
 
   const { column, value } = cell;
-  const text = value !== null && column.type === "json" ? formatJson(value, 2) : value;
+  const text = value !== null && column.type === "json" ? formatJsonText(value) : value;
 
   return (
     <div className="flex h-full min-h-0 flex-col">

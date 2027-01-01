@@ -4,6 +4,8 @@ export type Hotkey = {
   key: string;
   mod?: boolean;
   shift?: boolean;
+  /** Takes the key before anything that has the focus, for one the SQL editor uses too. */
+  capture?: boolean;
 };
 
 export function matchesHotkey(event: KeyboardEvent, hotkey: Hotkey): boolean {
@@ -17,18 +19,21 @@ export function matchesHotkey(event: KeyboardEvent, hotkey: Hotkey): boolean {
 
 export function useHotkey(hotkey: Hotkey, onPress: (event: KeyboardEvent) => void): void {
   const handlePress = useEffectEvent(onPress);
-  const { key, mod, shift } = hotkey;
+  const { key, mod, shift, capture = false } = hotkey;
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent): void {
       if (matchesHotkey(event, { key, mod, shift })) {
         event.preventDefault();
+        if (capture) {
+          event.stopPropagation();
+        }
         handlePress(event);
       }
     }
-    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown, capture);
     return () => {
-      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keydown", onKeyDown, capture);
     };
-  }, [key, mod, shift]);
+  }, [key, mod, shift, capture]);
 }

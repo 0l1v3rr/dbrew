@@ -1,4 +1,5 @@
 import { GridCellKind, type GridCell, type Theme } from "@glideapps/glide-data-grid";
+import { isJsonText } from "@/components/data-grid/json-text.ts";
 import type { CellValue, DataGridColumn } from "@/components/data-grid/types.ts";
 
 export type CellStyles = {
@@ -15,15 +16,6 @@ export type CellOptions = {
 
 const maxDisplayLength = 300;
 const lineBreaks = /\s*[\r\n]+\s*/g;
-
-export function formatJson(text: string, indent?: number): string {
-  try {
-    const parsed: unknown = JSON.parse(text);
-    return JSON.stringify(parsed, null, indent);
-  } catch {
-    return text;
-  }
-}
 
 export function displayValue(value: CellValue, column: DataGridColumn, inserted: boolean): string {
   if (value === null) {
@@ -42,7 +34,8 @@ export function toGridCell(
     kind: GridCellKind.Text,
     data: value ?? "",
     displayData: displayValue(value, column, options.inserted),
-    allowOverlay: true,
+    // JSON opens in a dialog of its own.
+    allowOverlay: column.type !== "json",
     readonly: !options.editable || column.readOnly === true,
     contentAlign: column.type === "number" ? "right" : undefined,
     themeOverride: {
@@ -53,18 +46,10 @@ export function toGridCell(
 }
 
 export function isValidCellText(text: string, column: DataGridColumn): boolean {
-  if (column.type !== "json" || text === "") {
-    return true;
-  }
-
-  try {
-    JSON.parse(text);
-    return true;
-  } catch {
-    return false;
-  }
+  return column.type !== "json" || text === "" || isJsonText(text);
 }
 
 export function fromCellText(text: string, column: DataGridColumn): CellValue {
-  return text === "" && column.type !== "text" ? null : text;
+  const keepsEmpty = column.type === "text" && (!column.values || column.values.includes(""));
+  return text === "" && !keepsEmpty ? null : text;
 }

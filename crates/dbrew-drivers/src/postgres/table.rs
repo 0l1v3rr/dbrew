@@ -1,4 +1,4 @@
-use dbrew_core::{RowChange, TablePage, TableQuery};
+use dbrew_core::{DataKind, RowChange, TablePage, TableQuery};
 use sqlx::{AssertSqlSafe, PgConnection, PgPool, Row};
 
 use super::structure::DDL;
@@ -27,7 +27,9 @@ const COLUMNS: &str = "SELECT a.attname::text AS name, quote_ident(a.attname) AS
             (SELECT array_position(k.conkey, a.attnum) FROM pg_constraint k \
               WHERE k.conrelid = a.attrelid AND k.contype = 'p') AS key_position, \
             EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conrelid = a.attrelid \
-              AND k.contype = 'f' AND a.attnum = ANY (k.conkey)) AS foreign_key \
+              AND k.contype = 'f' AND a.attnum = ANY (k.conkey)) AS foreign_key, \
+            ARRAY(SELECT e.enumlabel::text FROM pg_enum e \
+                  WHERE e.enumtypid IN (t.oid, t.typbasetype) ORDER BY e.enumsortorder) AS labels \
      FROM pg_attribute a \
      JOIN pg_type t ON t.oid = a.atttypid \
      JOIN pg_namespace tn ON tn.oid = t.typnamespace \
@@ -55,17 +57,25 @@ struct ColumnRow {
     generated: bool,
     key_position: Option<i32>,
     foreign_key: bool,
+    labels: Vec<String>,
 }
 
 /// Every value is read as `::text` and written as text cast to the column's type.
 fn column(row: ColumnRow) -> Column {
+    let kind = data_kind(&row.category, &row.type_name);
+    let values = if kind == DataKind::Bool {
+        Some(vec!["true".to_owned(), "false".to_owned()])
+    } else {
+        Some(row.labels).filter(|labels| !labels.is_empty())
+    };
     let cast = Bind::new("", format!("::{}", row.cast_type));
     Column {
         read: format!("{}::text", row.ident),
         write: cast.clone(),
         find: cast,
         encode: Column::as_text,
-        kind: data_kind(&row.category, &row.type_name),
+        kind,
+        values,
         key_position: row.key_position.map(i64::from),
         name: row.name,
         ident: row.ident,
@@ -170,6 +180,7 @@ mod tests {
             generated: false,
             key_position,
             foreign_key: false,
+            labels: Vec::new(),
         }
     }
 

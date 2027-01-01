@@ -19,7 +19,7 @@ export const orderColumns: readonly DataGridColumn[] = [
 
 const firstNames = ["Ada", "Linus", "Grace", "Ken", "Margaret", "Dennis", "Barbara", "Edsger"];
 const lastNames = ["Lovelace", "Torvalds", "Hopper", "Thompson", "Hamilton", "Ritchie", "Liskov"];
-const statuses = ["pending", "paid", "shipped", "delivered", "refunded", "cancelled"];
+export const statuses = ["pending", "paid", "shipped", "delivered", "refunded", "cancelled"];
 const sources = ["web", "ios", "android", "pos"];
 const notes = [
   "Leave at the front desk",

@@ -10,8 +10,8 @@ use dbrew_drivers::{DriverError, test};
 mod common;
 
 use common::{
-    NASTY, Server, SqlConnection, cells, child, labels, names, password, rows, run_shown_changes,
-    shown_rows, texts,
+    NASTY, Server, SqlConnection, cells, child, labels, names, offered, password, rows,
+    run_shown_changes, save_offered_values, shown_rows, texts,
 };
 
 const DB: Server = Server {
@@ -504,6 +504,35 @@ async fn shows_row_changes_as_sql_that_does_the_same() {
     driver.close().await;
 
     assert_eq!(left, shown_rows("0xCAFE"));
+}
+
+#[tokio::test]
+#[ignore = "needs pnpm db:up"]
+async fn offers_the_values_an_enum_and_a_boolean_take() {
+    let driver = DB.driver(&DB.shop()).await;
+    driver
+        .run_query(
+            "create",
+            "DROP TABLE IF EXISTS values_scratch; \
+             CREATE TABLE values_scratch (id int PRIMARY KEY, mood ENUM('sad', 'it''s ok'), flag BOOLEAN, tags SET('a', 'b'))",
+        )
+        .await
+        .unwrap();
+
+    let saved = save_offered_values(&driver, "`shop`.`values_scratch`").await;
+    driver
+        .run_query("drop", "DROP TABLE values_scratch")
+        .await
+        .unwrap();
+    driver.close().await;
+
+    assert_eq!(
+        saved,
+        [
+            offered("mood", &["sad", "it's ok"]),
+            offered("flag", &["1", "0"])
+        ]
+    );
 }
 
 #[tokio::test]

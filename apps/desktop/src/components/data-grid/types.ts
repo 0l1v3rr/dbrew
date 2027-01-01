@@ -2,6 +2,9 @@ import type { SelectionStats } from "@/components/data-grid/selection-stats.ts";
 
 export type ColumnType = "text" | "number" | "boolean" | "json" | "datetime" | "uuid";
 
+/** What a calendar picks: a day, or the day of a date with a time. */
+export type CalendarMode = "day" | "dayTime";
+
 export type CellValue = string | null;
 
 export type DataGridColumn = {
@@ -13,6 +16,11 @@ export type DataGridColumn = {
   foreignKey?: boolean;
   readOnly?: boolean;
   hasDefault?: boolean;
+  nullable?: boolean;
+  /** The values to pick from, when the column takes no others. */
+  values?: readonly string[];
+  /** Set when the values are dates. */
+  calendar?: CalendarMode;
 };
 
 export type DataRow = {

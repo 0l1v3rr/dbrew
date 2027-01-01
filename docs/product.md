@@ -161,6 +161,10 @@ use AI coding tools such as Claude Code.
   cells, summed exactly as decimals. Text and NULL cells count but are left out of Sum and Average.
   A narrow bar shows only Sum and Avg; hovering shows all three.
 - Create, update, duplicate and delete rows. Values are edited as text (D-035).
+- The editor of a cell fits its column (D-061): a list for enums and booleans, a calendar under the
+  text of a date, a dialog with a JSON editor. Everything else is a text field.
+- A foreign key cell has an arrow that opens the row it points to, in the tab of its table, with
+  a filter on that row (D-062). A filter that tab had is replaced; its pending edits stay.
 - Edits stay pending until Save. A tab with pending changes shows a dot, and closing it asks
   before the changes are thrown away.
 - A view, a table without a primary key or a read-only database user is shown read-only.
@@ -172,6 +176,14 @@ use AI coding tools such as Claude Code.
 - Delete Rows shows its SQL and asks for the name of the table, on every connection.
 - A query tab asks before it runs an UPDATE or DELETE without a WHERE, on every connection.
 - Everything is applied in one transaction.
+
+### Command Palette
+
+- `Cmd/Ctrl+K` from anywhere, also from the SQL editor, except while a dialog is open.
+- Finds open tabs, the tables and views of every open connection, all connections, and the actions New
+  Query, New Connection, New Project and Settings. Every word has to be in the name, the connection
+  or the schema; an exact name comes first.
+- A connection opens its Structure tab, or its Keys tab on Redis, and connects when it is closed.
 
 ### SQL Editor
 

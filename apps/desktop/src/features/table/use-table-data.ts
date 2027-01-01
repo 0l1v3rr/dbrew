@@ -40,12 +40,12 @@ const noRows: readonly DataRow[] = [];
 export function useTableData(
   connectionId: string,
   table: string,
-  limit: number,
+  { limit, filter }: Pick<TableRequest, "limit" | "filter">,
   enabled: boolean,
 ): TableData {
   const [request, setRequest] = useState<TableRequest>({
     columns: null,
-    filter: "",
+    filter,
     sort: [],
     limit,
     offset: 0,
